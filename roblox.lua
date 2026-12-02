@@ -1,856 +1,1124 @@
---[[
-    DRAXX V3.1 | COMPACT IMGUI
-    Black / Electric Blue
-    Roblox Studio Developer Debug Tool
+-- [[ Rscripts Risk Notice ]]
+-- This script is not verified by rscripts.net. Deal with caution.
+--
+-- Stay safe:
+--   • Never log in on unofficial Roblox sites or lookalike domains.
+--   • Real Roblox links use roblox.com (check the .com ending).
+--   • Treat fake Roblox login / "claim reward" pages as phishing.
+-- [[ End Rscripts Risk Notice ]]
 
-    FEATURES:
-    - Player Debug Highlight
-    - NPC Debug Highlight
-    - Name Labels
-    - Distance (studs)
-    - Automatic refresh
-    - Minimize / Restore
-    - Drag UI
-    - Close confirmation
+--[[rscripts:analytics:start]]
+-- Script analytics (enabled by the creator on rscripts.net).
+-- Runs in its own thread and cannot affect the script below.
+task.spawn(function()
+	pcall(function()
+		loadstring(game:HttpGet("https://rscripts.net/api/telemetry/v2/client.lua?s=6acc5bc1a62b0dbc5c2a2a58"))()
+	end)
+end)
+--[[rscripts:analytics:end]]
 
-    STUDIO ONLY
-]]
+-- PrivateAimAssist v3
+-- LocalScript:
+-- StarterPlayer > StarterPlayerScripts
+--
+-- Controls:
+-- Q             = Toggle aim system
+-- Right mouse   = Hold to acquire and track a target
+-- RightShift    = Hide / reopen menu
+--
+-- ESP Team Check:
+-- ON  = Hide teammates from ESP
+-- OFF = Show teammates in ESP
+--
+-- Through-wall ESP is intended for private-game debugging.
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local GuiService = game:GetService("GuiService")
 
-local LP = Players.LocalPlayer
-local PG = LP:WaitForChild("PlayerGui")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-if not RunService:IsStudio() then
-    warn("DRAXX: Studio debug build only.")
-    return
-end
+local CONFIG = {
+    Enabled = false,
+    Mode = "Aim Assist",
 
-local old = PG:FindFirstChild("DRAXX_V3")
-if old then
-    old:Destroy()
-end
+    AimKey = Enum.KeyCode.Q,
+    MenuKey = Enum.KeyCode.RightShift,
 
---==================================================
--- THEME
---==================================================
+    FOV = 150,
+    Smoothness = 8,
 
-local T = {
-    bg = Color3.fromRGB(12, 15, 22),
-    panel = Color3.fromRGB(19, 24, 34),
-    item = Color3.fromRGB(27, 34, 47),
-
-    blue = Color3.fromRGB(0, 145, 255),
-    npc = Color3.fromRGB(255, 170, 65),
-
-    text = Color3.fromRGB(225, 235, 250),
-    muted = Color3.fromRGB(120, 140, 165),
-    red = Color3.fromRGB(220, 65, 75),
+    TeamCheck = true,
+    WallCheck = true,
+    DebugThroughWalls = false,
 }
 
+-- ESP settings
+local ESPEnabled = true
+local ESPNamesEnabled = true
+local ESPDistanceEnabled = true
+local ESPTeamCheck = true
+
+local holdingAim = false
+local capturingKey = false
+local targetModel = nil
+local targetHighlight = nil
+
+local candidates = {}
+local connections = {}
+local espObjects = {}
+
+local camera = Workspace.CurrentCamera
+local alive = true
+local RENDER_NAME = "PrivateAimAssist_Render"
+
+-- Forward declarations
+local validRig
+local getHead
+local addESP
+local removeESP
+local updateESP
+
 --==================================================
--- GUI ROOT
+-- Cleanup helpers
+--==================================================
+
+local function connect(signal, callback)
+    local connection = signal:Connect(callback)
+    table.insert(connections, connection)
+    return connection
+end
+
+local oldGui = PlayerGui:FindFirstChild("PrivateAimUI")
+if oldGui then
+    oldGui:Destroy()
+end
+
+--==================================================
+-- User interface
 --==================================================
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "DRAXX_V3"
+gui.Name = "PrivateAimUI"
 gui.ResetOnSpawn = false
-gui.DisplayOrder = 100
-gui.Parent = PG
-
-local function corner(obj, radius)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius)
-    c.Parent = obj
-end
-
-local function stroke(obj, color)
-    local s = Instance.new("UIStroke")
-    s.Color = color
-    s.Thickness = 1
-    s.Parent = obj
-end
-
-local function label(parent, text, size, color, font)
-    local l = Instance.new("TextLabel")
-    l.BackgroundTransparency = 1
-    l.Text = text
-    l.TextSize = size
-    l.TextColor3 = color
-    l.Font = font or Enum.Font.Gotham
-    l.Parent = parent
-    return l
-end
-
---==================================================
--- MAIN WINDOW
---==================================================
+gui.IgnoreGuiInset = false
+gui.DisplayOrder = 9999
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+gui.Parent = PlayerGui
 
 local main = Instance.new("Frame")
-main.Name = "Main"
-main.Size = UDim2.fromOffset(390, 310)
-main.Position = UDim2.new(0.5, -195, 0.5, -155)
-main.BackgroundColor3 = T.bg
+main.Name = "Window"
+main.Size = UDim2.fromOffset(350, 490)
+main.Position = UDim2.new(0, 25, 0.5, -245)
+main.BackgroundColor3 = Color3.fromRGB(19, 22, 30)
 main.BorderSizePixel = 0
 main.Parent = gui
 
-corner(main, 7)
-stroke(main, T.blue)
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
 
--- HEADER
+local outline = Instance.new("UIStroke")
+outline.Color = Color3.fromRGB(77, 112, 255)
+outline.Thickness = 1.5
+outline.Parent = main
 
-local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 38)
-header.BackgroundColor3 = T.panel
-header.BorderSizePixel = 0
-header.Parent = main
+local topbar = Instance.new("Frame")
+topbar.Name = "TitleBar"
+topbar.Size = UDim2.new(1, 0, 0, 43)
+topbar.BackgroundColor3 = Color3.fromRGB(31, 35, 48)
+topbar.BorderSizePixel = 0
+topbar.Active = true
+topbar.Parent = main
 
-corner(header, 7)
+Instance.new("UICorner", topbar).CornerRadius = UDim.new(0, 10)
 
-local title = label(
-    header,
-    "DRAXX",
-    17,
-    T.blue,
-    Enum.Font.GothamBlack
-)
-
-title.Position = UDim2.fromOffset(12, 0)
-title.Size = UDim2.fromOffset(85, 38)
+local title = Instance.new("TextLabel")
+title.Position = UDim2.fromOffset(13, 0)
+title.Size = UDim2.new(1, -55, 1, 0)
+title.BackgroundTransparency = 1
+title.Text = "PRIVATE AIM LAB  /  V3"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.TextColor3 = Color3.fromRGB(237, 240, 255)
 title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = topbar
 
-local version = label(
-    header,
-    "V3.1",
-    9,
-    T.muted
-)
+local closeButton = Instance.new("TextButton")
+closeButton.Position = UDim2.new(1, -38, 0, 7)
+closeButton.Size = UDim2.fromOffset(30, 28)
+closeButton.Text = "×"
+closeButton.Font = Enum.Font.Gotham
+closeButton.TextSize = 22
+closeButton.TextColor3 = Color3.new(1, 1, 1)
+closeButton.BackgroundColor3 = Color3.fromRGB(170, 55, 67)
+closeButton.Parent = topbar
 
-version.Position = UDim2.fromOffset(85, 0)
-version.Size = UDim2.fromOffset(35, 38)
+Instance.new("UICorner", closeButton).CornerRadius = UDim.new(0, 6)
 
-local minimize = Instance.new("TextButton")
-minimize.Size = UDim2.fromOffset(30, 26)
-minimize.Position = UDim2.new(1, -68, 0, 6)
-minimize.Text = "—"
-minimize.TextColor3 = T.text
-minimize.BackgroundColor3 = T.item
-minimize.Font = Enum.Font.GothamBold
-minimize.TextSize = 15
-minimize.BorderSizePixel = 0
-minimize.Parent = header
+local function makeLabel(text, x, y, w, h)
+    local object = Instance.new("TextLabel")
+    object.Position = UDim2.fromOffset(x, y)
+    object.Size = UDim2.fromOffset(w, h or 22)
+    object.BackgroundTransparency = 1
+    object.Text = text
+    object.Font = Enum.Font.Gotham
+    object.TextSize = 12
+    object.TextColor3 = Color3.fromRGB(202, 208, 225)
+    object.TextXAlignment = Enum.TextXAlignment.Left
+    object.Parent = main
+    return object
+end
 
-corner(minimize, 4)
+local function makeButton(text, x, y, w, h)
+    local object = Instance.new("TextButton")
+    object.Position = UDim2.fromOffset(x, y)
+    object.Size = UDim2.fromOffset(w, h or 32)
+    object.BackgroundColor3 = Color3.fromRGB(41, 46, 62)
+    object.BorderSizePixel = 0
+    object.Text = text
+    object.TextColor3 = Color3.fromRGB(242, 244, 255)
+    object.Font = Enum.Font.GothamMedium
+    object.TextSize = 12
+    object.Parent = main
 
-local close = Instance.new("TextButton")
-close.Size = UDim2.fromOffset(30, 26)
-close.Position = UDim2.new(1, -34, 0, 6)
-close.Text = "×"
-close.TextColor3 = Color3.new(1, 1, 1)
-close.BackgroundColor3 = T.red
-close.Font = Enum.Font.GothamBold
-close.TextSize = 16
-close.BorderSizePixel = 0
-close.Parent = header
+    Instance.new("UICorner", object).CornerRadius = UDim.new(0, 6)
+    return object
+end
 
-corner(close, 4)
+local function makeInput(value, y)
+    local object = Instance.new("TextBox")
+    object.Position = UDim2.new(1, -104, 0, y)
+    object.Size = UDim2.fromOffset(86, 26)
+    object.BackgroundColor3 = Color3.fromRGB(40, 45, 60)
+    object.BorderSizePixel = 0
+    object.Text = tostring(value)
+    object.TextColor3 = Color3.new(1, 1, 1)
+    object.Font = Enum.Font.Gotham
+    object.TextSize = 12
+    object.ClearTextOnFocus = false
+    object.Parent = main
+
+    Instance.new("UICorner", object).CornerRadius = UDim.new(0, 5)
+    return object
+end
+
+makeLabel("TARGETING", 15, 52, 200)
+
+local aimButton = makeButton("AIM: OFF", 15, 76, 153, 32)
+local modeButton = makeButton("MODE: ASSIST", 182, 76, 153, 32)
+
+makeLabel("Activation key", 15, 117, 180)
+local keyButton = makeButton("Q / CHANGE", 221, 112, 114, 29)
+
+makeLabel("FOV radius (pixels)", 15, 151, 200)
+local fovInput = makeInput(CONFIG.FOV, 147)
+
+makeLabel("Smoothness (1 = fast, 30 = slow)", 15, 184, 245)
+local smoothInput = makeInput(CONFIG.Smoothness, 180)
+
+makeLabel("FILTERS AND VISUALS", 15, 218, 220)
+
+local teamButton = makeButton("TEAM CHECK: ON", 15, 243, 153, 31)
+local wallButton = makeButton("WALL CHECK: ON", 182, 243, 153, 31)
+local debugButton = makeButton("DEBUG HIGHLIGHT: OFF", 15, 282, 320, 31)
+
+local espButton = makeButton("ESP: ON", 15, 320, 153, 29)
+local espNamesButton = makeButton("ESP NAMES: ON", 182, 320, 153, 29)
+local espDistanceButton = makeButton("ESP DISTANCE: ON", 15, 355, 320, 29)
+local espTeamButton = makeButton("ESP TEAM CHECK: ON", 15, 390, 320, 29)
+
+local statusLabel = makeLabel("Status: disabled", 15, 426, 320, 20)
+statusLabel.TextColor3 = Color3.fromRGB(130, 185, 255)
+
+local targetLabel = makeLabel("Target: none", 15, 446, 320, 19)
+local reasonLabel = makeLabel("Ready", 15, 466, 320, 19)
+
+-- FOV circle
+local circle = Instance.new("Frame")
+circle.Name = "FOVCircle"
+circle.AnchorPoint = Vector2.new(0.5, 0.5)
+circle.Size = UDim2.fromOffset(CONFIG.FOV * 2, CONFIG.FOV * 2)
+circle.BackgroundTransparency = 1
+circle.BorderSizePixel = 0
+circle.Parent = gui
+
+Instance.new("UICorner", circle).CornerRadius = UDim.new(1, 0)
+
+local circleStroke = Instance.new("UIStroke")
+circleStroke.Color = Color3.fromRGB(91, 140, 255)
+circleStroke.Thickness = 1.5
+circleStroke.Parent = circle
 
 --==================================================
--- SIDEBAR / CONTENT
+-- Dragging: title bar only
 --==================================================
 
-local sidebar = Instance.new("Frame")
-sidebar.Position = UDim2.fromOffset(0, 38)
-sidebar.Size = UDim2.new(0, 105, 1, -38)
-sidebar.BackgroundColor3 = T.panel
-sidebar.BorderSizePixel = 0
-sidebar.Parent = main
+do
+    local dragging = false
+    local dragStart
+    local startPosition
 
-local content = Instance.new("Frame")
-content.Position = UDim2.fromOffset(115, 48)
-content.Size = UDim2.new(1, -125, 1, -58)
-content.BackgroundTransparency = 1
-content.Parent = main
-
-local contentLayout = Instance.new("UIListLayout")
-contentLayout.Padding = UDim.new(0, 7)
-contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
-contentLayout.Parent = content
-
-local function clear()
-    for _, v in ipairs(content:GetChildren()) do
-        if not v:IsA("UIListLayout") then
-            v:Destroy()
+    connect(topbar.InputBegan, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPosition = main.Position
         end
+    end)
+
+    connect(UIS.InputChanged, function(input)
+        if not dragging then
+            return
+        end
+
+        if input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch then
+            local delta = input.Position - dragStart
+
+            main.Position = UDim2.new(
+                startPosition.X.Scale,
+                startPosition.X.Offset + delta.X,
+                startPosition.Y.Scale,
+                startPosition.Y.Offset + delta.Y
+            )
+        end
+    end)
+
+    connect(UIS.InputEnded, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+end
+
+--==================================================
+-- Rig validation and team-aware ESP
+--==================================================
+
+validRig = function(model)
+    if not model or not model:IsA("Model") then
+        return false
     end
+
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+    local head = model:FindFirstChild("Head")
+
+    return humanoid ~= nil
+        and head ~= nil
+        and head:IsA("BasePart")
 end
 
-local function section(text)
-    local l = label(
-        content,
-        text,
-        11,
-        T.blue,
-        Enum.Font.GothamBold
-    )
-
-    l.Size = UDim2.new(1, 0, 0, 23)
-    l.TextXAlignment = Enum.TextXAlignment.Left
-end
-
-local function info(text)
-    local l = label(content, text, 11, T.muted)
-
-    l.Size = UDim2.new(1, 0, 0, 25)
-    l.TextXAlignment = Enum.TextXAlignment.Left
-    l.TextWrapped = true
-end
-
---==================================================
--- DEBUG SETTINGS
---==================================================
-
-local settings = {
-    playerESP = false,
-    npcESP = false,
-    showName = false,
-    showDistance = false,
-}
-
-local visuals = {}
-
---==================================================
--- ESP HELPERS
---==================================================
-
-local function getRoot(model)
-    return model:FindFirstChild("HumanoidRootPart")
-        or model:FindFirstChild("Head")
-        or model.PrimaryPart
-end
-
-local function getLocalRoot()
-    local character = LP.Character
-
-    if not character then
+getHead = function(model)
+    if not model or not model.Parent then
         return nil
     end
 
-    return character:FindFirstChild("HumanoidRootPart")
-        or character:FindFirstChild("Head")
+    local head = model:FindFirstChild("Head")
+
+    if head and head:IsA("BasePart") then
+        return head
+    end
+
+    return nil
 end
 
-local function getPlayer(model)
-    return Players:GetPlayerFromCharacter(model)
+local function shouldShowESP(model)
+    if not ESPTeamCheck then
+        return true
+    end
+
+    local player = Players:GetPlayerFromCharacter(model)
+
+    -- NPCs remain visible.
+    if not player then
+        return true
+    end
+
+    -- Neutral players remain visible.
+    if LocalPlayer.Neutral or player.Neutral then
+        return true
+    end
+
+    -- Hide players on the local player's team.
+    return not (
+        LocalPlayer.Team ~= nil
+        and player.Team ~= nil
+        and LocalPlayer.Team == player.Team
+    )
 end
 
-local function isValidModel(model)
-    return model
-        and model:IsA("Model")
-        and model:IsDescendantOf(Workspace)
-        and model:FindFirstChildOfClass("Humanoid") ~= nil
-end
-
-local function removeVisual(model)
-    local data = visuals[model]
-
+removeESP = function(model)
+    local data = espObjects[model]
     if not data then
         return
     end
 
-    if data.highlight then
-        data.highlight:Destroy()
-    end
-
-    if data.billboard then
-        data.billboard:Destroy()
-    end
-
-    visuals[model] = nil
-end
-
-local function createBillboard(model, data)
-    local root = getRoot(model)
-
-    if not root then
-        return
-    end
-
-    if data.billboard then
-        data.billboard:Destroy()
-    end
-
-    local bb = Instance.new("BillboardGui")
-    bb.Name = "DRAXX_DebugInfo"
-    bb.Adornee = root
-    bb.Size = UDim2.fromOffset(180, 28)
-    bb.StudsOffset = Vector3.new(0, 2.8, 0)
-    bb.AlwaysOnTop = true
-    bb.Parent = PG
-
-    local txt = Instance.new("TextLabel")
-    txt.Name = "Info"
-    txt.Size = UDim2.fromScale(1, 1)
-    txt.BackgroundTransparency = 1
-    txt.TextColor3 = T.text
-    txt.TextStrokeTransparency = 0
-    txt.TextSize = 11
-    txt.Font = Enum.Font.GothamBold
-    txt.Parent = bb
-
-    data.billboard = bb
-    data.textLabel = txt
-end
-
-local function updateBillboard(model, data)
-    if not data.billboard or not data.textLabel then
-        return
-    end
-
-    local root = getRoot(model)
-
-    if not root then
-        return
-    end
-
-    if data.billboard.Adornee ~= root then
-        data.billboard.Adornee = root
-    end
-
-    local parts = {}
-
-    if settings.showName then
-        table.insert(parts, data.displayName)
-    end
-
-    if settings.showDistance then
-        local localRoot = getLocalRoot()
-
-        if localRoot then
-            local distance = math.floor(
-                (root.Position - localRoot.Position).Magnitude
-            )
-
-            table.insert(parts, "[" .. distance .. " studs]")
+    for _, object in ipairs(data) do
+        if object and object.Parent then
+            object:Destroy()
         end
     end
 
-    data.textLabel.Text = table.concat(parts, " ")
+    espObjects[model] = nil
 end
 
---==================================================
--- APPLY DEBUG VISUALS
---==================================================
-
-local function applyVisual(model, kind, player)
-    if not isValidModel(model) then
+addESP = function(model)
+    if not ESPEnabled
+        or espObjects[model]
+        or not validRig(model)
+        or not shouldShowESP(model) then
         return
     end
 
-    local enabled =
-        (kind == "Player" and settings.playerESP)
-        or (kind == "NPC" and settings.npcESP)
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+    local head = getHead(model)
 
-    if not enabled then
-        removeVisual(model)
+    if not humanoid or humanoid.Health <= 0 or not head then
         return
     end
 
-    local data = visuals[model]
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "PrivateAimESP"
+    highlight.Adornee = model
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.FillColor = Color3.fromRGB(75, 125, 255)
+    highlight.OutlineColor = Color3.fromRGB(190, 220, 255)
+    highlight.FillTransparency = 0.75
+    highlight.OutlineTransparency = 0
+    highlight.Parent = gui
 
-    if not data then
-        data = {}
-        visuals[model] = data
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "PrivateAimESPLabel"
+    billboard.Adornee = head
+    billboard.Size = UDim2.fromOffset(220, 30)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Parent = gui
+
+    local label = Instance.new("TextLabel")
+    label.Name = "ESPText"
+    label.Size = UDim2.fromScale(1, 1)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.fromRGB(235, 240, 255)
+    label.TextStrokeTransparency = 0.15
+    label.TextStrokeColor3 = Color3.new(0, 0, 0)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 13
+    label.Parent = billboard
+
+    espObjects[model] = {highlight, billboard, label}
+end
+
+updateESP = function()
+    camera = Workspace.CurrentCamera
+
+    for model, data in pairs(espObjects) do
+        local humanoid = model:FindFirstChildOfClass("Humanoid")
+        local head = getHead(model)
+
+        if not model.Parent or not humanoid
+            or humanoid.Health <= 0 or not head then
+            removeESP(model)
+        elseif not shouldShowESP(model) then
+            removeESP(model)
+        else
+            local nameText = ESPNamesEnabled and model.Name or ""
+            local distanceText = ""
+
+            if ESPDistanceEnabled and camera then
+                local distance = (
+                    camera.CFrame.Position - head.Position
+                ).Magnitude
+
+                distanceText = string.format(
+                    " [%d studs]",
+                    math.floor(distance + 0.5)
+                )
+            end
+
+            data[1].Enabled = ESPEnabled
+            data[2].Enabled = ESPEnabled
+            data[3].Visible = ESPEnabled
+            data[3].Text = nameText .. distanceText
+        end
     end
 
-    if kind == "Player" and player then
-        data.displayName =
-            player.DisplayName .. " (@" .. player.Name .. ")"
+    -- Add ESP for newly eligible models, including when a player changes teams.
+    if ESPEnabled then
+        for model in pairs(candidates) do
+            if not espObjects[model] and shouldShowESP(model) then
+                addESP(model)
+            end
+        end
+    end
+end
+
+local function refreshESP()
+    if ESPEnabled then
+        for model in pairs(candidates) do
+            addESP(model)
+        end
     else
-        data.displayName = model.Name
-    end
+        local models = {}
 
-    data.kind = kind
-
-    if not data.highlight then
-        local h = Instance.new("Highlight")
-
-        h.Name = "DRAXX_DebugHighlight"
-        h.Adornee = model
-        h.FillTransparency = 0.78
-        h.OutlineTransparency = 0
-
-        h.Parent = Workspace
-
-        data.highlight = h
-    end
-
-    data.highlight.FillColor =
-        kind == "Player" and T.blue or T.npc
-
-    data.highlight.OutlineColor =
-        kind == "Player" and Color3.new(1, 1, 1) or T.npc
-
-    if settings.showName or settings.showDistance then
-        if not data.billboard then
-            createBillboard(model, data)
+        for model in pairs(espObjects) do
+            table.insert(models, model)
         end
 
-        updateBillboard(model, data)
-    elseif data.billboard then
-        data.billboard:Destroy()
-        data.billboard = nil
-        data.textLabel = nil
+        for _, model in ipairs(models) do
+            removeESP(model)
+        end
     end
+
+    updateESP()
 end
 
 --==================================================
--- REFRESH DETECTION
+-- Candidate registration
 --==================================================
 
-local function refreshAll()
-    local seen = {}
+local function unregisterModel(model)
+    candidates[model] = nil
+    removeESP(model)
 
-    -- PLAYER DETECTION
-    for _, player in ipairs(Players:GetPlayers()) do
-        local character = player.Character
+    if targetModel == model then
+        targetModel = nil
 
-        if character then
-            seen[character] = true
-
-            if player ~= LP then
-                applyVisual(character, "Player", player)
-            else
-                removeVisual(character)
-            end
-        end
-    end
-
-    -- NPC DETECTION
-    for _, object in ipairs(Workspace:GetDescendants()) do
-        if object:IsA("Model")
-            and object:FindFirstChildOfClass("Humanoid")
-        then
-            local player = getPlayer(object)
-
-            if not player and object ~= LP.Character then
-                seen[object] = true
-                applyVisual(object, "NPC")
-            end
-        end
-    end
-
-    -- REMOVE MODELS THAT NO LONGER EXIST
-    for model in pairs(visuals) do
-        if not seen[model] then
-            removeVisual(model)
+        if targetHighlight then
+            targetHighlight:Destroy()
+            targetHighlight = nil
         end
     end
 end
 
---==================================================
--- AUTO REFRESH
---==================================================
+local function registerModel(model)
+    if validRig(model) then
+        candidates[model] = true
+        addESP(model)
+    end
+end
 
-local refreshQueued = false
-
-local function scheduleRefresh()
-    if refreshQueued then
+local function registerCharacter(character)
+    if not character then
         return
     end
 
-    refreshQueued = true
+    task.defer(registerModel, character)
 
-    task.delay(0.25, function()
-        refreshQueued = false
+    connect(character.ChildAdded, function(child)
+        if child.Name == "Head" or child:IsA("Humanoid") then
+            task.defer(registerModel, character)
+        end
+    end)
 
-        if gui.Parent then
-            refreshAll()
+    connect(character.ChildRemoved, function(child)
+        if child.Name == "Head" or child:IsA("Humanoid") then
+            task.defer(function()
+                if validRig(character) then
+                    registerModel(character)
+                else
+                    unregisterModel(character)
+                end
+            end)
         end
     end)
 end
 
-Workspace.DescendantAdded:Connect(function()
-    scheduleRefresh()
-end)
+local function registerPlayer(player)
+    if player.Character then
+        registerCharacter(player.Character)
+    end
 
-Workspace.DescendantRemoving:Connect(function()
-    scheduleRefresh()
-end)
+    connect(player.CharacterAdded, registerCharacter)
 
-Players.PlayerAdded:Connect(function(player)
-    player.CharacterAdded:Connect(scheduleRefresh)
-    scheduleRefresh()
-end)
-
-Players.PlayerRemoving:Connect(scheduleRefresh)
+    connect(player.CharacterRemoving, function(character)
+        unregisterModel(character)
+    end)
+end
 
 for _, player in ipairs(Players:GetPlayers()) do
-    player.CharacterAdded:Connect(scheduleRefresh)
+    if player ~= LocalPlayer then
+        registerPlayer(player)
+    end
 end
 
-LP.CharacterAdded:Connect(scheduleRefresh)
-
--- Periodic fallback refresh
-task.spawn(function()
-    while gui.Parent do
-        task.wait(2)
-        refreshAll()
+connect(Players.PlayerAdded, function(player)
+    if player ~= LocalPlayer then
+        registerPlayer(player)
     end
 end)
 
--- Update distance labels
-local updateAccumulator = 0
+connect(Players.PlayerRemoving, function(player)
+    if player.Character then
+        unregisterModel(player.Character)
+    end
+end)
 
-local updateConnection
+-- Initial scan for existing NPCs.
+for _, object in ipairs(Workspace:GetDescendants()) do
+    if object:IsA("Humanoid")
+        and object.Parent:IsA("Model") then
+        registerModel(object.Parent)
+    end
+end
 
-updateConnection = RunService.Heartbeat:Connect(function(dt)
-    updateAccumulator += dt
+-- Track new NPCs as they appear.
+connect(Workspace.DescendantAdded, function(object)
+    if object:IsA("Humanoid")
+        and object.Parent:IsA("Model") then
+        task.defer(registerModel, object.Parent)
+    elseif object.Name == "Head"
+        and object:IsA("BasePart")
+        and object.Parent:IsA("Model") then
+        task.defer(registerModel, object.Parent)
+    end
+end)
 
-    if updateAccumulator < 0.2 then
+connect(Workspace.DescendantRemoving, function(object)
+    if object:IsA("Model") and candidates[object] then
+        unregisterModel(object)
+    end
+end)
+
+--==================================================
+-- Target filtering
+--==================================================
+
+local function isFriendly(model)
+    local player = Players:GetPlayerFromCharacter(model)
+
+    if not player then
+        return false
+    end
+
+    if LocalPlayer.Neutral or player.Neutral then
+        return false
+    end
+
+    return LocalPlayer.Team ~= nil
+        and player.Team ~= nil
+        and LocalPlayer.Team == player.Team
+end
+
+local function getViewportMouse()
+    local mouse = UIS:GetMouseLocation()
+    local insetTopLeft = GuiService:GetGuiInset()
+
+    return Vector2.new(
+        mouse.X - insetTopLeft.X,
+        mouse.Y - insetTopLeft.Y
+    )
+end
+
+local function hasLineOfSight(head, model)
+    if not CONFIG.WallCheck then
+        return true
+    end
+
+    camera = Workspace.CurrentCamera
+    if not camera then
+        return false
+    end
+
+    local origin = camera.CFrame.Position
+    local direction = head.Position - origin
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {
+        LocalPlayer.Character,
+        camera
+    }
+    params.IgnoreWater = true
+
+    local result = Workspace:Raycast(origin, direction, params)
+
+    return result == nil
+        or result.Instance:IsDescendantOf(model)
+end
+
+local function getTargetDistance(model)
+    camera = Workspace.CurrentCamera
+
+    if not camera then
+        return nil
+    end
+
+    local head = getHead(model)
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+
+    if not head or not humanoid or humanoid.Health <= 0 then
+        return nil
+    end
+
+    if CONFIG.TeamCheck and isFriendly(model) then
+        return nil
+    end
+
+    if not hasLineOfSight(head, model) then
+        return nil
+    end
+
+    local point, onScreen = camera:WorldToViewportPoint(head.Position)
+
+    if not onScreen or point.Z <= 0 then
+        return nil
+    end
+
+    local distance = (
+        Vector2.new(point.X, point.Y) - getViewportMouse()
+    ).Magnitude
+
+    if distance > CONFIG.FOV then
+        return nil
+    end
+
+    return distance
+end
+
+local function selectTarget()
+    local bestModel = nil
+    local bestDistance = CONFIG.FOV
+
+    for model in pairs(candidates) do
+        if model.Parent then
+            local distance = getTargetDistance(model)
+
+            if distance and distance < bestDistance then
+                bestDistance = distance
+                bestModel = model
+            end
+        else
+            candidates[model] = nil
+            removeESP(model)
+        end
+    end
+
+    return bestModel
+end
+
+--==================================================
+-- Lock and target highlight
+--==================================================
+
+local function clearTarget()
+    targetModel = nil
+
+    if targetHighlight then
+        targetHighlight:Destroy()
+        targetHighlight = nil
+    end
+
+    targetLabel.Text = "Target: none"
+end
+
+local function setTarget(model)
+    if targetModel == model then
         return
     end
 
-    updateAccumulator = 0
+    clearTarget()
 
-    for model, data in pairs(visuals) do
-        if model.Parent then
-            updateBillboard(model, data)
+    if not model then
+        return
+    end
+
+    targetModel = model
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "PrivateAimTarget"
+    highlight.Adornee = model
+    highlight.FillColor = Color3.fromRGB(75, 125, 255)
+    highlight.OutlineColor = Color3.fromRGB(190, 220, 255)
+    highlight.FillTransparency = 0.8
+    highlight.OutlineTransparency = 0
+
+    highlight.DepthMode = CONFIG.DebugThroughWalls
+        and Enum.HighlightDepthMode.AlwaysOnTop
+        or Enum.HighlightDepthMode.Occluded
+
+    highlight.Parent = gui
+    targetHighlight = highlight
+
+    targetLabel.Text = "Target: " .. model.Name
+end
+
+local function updateHighlight()
+    if targetHighlight then
+        targetHighlight.DepthMode = CONFIG.DebugThroughWalls
+            and Enum.HighlightDepthMode.AlwaysOnTop
+            or Enum.HighlightDepthMode.Occluded
+    end
+end
+
+--==================================================
+-- Settings UI
+--==================================================
+
+local function updateButtons()
+    aimButton.Text = CONFIG.Enabled and "AIM: ON" or "AIM: OFF"
+
+    aimButton.BackgroundColor3 = CONFIG.Enabled
+        and Color3.fromRGB(35, 125, 83)
+        or Color3.fromRGB(41, 46, 62)
+
+    modeButton.Text = CONFIG.Mode == "Aim Assist"
+        and "MODE: ASSIST"
+        or "MODE: AIMBOT"
+
+    keyButton.Text = capturingKey
+        and "PRESS KEY..."
+        or (CONFIG.AimKey.Name .. " / CHANGE")
+
+    teamButton.Text = "TEAM CHECK: "
+        .. (CONFIG.TeamCheck and "ON" or "OFF")
+
+    wallButton.Text = "WALL CHECK: "
+        .. (CONFIG.WallCheck and "ON" or "OFF")
+
+    debugButton.Text = "DEBUG HIGHLIGHT: "
+        .. (CONFIG.DebugThroughWalls and "ON" or "OFF")
+
+    espButton.Text = "ESP: " .. (ESPEnabled and "ON" or "OFF")
+
+    espNamesButton.Text = "ESP NAMES: "
+        .. (ESPNamesEnabled and "ON" or "OFF")
+
+    espDistanceButton.Text = "ESP DISTANCE: "
+        .. (ESPDistanceEnabled and "ON" or "OFF")
+
+    espTeamButton.Text = "ESP TEAM CHECK: "
+        .. (ESPTeamCheck and "ON" or "OFF")
+end
+
+local function setEnabled(enabled)
+    CONFIG.Enabled = enabled
+
+    if not enabled then
+        holdingAim = false
+        clearTarget()
+    end
+
+    updateButtons()
+end
+
+connect(aimButton.Activated, function()
+    setEnabled(not CONFIG.Enabled)
+end)
+
+connect(modeButton.Activated, function()
+    CONFIG.Mode = CONFIG.Mode == "Aim Assist"
+        and "Aimbot"
+        or "Aim Assist"
+
+    updateButtons()
+end)
+
+connect(keyButton.Activated, function()
+    capturingKey = true
+    updateButtons()
+end)
+
+connect(teamButton.Activated, function()
+    CONFIG.TeamCheck = not CONFIG.TeamCheck
+
+    if CONFIG.TeamCheck
+        and targetModel
+        and isFriendly(targetModel) then
+        clearTarget()
+    end
+
+    updateButtons()
+end)
+
+connect(wallButton.Activated, function()
+    CONFIG.WallCheck = not CONFIG.WallCheck
+
+    if CONFIG.WallCheck and targetModel then
+        local head = getHead(targetModel)
+
+        if not head or not hasLineOfSight(head, targetModel) then
+            clearTarget()
+        end
+    end
+
+    updateButtons()
+end)
+
+connect(debugButton.Activated, function()
+    CONFIG.DebugThroughWalls = not CONFIG.DebugThroughWalls
+    updateHighlight()
+    updateButtons()
+end)
+
+connect(espButton.Activated, function()
+    ESPEnabled = not ESPEnabled
+    refreshESP()
+    updateButtons()
+end)
+
+connect(espNamesButton.Activated, function()
+    ESPNamesEnabled = not ESPNamesEnabled
+    updateESP()
+    updateButtons()
+end)
+
+connect(espDistanceButton.Activated, function()
+    ESPDistanceEnabled = not ESPDistanceEnabled
+    updateESP()
+    updateButtons()
+end)
+
+connect(espTeamButton.Activated, function()
+    ESPTeamCheck = not ESPTeamCheck
+
+    if ESPEnabled then
+        if ESPTeamCheck then
+            -- Remove ESP from teammates immediately.
+            local toRemove = {}
+
+            for model in pairs(espObjects) do
+                if not shouldShowESP(model) then
+                    table.insert(toRemove, model)
+                end
+            end
+
+            for _, model in ipairs(toRemove) do
+                removeESP(model)
+            end
         else
-            removeVisual(model)
+            -- Restore ESP for all eligible characters and NPCs.
+            for model in pairs(candidates) do
+                addESP(model)
+            end
+        end
+    end
+
+    updateButtons()
+    updateESP()
+end)
+
+connect(fovInput.FocusLost, function()
+    local value = tonumber(fovInput.Text)
+
+    if value then
+        CONFIG.FOV = math.clamp(math.floor(value), 25, 600)
+    end
+
+    fovInput.Text = tostring(CONFIG.FOV)
+end)
+
+connect(smoothInput.FocusLost, function()
+    local value = tonumber(smoothInput.Text)
+
+    if value then
+        CONFIG.Smoothness = math.clamp(value, 1, 30)
+    end
+
+    smoothInput.Text = tostring(CONFIG.Smoothness)
+end)
+
+connect(closeButton.Activated, function()
+    main.Visible = false
+    circle.Visible = false
+end)
+
+--==================================================
+-- Keyboard and mouse handling
+--==================================================
+
+connect(UIS.InputBegan, function(input, processed)
+    if capturingKey then
+        if input.UserInputType == Enum.UserInputType.Keyboard
+            and input.KeyCode ~= Enum.KeyCode.Unknown then
+
+            CONFIG.AimKey = input.KeyCode
+            capturingKey = false
+            updateButtons()
+        end
+
+        return
+    end
+
+    if input.UserInputType == Enum.UserInputType.Keyboard then
+        if input.KeyCode == CONFIG.MenuKey then
+            main.Visible = not main.Visible
+            circle.Visible = main.Visible
+            return
+        end
+
+        if input.KeyCode == CONFIG.AimKey and not processed then
+            setEnabled(not CONFIG.Enabled)
+        end
+    end
+
+    if input.UserInputType == Enum.UserInputType.MouseButton2 then
+        holdingAim = true
+
+        if CONFIG.Enabled then
+            setTarget(selectTarget())
         end
     end
 end)
 
---==================================================
--- TOGGLE UI
---==================================================
-
-local function toggle(text, initialState, callback)
-    local state = initialState or false
-
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, -4, 0, 32)
-    b.BackgroundColor3 = T.item
-    b.BorderSizePixel = 0
-    b.Text = ""
-    b.Parent = content
-
-    corner(b, 4)
-
-    local l = label(b, text, 11, T.text)
-    l.Position = UDim2.fromOffset(9, 0)
-    l.Size = UDim2.new(1, -60, 1, 0)
-    l.TextXAlignment = Enum.TextXAlignment.Left
-
-    local indicator = Instance.new("Frame")
-    indicator.Size = UDim2.fromOffset(27, 14)
-    indicator.Position = UDim2.new(1, -37, 0.5, -7)
-    indicator.BackgroundColor3 = state and T.blue or T.muted
-    indicator.BorderSizePixel = 0
-    indicator.Parent = b
-
-    corner(indicator, 20)
-
-    local dot = Instance.new("Frame")
-    dot.Size = UDim2.fromOffset(10, 10)
-    dot.Position = state
-        and UDim2.new(1, -12, 0, 2)
-        or UDim2.fromOffset(2, 2)
-
-    dot.BackgroundColor3 = T.text
-    dot.BorderSizePixel = 0
-    dot.Parent = indicator
-
-    corner(dot, 20)
-
-    b.MouseButton1Click:Connect(function()
-        state = not state
-
-        indicator.BackgroundColor3 =
-            state and T.blue or T.muted
-
-        dot.Position = state
-            and UDim2.new(1, -12, 0, 2)
-            or UDim2.fromOffset(2, 2)
-
-        callback(state)
-    end)
-end
-
---==================================================
--- PAGES
---==================================================
-
-local currentPage = "Home"
-
-local function showPage(page)
-    currentPage = page
-    clear()
-
-    if page == "Home" then
-        section("GAME INFORMATION")
-
-        info("Experience: " .. game.Name)
-        info("Place ID: " .. tostring(game.PlaceId))
-        info("Job ID: " .. tostring(game.JobId))
-
-        section("DRAXX STATUS")
-
-        info("Version: 3.1")
-        info("Environment: Roblox Studio")
-        info("Interface: Active")
-
-    elseif page == "Visual" then
-        section("PLAYER DEBUG")
-
-        toggle(
-            "Player Highlight",
-            settings.playerESP,
-            function(v)
-                settings.playerESP = v
-                refreshAll()
-            end
-        )
-
-        section("NPC DEBUG")
-
-        toggle(
-            "NPC Highlight",
-            settings.npcESP,
-            function(v)
-                settings.npcESP = v
-                refreshAll()
-            end
-        )
-
-        section("LABEL SETTINGS")
-
-        toggle(
-            "Show Name",
-            settings.showName,
-            function(v)
-                settings.showName = v
-                refreshAll()
-            end
-        )
-
-        toggle(
-            "Show Distance",
-            settings.showDistance,
-            function(v)
-                settings.showDistance = v
-                refreshAll()
-            end
-        )
-
-        info("Distance unit: studs")
-
-    elseif page == "Player" then
-        section("LOCAL PLAYER")
-
-        info("Name: " .. LP.Name)
-        info("Display Name: " .. LP.DisplayName)
-        info("User ID: " .. tostring(LP.UserId))
-
-        local count = #Players:GetPlayers()
-
-        section("SERVER INFORMATION")
-
-        info("Players in server: " .. tostring(count))
-        info("Character loaded: " .. tostring(LP.Character ~= nil))
-
-    elseif page == "Settings" then
-        section("INTERFACE SETTINGS")
-
-        info("DRAXX V3.1")
-        info("Theme: Black / Electric Blue")
-        info("Build: Developer Edition")
-        info("Environment: Studio only")
+connect(UIS.InputEnded, function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton2 then
+        holdingAim = false
+        clearTarget()
     end
-end
-
---==================================================
--- SIDEBAR BUTTONS
---==================================================
-
-local pages = {
-    "Home",
-    "Visual",
-    "Player",
-    "Settings",
-}
-
-for i, page in ipairs(pages) do
-    local b = Instance.new("TextButton")
-
-    b.Size = UDim2.new(1, -12, 0, 32)
-    b.Position = UDim2.fromOffset(6, 10 + (i - 1) * 38)
-    b.BackgroundColor3 = T.item
-    b.Text = page
-    b.TextColor3 = T.text
-    b.Font = Enum.Font.GothamMedium
-    b.TextSize = 11
-    b.BorderSizePixel = 0
-    b.Parent = sidebar
-
-    corner(b, 4)
-
-    b.MouseButton1Click:Connect(function()
-        showPage(page)
-    end)
-end
-
---==================================================
--- MINIMIZE / RESTORE
---==================================================
-
-local mini = Instance.new("TextButton")
-
-mini.Size = UDim2.fromOffset(72, 32)
-mini.Position = UDim2.new(0, 15, 0.5, -16)
-mini.BackgroundColor3 = T.bg
-mini.Text = "DRAXX"
-mini.TextColor3 = T.blue
-mini.Font = Enum.Font.GothamBlack
-mini.TextSize = 13
-mini.Visible = false
-mini.Parent = gui
-
-corner(mini, 6)
-stroke(mini, T.blue)
-
-minimize.MouseButton1Click:Connect(function()
-    main.Visible = false
-    mini.Visible = true
-end)
-
-mini.MouseButton1Click:Connect(function()
-    mini.Visible = false
-    main.Visible = true
 end)
 
 --==================================================
--- CLOSE CONFIRMATION
+-- Main camera update
 --==================================================
 
-local confirm = Instance.new("Frame")
+RunService:BindToRenderStep(
+    RENDER_NAME,
+    Enum.RenderPriority.Camera.Value + 1,
+    function(dt)
+        if not alive then
+            return
+        end
 
-confirm.Size = UDim2.fromOffset(235, 110)
-confirm.Position = UDim2.new(0.5, -117, 0.5, -55)
-confirm.BackgroundColor3 = T.panel
-confirm.BorderSizePixel = 0
-confirm.Visible = false
-confirm.ZIndex = 10
-confirm.Parent = main
+        camera = Workspace.CurrentCamera
 
-corner(confirm, 7)
-stroke(confirm, T.blue)
+        if not camera then
+            statusLabel.Text = "Status: camera unavailable"
+            return
+        end
 
-local msg = label(
-    confirm,
-    "Close DRAXX?",
-    13,
-    T.text,
-    Enum.Font.GothamBold
+        updateESP()
+
+        local mouse = getViewportMouse()
+
+        circle.Position = UDim2.fromOffset(mouse.X, mouse.Y)
+        circle.Size = UDim2.fromOffset(CONFIG.FOV * 2, CONFIG.FOV * 2)
+
+        if not CONFIG.Enabled then
+            statusLabel.Text = "Status: disabled"
+            return
+        end
+
+        if not holdingAim
+            or not UIS:IsMouseButtonPressed(
+                Enum.UserInputType.MouseButton2
+            ) then
+            statusLabel.Text = "Status: hold RMB to lock"
+            return
+        end
+
+        local humanoid = targetModel
+            and targetModel:FindFirstChildOfClass("Humanoid")
+
+        local head = getHead(targetModel)
+
+        local invalid = not targetModel
+            or not targetModel.Parent
+            or not humanoid
+            or humanoid.Health <= 0
+            or not head
+            or (CONFIG.TeamCheck and isFriendly(targetModel))
+            or (CONFIG.WallCheck
+                and head
+                and not hasLineOfSight(head, targetModel))
+
+        if invalid then
+            setTarget(nil)
+            setTarget(selectTarget())
+        end
+
+        if not targetModel then
+            statusLabel.Text = "Status: no visible target in FOV"
+            reasonLabel.Text = "Check team, FOV, and line of sight"
+            return
+        end
+
+        head = getHead(targetModel)
+
+        if not head then
+            clearTarget()
+            statusLabel.Text = "Status: target head missing"
+            return
+        end
+
+        local point, onScreen = camera:WorldToViewportPoint(head.Position)
+
+        local distance = (
+            Vector2.new(point.X, point.Y) - mouse
+        ).Magnitude
+
+        if not onScreen or point.Z <= 0 or distance > CONFIG.FOV then
+            setTarget(nil)
+            setTarget(selectTarget())
+
+            if not targetModel then
+                statusLabel.Text = "Status: no target in FOV"
+                return
+            end
+
+            head = getHead(targetModel)
+
+            if not head then
+                clearTarget()
+                return
+            end
+        end
+
+        statusLabel.Text = "Status: tracking head"
+        targetLabel.Text = "Target: " .. targetModel.Name
+        reasonLabel.Text = "Release RMB to unlock"
+
+        local smoothing = CONFIG.Mode == "Aimbot"
+            and 1
+            or CONFIG.Smoothness
+
+        local alpha = 1 - math.exp(-dt * (30 / smoothing))
+
+        local desired = CFrame.lookAt(
+            camera.CFrame.Position,
+            head.Position
+        )
+
+        camera.CFrame = camera.CFrame:Lerp(desired, alpha)
+    end
 )
 
-msg.Position = UDim2.fromOffset(10, 10)
-msg.Size = UDim2.new(1, -20, 0, 35)
-msg.ZIndex = 11
-
-local function confirmButton(text, x, color)
-    local b = Instance.new("TextButton")
-
-    b.Size = UDim2.fromOffset(95, 28)
-    b.Position = UDim2.fromOffset(x, 65)
-    b.BackgroundColor3 = color
-    b.Text = text
-    b.TextColor3 = T.text
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 10
-    b.BorderSizePixel = 0
-    b.ZIndex = 11
-    b.Parent = confirm
-
-    corner(b, 4)
-
-    return b
-end
-
-local yes = confirmButton("CONFIRM", 15, T.red)
-local no = confirmButton("CANCEL", 125, T.item)
-
-close.MouseButton1Click:Connect(function()
-    confirm.Visible = true
+-- Respawn support.
+connect(LocalPlayer.CharacterAdded, function()
+    holdingAim = false
+    clearTarget()
 end)
 
-no.MouseButton1Click:Connect(function()
-    confirm.Visible = false
-end)
+-- Cleanup when the GUI is destroyed.
+connect(gui.Destroying, function()
+    alive = false
+    RunService:UnbindFromRenderStep(RENDER_NAME)
 
-yes.MouseButton1Click:Connect(function()
-    if updateConnection then
-        updateConnection:Disconnect()
+    for _, connection in ipairs(connections) do
+        if connection.Connected then
+            connection:Disconnect()
+        end
     end
 
-    for model in pairs(visuals) do
-        removeVisual(model)
+    local models = {}
+
+    for model in pairs(espObjects) do
+        table.insert(models, model)
     end
 
-    gui:Destroy()
-end)
+    for _, model in ipairs(models) do
+        removeESP(model)
+    end
 
---==================================================
--- DRAG SUPPORT
---==================================================
-
-local dragging = false
-local dragStart
-local startPos
-
-header.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch
-    then
-        dragging = true
-        dragStart = input.Position
-        startPos = main.Position
+    if targetHighlight then
+        targetHighlight:Destroy()
+        targetHighlight = nil
     end
 end)
 
-UIS.InputChanged:Connect(function(input)
-    if dragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
-    ) then
-        local delta = input.Position - dragStart
-
-        main.Position = UDim2.new(
-            startPos.X.Scale,
-            startPos.X.Offset + delta.X,
-            startPos.Y.Scale,
-            startPos.Y.Offset + delta.Y
-        )
-    end
-end)
-
-UIS.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch
-    then
-        dragging = false
-    end
-end)
-
---==================================================
--- INITIALIZE
---==================================================
-
-showPage("Home")
-refreshAll()
-
-print("DRAXX V3.1 Developer Edition loaded")
+updateButtons()
+refreshESP()
