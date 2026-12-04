@@ -1,5 +1,5 @@
---// DARXX v3.0 | Patrol Sim Hub (Delta)
-if getgenv and getgenv().DARXX_UNLOAD then pcall(getgenv().DARXX_UNLOAD) end
+--// DRAXX v3.1 | Patrol Sim Hub (Delta)
+if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -8,6 +8,8 @@ local Lighting = game:GetService("Lighting")
 local VirtualUser = game:GetService("VirtualUser")
 local Workspace = game:GetService("Workspace")
 local TeleportService = game:GetService("TeleportService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Stats = game:GetService("Stats")
 local LP = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
@@ -34,7 +36,7 @@ local S = {
 S.Player.Tool = true
 S.Player.Skeleton = true
 S.NPC.Health = false
-local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 1500,
+local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom"}
 local M = {Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
@@ -61,7 +63,7 @@ local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButt
 local function isMove(i) return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch end
 
 --// ROOT GUI
-local gui = make("ScreenGui", {Name = "DARXX", ResetOnSpawn = false, IgnoreGuiInset = true,
+local gui = make("ScreenGui", {Name = "DRAXX", ResetOnSpawn = false, IgnoreGuiInset = true,
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999}, nil)
 local okp = pcall(function() gui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
 if not okp or not gui.Parent then gui.Parent = LP:WaitForChild("PlayerGui") end
@@ -78,6 +80,9 @@ local function notify(t)
     local id = toastId
     toast.Text = t toast.Visible = true
     task.delay(2, function() if toastId == id then toast.Visible = false end end)
+end
+local function copy(t)
+    if setclipboard then setclipboard(t) notify("Berhasil dicopy") else notify("Clipboard tidak support") end
 end
 
 --// ESP CORE
@@ -136,21 +141,26 @@ local function destroyObj(d)
     end
 end
 
+-- FIX: titik yang di belakang kamera di-skip (bukan bikin ESP ngilang)
 local function project(cf, size)
     local pts = {}
     local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
+    local any = false
     for i = 0, 7 do
         local off = Vector3.new(((i % 2 == 0) and -1 or 1) * size.X / 2,
             ((math.floor(i / 2) % 2 == 0) and -1 or 1) * size.Y / 2,
             ((i < 4) and -1 or 1) * size.Z / 2)
         local p = Camera:WorldToViewportPoint(cf:PointToWorldSpace(off))
-        if p.Z <= 0 then return nil end
-        pts[i + 1] = Vector2.new(p.X, p.Y)
-        if p.X < x1 then x1 = p.X end
-        if p.X > x2 then x2 = p.X end
-        if p.Y < y1 then y1 = p.Y end
-        if p.Y > y2 then y2 = p.Y end
+        if p.Z > 0 then
+            any = true
+            pts[i + 1] = Vector2.new(p.X, p.Y)
+            if p.X < x1 then x1 = p.X end
+            if p.X > x2 then x2 = p.X end
+            if p.Y < y1 then y1 = p.Y end
+            if p.Y > y2 then y2 = p.Y end
+        end
     end
+    if not any then return nil end
     return pts, x1, y1, x2, y2
 end
 
@@ -164,8 +174,10 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar)
 
     for i, e in ipairs(EDGES) do
         local l = d.Edges[i]
-        l.Visible = cfg.Box3D
-        if cfg.Box3D then l.From = pts[e[1]] l.To = pts[e[2]] l.Color = col l.Thickness = th end
+        local a, b = pts[e[1]], pts[e[2]]
+        local vis = cfg.Box3D and a ~= nil and b ~= nil
+        l.Visible = vis
+        if vis then l.From = a l.To = b l.Color = col l.Thickness = th end
     end
     d.Box.Visible = cfg.Box2D
     if cfg.Box2D then d.Box.Position = Vector2.new(x1, y1) d.Box.Size = Vector2.new(w, h) d.Box.Color = col d.Box.Thickness = th end
@@ -285,26 +297,30 @@ local function looksLikeCar(m)
     return false
 end
 
-local function scan()
-    if scanning then return end
-    scanning = true
-    local n = 0
-    for _, v in ipairs(Workspace:GetDescendants()) do
-        if not running then break end
-        n = n + 1
-        if n % 1500 == 0 then task.wait() end
-        if S.NPC.Enabled and v:IsA("Humanoid") then
+local function trackNPC(m, hum)
+    if m and m:IsA("Model") and not Ents[m] and not Players:GetPlayerFromCharacter(m) then
+        Ents[m] = {kind = "NPC", hum = hum, d = newObj()}
+    end
+end
+
+local function consider(v)
+    if v:IsA("Humanoid") then
+        if S.NPC.Enabled then trackNPC(v.Parent, v) end
+    elseif v:IsA("BasePart") then
+        local nm = v.Name
+        -- NPC cadangan (tanpa Humanoid)
+        if S.NPC.Enabled and (nm == "HumanoidRootPart" or nm == "Head") then
             local m = v.Parent
-            if m and m:IsA("Model") and not Ents[m] and not Players:GetPlayerFromCharacter(m) then
-                Ents[m] = {kind = "NPC", hum = v, d = newObj()}
+            if m and m:IsA("Model") and not Ents[m] and not m:FindFirstChildOfClass("Humanoid")
+                and m:FindFirstChild("Head")
+                and (m:FindFirstChild("Torso") or m:FindFirstChild("UpperTorso") or m:FindFirstChild("HumanoidRootPart")) then
+                trackNPC(m, nil)
             end
-        elseif S.Car.Enabled and v:IsA("BasePart") then
-            local isCandidate = v:IsA("VehicleSeat") or v:IsA("Seat")
-            if not isCandidate then
-                local nm = v.Name:lower()
-                isCandidate = nm:find("wheel") ~= nil
-            end
-            if isCandidate then
+        end
+        -- Car
+        if S.Car.Enabled then
+            local cand = v:IsA("VehicleSeat") or v:IsA("Seat") or (nm:lower():find("wheel") ~= nil)
+            if cand then
                 local m = carRoot(v)
                 if m and not Ents[m] then
                     local rj = Rejected[m]
@@ -325,6 +341,20 @@ local function scan()
             end
         end
     end
+end
+
+local function scan()
+    if scanning then return end
+    scanning = true
+    pcall(function()
+        local n = 0
+        for _, v in ipairs(Workspace:GetDescendants()) do
+            if not running then break end
+            n = n + 1
+            if n % 1500 == 0 then task.wait() end
+            pcall(consider, v)
+        end
+    end)
     scanning = false
 end
 
@@ -366,7 +396,7 @@ local function updateRadar()
         for m, e in pairs(Ents) do
             if S[e.kind].Enabled and m.Parent then
                 if e.kind == "NPC" then
-                    local h = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                    local h = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
                     if h then add(h.Position, S.NPC.Color) end
                 elseif e.ref and e.ref.Parent then
                     add(e.ref.Position, S.Car.Color)
@@ -407,17 +437,19 @@ local function frame(dt)
     end
 
     for m, e in pairs(Ents) do
-        if not m.Parent then removeEnt(m) continue end
+        if not m:IsDescendantOf(Workspace) then removeEnt(m) continue end
         local cfg = S[e.kind]
         local d = e.d
         if not (G.Enabled and cfg.Enabled) then hide(d) continue end
         if e.kind == "NPC" then
             local hum = e.hum
-            local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
-            if not (root and hum and hum.Parent and hum.Health > 0) then hide(d) continue end
+            local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChild("Torso")
+                or m:FindFirstChild("Head") or m:FindFirstChildWhichIsA("BasePart")
+            if not root then hide(d) continue end
+            if hum and (hum.Parent ~= m or hum.Health <= 0) then hide(d) continue end
             local dist = (camPos - root.Position).Magnitude
             if dist > G.MaxDistance then hide(d) continue end
-            local nm = (hum.DisplayName ~= "" and hum.DisplayName) or m.Name
+            local nm = (hum and hum.DisplayName ~= "" and hum.DisplayName) or m.Name
             render(d, cfg, m, root.CFrame * CFrame.new(0, -0.2, 0), CHAR_SIZE, hum, rainbow or cfg.Color, dist, nm, true)
         else
             local ok, cf, size = pcall(m.GetBoundingBox, m)
@@ -439,7 +471,7 @@ local function frame(dt)
     end
     wm.Visible = M.Watermark
     if M.Watermark then
-        wm.Text = "DARXX | " .. math.floor(fps) .. " FPS | " .. #Players:GetPlayers() .. " players"
+        wm.Text = "DRAXX | " .. math.floor(fps) .. " FPS | " .. #Players:GetPlayers() .. " players"
         wm.Position = Vector2.new(vp.X - 240, 40)
     end
 
@@ -561,7 +593,7 @@ conn(RunService.Heartbeat, function()
     if M.Fly then
         if not flyBV or flyBV.Parent ~= root then
             if flyBV then flyBV:Destroy() end
-            flyBV = make("BodyVelocity", {Name = "DARXXFly", MaxForce = Vector3.new(1e9, 1e9, 1e9), Velocity = Vector3.zero}, root)
+            flyBV = make("BodyVelocity", {Name = "DRAXXFly", MaxForce = Vector3.new(1e9, 1e9, 1e9), Velocity = Vector3.zero}, root)
         end
         upBtn.Visible = true dnBtn.Visible = true
         local md = hum.MoveDirection
@@ -597,11 +629,39 @@ conn(LP.Idled, function()
     if M.AntiAFK then VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.new()) end
 end)
 
+--// GAME INFO DATA
+local GI = {Name = "loading...", Creator = "-"}
+task.spawn(function()
+    local ok, info = pcall(function() return MarketplaceService:GetProductInfo(game.PlaceId) end)
+    if ok and info then
+        GI.Name = info.Name or "-"
+        GI.Creator = (info.Creator and info.Creator.Name) or "-"
+    else
+        GI.Name = "tidak bisa diambil"
+    end
+end)
+local function detectMap()
+    for _, n in ipairs({"Map", "map", "MAP", "World", "City", "Town", "Level", "Environment"}) do
+        local o = Workspace:FindFirstChild(n)
+        if o then return o.Name .. " (" .. o.ClassName .. ")" end
+    end
+    return GI.Name
+end
+local function getPing()
+    local ok, v = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+    return ok and (math.floor(v) .. " ms") or "-"
+end
+local function fmtTime(s)
+    s = math.floor(s)
+    return string.format("%02d:%02d:%02d", math.floor(s / 3600), math.floor(s % 3600 / 60), s % 60)
+end
+
 local unload
 
 --// ================= UI (ImGui style) =================
 do
-    local main = make("Frame", {Name = "Main", Size = UDim2.fromOffset(500, 310), Position = UDim2.new(0.5, -250, 0.5, -155),
+    local W, H = 520, 330
+    local main = make("Frame", {Name = "Main", Size = UDim2.fromOffset(W, H), Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2),
         BackgroundColor3 = C.BG, BorderSizePixel = 0, ClipsDescendants = true, Active = true}, gui)
     make("UICorner", {CornerRadius = UDim.new(0, 4)}, main)
     make("UIStroke", {Color = C.Border, Thickness = 1}, main)
@@ -610,14 +670,14 @@ do
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, titleBar)
     make("TextLabel", {Size = UDim2.new(1, -80, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1,
         RichText = true, Font = Enum.Font.Gotham, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text,
-        Text = '<font color="rgb(235,60,90)"><b>DARXX</b></font>  <font color="rgb(120,120,140)">|  Patrol Sim  |  v3.0</font>'}, titleBar)
+        Text = '<font color="rgb(235,60,90)"><b>DRAXX</b></font>  <font color="rgb(120,120,140)">|  Patrol Sim  |  v3.1</font>'}, titleBar)
 
     local body = make("Frame", {Size = UDim2.new(1, 0, 1, -28), Position = UDim2.fromOffset(0, 28), BackgroundTransparency = 1}, main)
     local minimized = false
     local function setMin(v)
         minimized = v
         body.Visible = not v
-        main.Size = v and UDim2.fromOffset(500, 28) or UDim2.fromOffset(500, 310)
+        main.Size = v and UDim2.fromOffset(W, 28) or UDim2.fromOffset(W, H)
     end
     local function titleBtn(txt, xoff, cb)
         local b = make("TextButton", {Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, xoff, 0, 0), BackgroundTransparency = 1,
@@ -637,7 +697,7 @@ do
     make("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
     make("TextLabel", {Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(28, 0), BackgroundTransparency = 1, RichText = true,
         Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text,
-        Text = 'DARXX  <font color="rgb(130,130,150)">|  tap to open / close</font>'}, float)
+        Text = 'DRAXX  <font color="rgb(130,130,150)">|  tap to open / close</font>'}, float)
 
     local function drag(handle, target, onTap)
         local dragging, moved, startIn, startPos = false, false, nil, nil
@@ -669,11 +729,15 @@ do
         if not gp and i.KeyCode == Enum.KeyCode.RightShift then toggleMenu() end
     end)
 
-    local sidebar = make("Frame", {Size = UDim2.new(0, 104, 1, 0), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, body)
-    make("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = C.Border, BorderSizePixel = 0}, sidebar)
-    make("UIListLayout", {Padding = UDim.new(0, 2)}, sidebar)
-    make("UIPadding", {PaddingTop = UDim.new(0, 6)}, sidebar)
-    local content = make("Frame", {Size = UDim2.new(1, -104, 1, 0), Position = UDim2.fromOffset(104, 0), BackgroundTransparency = 1}, body)
+    -- SIDEBAR (scrollable biar semua tab keliatan)
+    local sidebar = make("Frame", {Size = UDim2.new(0, 110, 1, 0), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, body)
+    make("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = C.Border, BorderSizePixel = 0, ZIndex = 2}, sidebar)
+    local tabList = make("ScrollingFrame", {Size = UDim2.new(1, -1, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+        ScrollBarThickness = 2, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y}, sidebar)
+    make("UIListLayout", {Padding = UDim.new(0, 2)}, tabList)
+    make("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6)}, tabList)
+    local content = make("Frame", {Size = UDim2.new(1, -110, 1, 0), Position = UDim2.fromOffset(110, 0), BackgroundTransparency = 1}, body)
 
     local tabs = {}
     local function selectTab(name)
@@ -686,8 +750,8 @@ do
         end
     end
     local function addTab(name)
-        local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = C.Item, BackgroundTransparency = 1, Text = name,
-            Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Dim, AutoButtonColor = false, TextXAlignment = Enum.TextXAlignment.Left}, sidebar)
+        local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item, BackgroundTransparency = 1, Text = name,
+            Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Dim, AutoButtonColor = false, TextXAlignment = Enum.TextXAlignment.Left}, tabList)
         make("UIPadding", {PaddingLeft = UDim.new(0, 14)}, btn)
         local bar = make("Frame", {Size = UDim2.new(0, 2, 1, 0), Position = UDim2.fromOffset(-14, 0), BackgroundColor3 = C.Accent, BorderSizePixel = 0, Visible = false}, btn)
         local page = make("ScrollingFrame", {Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundTransparency = 1,
@@ -728,7 +792,7 @@ do
     end
     local function addSlider(page, text, tbl, key, min, max, step)
         step = step or 1
-        local function fmt(v) return step < 1 and string.format("%.2f", v) or tostring(math.floor(v)) end
+        local function fmt(v) return step < 1 and string.format("%.1f", v) or tostring(math.floor(v)) end
         local r = row(page, 38)
         label(r, text, UDim2.new(1, -70, 0, 18), UDim2.fromOffset(10, 3))
         local val = make("TextLabel", {Size = UDim2.fromOffset(60, 18), Position = UDim2.new(1, -68, 0, 3), BackgroundTransparency = 1,
@@ -782,12 +846,14 @@ do
         local b = make("TextButton", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Accent, Text = text, Font = Enum.Font.GothamBold,
             TextSize = 12, TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = true, BorderSizePixel = 0}, page)
         b.MouseButton1Click:Connect(cb)
+        return b
     end
     local function addInfo(page, text)
         local r = row(page)
-        label(r, text, UDim2.new(0.5, 0, 1, 0))
-        return make("TextLabel", {Size = UDim2.new(0.5, -10, 1, 0), Position = UDim2.new(0.5, 0, 0, 0), BackgroundTransparency = 1,
-            Text = "-", Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Right}, r)
+        label(r, text, UDim2.new(0.4, 0, 1, 0))
+        return make("TextLabel", {Size = UDim2.new(0.6, -10, 1, 0), Position = UDim2.new(0.4, 0, 0, 0), BackgroundTransparency = 1,
+            Text = "-", Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Right,
+            TextTruncate = Enum.TextTruncate.AtEnd}, r)
     end
     local function smallBtn(parent, text, x, cb)
         local b = make("TextButton", {Size = UDim2.fromOffset(36, 18), Position = UDim2.new(1, x, 0.5, -9), BackgroundColor3 = C.Item2,
@@ -818,7 +884,9 @@ do
         addColors(page, "Color", cfg, "Color")
     end
     buildChar(addTab("Player"), S.Player, "Player ESP")
-    buildChar(addTab("NPC"), S.NPC, "NPC ESP")
+    local pNPC = addTab("NPC")
+    buildChar(pNPC, S.NPC, "NPC ESP")
+    addButton(pNPC, "RESCAN NPC + CAR", function() task.spawn(scan) notify("Scanning...") end)
 
     local pCar = addTab("Car")
     addSection(pCar, "Car ESP")
@@ -831,9 +899,7 @@ do
     addToggle(pCar, "Tracer", S.Car, "Tracer")
     addToggle(pCar, "Chams", S.Car, "Chams")
     addColors(pCar, "Color", S.Car, "Color")
-    addButton(pCar, "RESCAN NPC + CAR", function()
-        task.spawn(scan) notify("Scanning...")
-    end)
+    addButton(pCar, "RESCAN NPC + CAR", function() task.spawn(scan) notify("Scanning...") end)
 
     local pVis = addTab("Visual")
     addSection(pVis, "Radar")
@@ -850,6 +916,17 @@ do
     addToggle(pVis, "No Fog", M, "NoFog", function(on) if not on then restoreLighting() end end)
     addToggle(pVis, "Custom Time", M, "TimeOn", function(on) if not on then restoreLighting() end end)
     addSlider(pVis, "Time of Day", M, "TimeValue", 0, 24, 0.5)
+
+    -- FLY TAB
+    local pFly = addTab("Fly")
+    addSection(pFly, "Fly Hack")
+    addToggle(pFly, "Enable Fly", M, "Fly", function(on) notify(on and "Fly ON (tombol UP/DN muncul)" or "Fly OFF") end)
+    addSlider(pFly, "Fly Speed", M, "FlySpeed", 20, 250, 1)
+    addToggle(pFly, "Noclip", M, "Noclip")
+    local fr = row(pFly, 40)
+    make("TextLabel", {Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1, TextWrapped = true,
+        Text = "Joystick = arah terbang. Tombol UP/DN di kanan layar = naik/turun. PC: E/Space naik, Q/Shift turun.",
+        Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, fr)
 
     -- TELEPORT TAB
     local pTP = addTab("Teleport")
@@ -869,7 +946,6 @@ do
         if specTarget then spectate(nil) else notify("Stopped") end
     end)
     addSection(pTP, "Player List")
-    addButton(pTP, "REFRESH LIST", function() end)
     local plist = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, pTP)
     make("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, plist)
     local function rebuild()
@@ -887,17 +963,8 @@ do
             end
         end
     end
-    -- hook refresh button (last button added before list)
-    for _, c in ipairs(pTP:GetChildren()) do
-        if c:IsA("TextButton") and c.Text == "REFRESH LIST" then c.MouseButton1Click:Connect(function() rebuild() notify("List diperbarui") end) end
-    end
+    addButton(pTP, "REFRESH PLAYER LIST", function() rebuild() notify("List diperbarui") end)
     rebuild()
-    conn(Players.PlayerAdded, function() task.delay(0.5, rebuild) end)
-    conn(Players.PlayerRemoving, function(p)
-        if specTarget == p then spectate(nil) end
-        if followTarget == p then followTarget = nil end
-        task.delay(0.3, rebuild)
-    end)
 
     local pCfg = addTab("Config")
     addSection(pCfg, "ESP Global")
@@ -912,8 +979,6 @@ do
 
     local pMisc = addTab("Misc")
     addSection(pMisc, "Movement")
-    addToggle(pMisc, "Fly (tombol UP/DN muncul)", M, "Fly", function(on) notify(on and "Fly ON" or "Fly OFF") end)
-    addSlider(pMisc, "Fly Speed", M, "FlySpeed", 20, 250, 1)
     addToggle(pMisc, "Speed Hack", M, "Speed", function(on)
         if not on then local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h then h.WalkSpeed = 16 end end
     end)
@@ -924,39 +989,100 @@ do
     addSlider(pMisc, "Jump Value", M, "JumpValue", 50, 300, 1)
     addToggle(pMisc, "Custom Gravity", M, "GravityOn", function(on) if not on then Workspace.Gravity = origGravity end end)
     addSlider(pMisc, "Gravity", M, "GravityValue", 0, 196, 1)
-    addToggle(pMisc, "Noclip", M, "Noclip")
     addToggle(pMisc, "Infinite Jump", M, "InfJump")
     addSection(pMisc, "Other")
     addToggle(pMisc, "Anti AFK", M, "AntiAFK")
+
+    -- GAME INFO TAB
+    local pGame = addTab("Game")
+    addSection(pGame, "Game Info")
+    local gName = addInfo(pGame, "Game")
+    local gCreator = addInfo(pGame, "Creator")
+    local gMap = addInfo(pGame, "Map")
+    local gPlace = addInfo(pGame, "Place ID")
+    local gUni = addInfo(pGame, "Game ID")
+    local gJob = addInfo(pGame, "Job ID")
+    local gPl = addInfo(pGame, "Players")
+    local gPing = addInfo(pGame, "Ping")
+    local gUp = addInfo(pGame, "Server Uptime")
+    gPlace.Text = tostring(game.PlaceId)
+    gUni.Text = tostring(game.GameId)
+    gJob.Text = game.JobId ~= "" and game.JobId or "Studio"
+    addButton(pGame, "COPY JOB ID", function() copy(game.JobId) end)
+    addButton(pGame, "COPY PLACE ID", function() copy(tostring(game.PlaceId)) end)
+    addSection(pGame, "Users in Server")
+    local ulist = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, pGame)
+    make("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, ulist)
+    local function rebuildUsers()
+        for _, c in ipairs(ulist:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        local list = Players:GetPlayers()
+        table.sort(list, function(a, b) return a.Name:lower() < b.Name:lower() end)
+        for _, p in ipairs(list) do
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = C.Item, BorderSizePixel = 0}, ulist)
+            local t1 = make("TextLabel", {Size = UDim2.new(1, -12, 0, 17), Position = UDim2.fromOffset(8, 2), BackgroundTransparency = 1,
+                Text = p.DisplayName .. "  (@" .. p.Name .. ")" .. (p == LP and "  [YOU]" or ""),
+                Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = p == LP and C.Accent or C.Text,
+                TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+            make("TextLabel", {Size = UDim2.new(1, -12, 0, 14), Position = UDim2.fromOffset(8, 19), BackgroundTransparency = 1,
+                Text = "ID: " .. p.UserId .. "  |  Akun: " .. p.AccountAge .. " hari" .. (p.Team and ("  |  " .. p.Team.Name) or ""),
+                Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        end
+    end
+    addButton(pGame, "COPY USER LIST", function()
+        local out = {}
+        for _, p in ipairs(Players:GetPlayers()) do
+            table.insert(out, p.DisplayName .. " (@" .. p.Name .. ") ID:" .. p.UserId)
+        end
+        copy(table.concat(out, "\n"))
+    end)
+    addButton(pGame, "REFRESH USERS", function() rebuildUsers() notify("User list diperbarui") end)
+    rebuildUsers()
+
+    conn(Players.PlayerAdded, function() task.delay(0.5, function() rebuild() rebuildUsers() end) end)
+    conn(Players.PlayerRemoving, function(p)
+        if specTarget == p then spectate(nil) end
+        if followTarget == p then followTarget = nil end
+        task.delay(0.3, function() rebuild() rebuildUsers() end)
+    end)
 
     local pInfo = addTab("Info")
     addSection(pInfo, "Status")
     local iFps = addInfo(pInfo, "FPS")
     local iPl = addInfo(pInfo, "Players")
     local iNpc = addInfo(pInfo, "NPC tracked")
+    local iNpcD = addInfo(pInfo, "NPC drawn")
     local iCar = addInfo(pInfo, "Car tracked")
+    local iCarD = addInfo(pInfo, "Car drawn")
     local iPos = addInfo(pInfo, "Position")
     addSection(pInfo, "Actions")
     addButton(pInfo, "RESCAN NPC + CAR", function() task.spawn(scan) notify("Scanning...") end)
     addButton(pInfo, "COPY POSITION", function()
         local r = myRoot()
-        if r and setclipboard then
-            setclipboard(string.format("%d, %d, %d", r.Position.X, r.Position.Y, r.Position.Z)) notify("Posisi dicopy")
-        else notify("Clipboard tidak support") end
+        if r then copy(string.format("%d, %d, %d", r.Position.X, r.Position.Y, r.Position.Z)) end
     end)
     addButton(pInfo, "REJOIN SERVER", function() TeleportService:Teleport(game.PlaceId, LP) end)
-    addButton(pInfo, "UNLOAD DARXX", function() unload() end)
+    addButton(pInfo, "UNLOAD DRAXX", function() unload() end)
 
     task.spawn(function()
         while running do
-            local np, nc = 0, 0
-            for _, e in pairs(Ents) do if e.kind == "NPC" then np = np + 1 else nc = nc + 1 end end
+            local np, nc, npd, ncd = 0, 0, 0, 0
+            for _, e in pairs(Ents) do
+                if e.kind == "NPC" then np = np + 1 if e.d.shown then npd = npd + 1 end
+                else nc = nc + 1 if e.d.shown then ncd = ncd + 1 end end
+            end
             local r = myRoot()
             iFps.Text = tostring(math.floor(fps))
             iPl.Text = tostring(#Players:GetPlayers())
-            iNpc.Text = tostring(np)
-            iCar.Text = tostring(nc)
+            iNpc.Text = tostring(np) iNpcD.Text = tostring(npd)
+            iCar.Text = tostring(nc) iCarD.Text = tostring(ncd)
             iPos.Text = r and string.format("%d, %d, %d", r.Position.X, r.Position.Y, r.Position.Z) or "-"
+            gName.Text = GI.Name
+            gCreator.Text = GI.Creator
+            gMap.Text = detectMap()
+            gPl.Text = #Players:GetPlayers() .. " / " .. Players.MaxPlayers
+            gPing.Text = getPing()
+            gUp.Text = fmtTime(Workspace.DistributedGameTime)
             task.wait(0.5)
         end
     end)
@@ -980,17 +1106,19 @@ unload = function()
     if own then Camera.CameraSubject = own end
     gui:Destroy()
 end
-if getgenv then getgenv().DARXX_UNLOAD = unload end
+if getgenv then getgenv().DRAXX_UNLOAD = unload end
 
 --// INIT
 for _, p in ipairs(Players:GetPlayers()) do addPlayer(p) end
 conn(Players.PlayerAdded, addPlayer)
 conn(Players.PlayerRemoving, removePlayer)
 conn(RunService.RenderStepped, frame)
+-- tracking instan pas NPC/mobil spawn atau ke-stream
+conn(Workspace.DescendantAdded, function(v) pcall(consider, v) end)
 task.spawn(function()
     while running do
-        if S.NPC.Enabled or S.Car.Enabled then pcall(scan) scanning = false end
+        if S.NPC.Enabled or S.Car.Enabled then scan() end
         task.wait(2.5)
     end
 end)
-notify("DARXX v3.0 loaded")
+notify("DRAXX v3.1 loaded")
