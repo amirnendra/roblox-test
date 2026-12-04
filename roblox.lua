@@ -1,4 +1,4 @@
---// DRAXX v5.1 | Multi-Game Hub + Patrol Helper (Delta)
+--// DRAXX v5.2 | Multi-Game Hub + Patrol Helper (Delta)
 --// Profil: Patrol Sim, Rhythm System V3, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -246,7 +246,7 @@ do
     applyIcon(logo, logoFb, "logo", C.Accent)
     make("TextLabel", {Size = UDim2.new(1, -120, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, RichText = true,
         Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text,
-        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v5.1</font>'}, titleBar)
+        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v5.2</font>'}, titleBar)
     subLabel = make("TextLabel", {Size = UDim2.fromOffset(120, 18), Position = UDim2.new(1, -176, 0, 8), BackgroundColor3 = C.Item,
         Text = "detecting...", Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Accent, BorderSizePixel = 0}, titleBar)
     corner(subLabel, 9)
@@ -453,13 +453,13 @@ do
             hit.MouseLeave:Connect(function() tw(r, {BackgroundColor3 = C.Item}, 0.12) end)
         end
 
-        function T:Section(text)
-            local sec = {items = {}, open = true}
+        function T:Section(text, collapsed)
+            local sec = {items = {}, open = not collapsed}
             curSec = sec
             local r = make("TextButton", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = nextOrder()}, page)
             local tl = make("TextLabel", {Size = UDim2.new(1, -20, 1, 0), BackgroundTransparency = 1, Text = string.upper(text), Font = Enum.Font.GothamBold,
                 TextSize = 11, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Left}, r)
-            local arrow = make("TextLabel", {Size = UDim2.fromOffset(18, 22), Position = UDim2.new(1, -18, 0, 0), BackgroundTransparency = 1, Text = "-",
+            local arrow = make("TextLabel", {Size = UDim2.fromOffset(18, 22), Position = UDim2.new(1, -18, 0, 0), BackgroundTransparency = 1, Text = collapsed and "+" or "-",
                 Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = C.Dim}, r)
             local ln = make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = C.Accent, BackgroundTransparency = 0.7, BorderSizePixel = 0}, r)
             reg(function(c) tl.TextColor3 = c ln.BackgroundColor3 = c end)
@@ -1688,74 +1688,202 @@ PROFILES.universal = {name = "Universal", match = {}, ids = {}, build = function
 end}
 
 --// ---- PROFIL: Rhythm System V3 ----
-R = {Enabled = false, Input = "Tap", Lanes = 4, Keys = "D,F,J,K", Preset = "Perfect", PerfectPct = 100, GreatPct = 0, GoodPct = 0,
-    Offset = 0, HoldNotes = true, HitLine = 0.85, NoteKw = "note,arrow,tile,beat", HitKw = "receptor,strum,hitbox,judg,target,hitline,hitzone",
-    MinSpeed = 30}
-local RS = {notes = 0, recs = 0, hits = 0, missed = 0, lanes = 0}
+R = {Enabled = false, Input = "Auto", Lanes = 0, Keys = "", Preset = "Perfect", PerfectPct = 100, GreatPct = 0, GoodPct = 0,
+    Offset = 0, HoldNotes = true, HitLine = 0.85, MinSpeed = 40}
+local RS = {notes = 0, hits = 0, missed = 0, speed = 0, input = "-", status = "OFF"}
 
 PROFILES.rhythm = {name = "Rhythm System V3", match = {"rhythm system", "rhythm"}, ids = {}, build = function()
     G.Enabled = false
-    local T = Win.AddTab("Autoplay", "rhythm", 1, "game")
+    M.Radar, M.Watermark, M.Crosshair = false, false, false
     local token = modToken
-    local noteKw, hitKw = parseKw(R.NoteKw), parseKw(R.HitKw)
-    local notes, recs = {}, {}
-    local keys = {}
-    local function parseKeys()
-        keys = {}
-        for k in tostring(R.Keys):gmatch("[^,%s]+") do
-            local ok, kc = pcall(function() return Enum.KeyCode[k:upper()] end)
-            keys[#keys + 1] = ok and kc or nil
-        end
-    end
-    parseKeys()
+    local PG = LP:WaitForChild("PlayerGui")
+    local T = Win.AddTab("Autoplay", "rhythm", 1, "game")
 
-    local function alive(o)
-        if not o.Parent then return false end
-        if o:IsA("GuiObject") then return o:IsDescendantOf(LP.PlayerGui) end
-        return o:IsDescendantOf(Workspace)
-    end
-    local function consider2(o)
-        local isG = o:IsA("GuiObject") and not o:IsA("ScrollingFrame")
-        local isP = o:IsA("BasePart")
-        if not (isG or isP) then return end
-        if o:IsDescendantOf(gui) then return end
-        local nm = o.Name
-        if kwMatch(nm, hitKw) then recs[o] = true
-        elseif kwMatch(nm, noteKw) then notes[o] = notes[o] or {} end
-    end
-    local function rescan()
-        notes, recs = {}, {}
-        local n = 0
-        for _, o in ipairs(LP.PlayerGui:GetDescendants()) do
-            n = n + 1 if n % 2000 == 0 then task.wait() end
-            pcall(consider2, o)
-        end
-        notify("Scan UI selesai")
-    end
-    mconn(LP.PlayerGui.DescendantAdded, function(o) pcall(consider2, o) end)
-    mconn(Workspace.DescendantAdded, function(o) if o:IsA("BasePart") then pcall(consider2, o) end end)
-    task.spawn(rescan)
+    local noteSigs, notes, laneC, recv, keysByLane = {}, {}, {}, {}, {}
+    local dir, hitAlong, diffText, startAt
+    local firstSeen, minAlong = {}, math.huge
+    local lastNote, learning, lastRow, lastDiff = os.clock(), false, 0, 0
 
+    local function sig(o) return o.ClassName .. ":" .. (o.Name:gsub("%d+", "#")) end
+    local function candidate(o)
+        if not o:IsA("GuiObject") or o:IsA("ScrollingFrame") or not o.Visible or o:IsDescendantOf(gui) then return false end
+        local s, vp = o.AbsoluteSize, Camera.ViewportSize
+        return s.X >= 6 and s.Y >= 6 and s.X <= vp.X * 0.4 and s.Y <= vp.Y * 0.4
+    end
     local function screenPos(o)
-        if o:IsA("GuiObject") then
-            local p = o.AbsolutePosition + o.AbsoluteSize / 2
-            local sg = o:FindFirstAncestorOfClass("ScreenGui")
-            if sg and not sg.IgnoreGuiInset then p = p + GuiService:GetGuiInset() end
-            return p, o.AbsoluteSize
-        end
-        local v, on = Camera:WorldToViewportPoint(o.Position)
-        if not on then return nil end
-        return Vector2.new(v.X, v.Y), Vector2.new(30, 30)
+        local p = o.AbsolutePosition + o.AbsoluteSize / 2
+        local sg = o:FindFirstAncestorOfClass("ScreenGui")
+        if sg and not sg.IgnoreGuiInset then p = p + GuiService:GetGuiInset() end
+        return p, o.AbsoluteSize
     end
-    local function visible(o)
-        if o:IsA("GuiObject") then
-            if not o.Visible or o.AbsoluteSize.X < 2 or o.AbsoluteSize.Y < 2 then return false end
-            local sg = o:FindFirstAncestorOfClass("ScreenGui")
-            return sg == nil or sg.Enabled
+    local function isVertical() return dir and math.abs(dir.Y) >= math.abs(dir.X) end
+
+    ---------------------------------------------------------------- belajar note (tanpa nama)
+    local function snapshot()
+        local s, n = {}, 0
+        for _, o in ipairs(PG:GetDescendants()) do
+            n = n + 1
+            if n % 2500 == 0 then task.wait() end
+            if candidate(o) then s[o] = screenPos(o) end
+        end
+        return s, os.clock()
+    end
+    local function learn()
+        local a, ta = snapshot()
+        task.wait(0.1)
+        local b, tb = snapshot()
+        local dt = math.max(tb - ta, 0.05)
+        local groups = {}
+        for o, pb in pairs(b) do
+            local pa = a[o]
+            if pa then
+                local d = pb - pa
+                local m = d.Magnitude
+                local ratio = math.max(math.abs(d.X), math.abs(d.Y)) / math.max(m, 0.001)
+                if m / dt > 60 and m < 400 and ratio > 0.92 then
+                    local k = sig(o)
+                    local g = groups[k] or {n = 0, v = Vector2.zero}
+                    g.n = g.n + 1
+                    g.v = g.v + d / dt
+                    groups[k] = g
+                end
+            end
+        end
+        local bestK, best
+        for k, g in pairs(groups) do if not best or g.n > best.n then bestK, best = k, g end end
+        if not best then return false end
+        local v = best.v
+        dir = math.abs(v.Y) >= math.abs(v.X) and Vector2.new(0, v.Y > 0 and 1 or -1) or Vector2.new(v.X > 0 and 1 or -1, 0)
+        local avg = best.v:Dot(dir) / best.n
+        for k, g in pairs(groups) do
+            local gs = g.v:Dot(dir) / g.n
+            if k == bestK or (gs > 0 and math.abs(gs - avg) < avg * 0.3) then noteSigs[k] = true end
         end
         return true
     end
+    local function addNote(o) if not notes[o] then notes[o] = {} end end
+    local function refreshNotes()
+        local n = 0
+        for _, o in ipairs(PG:GetDescendants()) do
+            n = n + 1
+            if n % 2500 == 0 then task.wait() end
+            if o:IsA("GuiObject") and noteSigs[sig(o)] and not o:IsDescendantOf(gui) then addNote(o) end
+        end
+    end
+    mconn(PG.DescendantAdded, function(o)
+        if next(noteSigs) and o:IsA("GuiObject") and noteSigs[sig(o)] then addNote(o) end
+    end)
 
+    ---------------------------------------------------------------- baris receptor (jumlah key + hit line + tombol)
+    local function toKey(txt)
+        txt = tostring(txt):upper():gsub("%s", "")
+        if txt == "" then return nil end
+        if txt == "SPACE" then return Enum.KeyCode.Space end
+        if #txt == 1 then
+            local ok, k = pcall(function() return Enum.KeyCode[txt] end)
+            if ok then return k end
+        end
+        return nil
+    end
+    local function readKey(o)
+        local k = toKey(o.Name)
+        if k then return k end
+        if o:IsA("TextLabel") or o:IsA("TextButton") then k = toKey(o.Text) if k then return k end end
+        for _, c in ipairs(o:GetDescendants()) do
+            if c:IsA("TextLabel") or c:IsA("TextButton") then k = toKey(c.Text) if k then return k end end
+        end
+        return nil
+    end
+    local function findRow()
+        if not dir then return false end
+        local vertical, vp = isVertical(), Camera.ViewportSize
+        local cand, n = {}, 0
+        for _, o in ipairs(PG:GetDescendants()) do
+            n = n + 1
+            if n % 2500 == 0 then task.wait() end
+            if candidate(o) and not noteSigs[sig(o)] then
+                local p, sz = screenPos(o)
+                if sz.X <= vp.X * 0.25 and sz.Y <= vp.Y * 0.25 and p.X > 0 and p.Y > 0 and p.X < vp.X and p.Y < vp.Y then
+                    cand[#cand + 1] = {o = o, p = p, al = p:Dot(dir), pp = vertical and p.X or p.Y, w = vertical and sz.X or sz.Y}
+                end
+            end
+        end
+        table.sort(cand, function(a, b) return a.al < b.al end)
+        local obs = {}
+        for _, st in pairs(notes) do if st.prev then obs[#obs + 1] = vertical and st.prev.X or st.prev.Y end end
+        if #obs == 0 then return false end
+        local bestRow, bestScore
+        local i = 1
+        while i <= #cand do
+            local j = i
+            local raw = {cand[i]}
+            while j < #cand and cand[j + 1].al - cand[i].al <= 8 do j = j + 1 raw[#raw + 1] = cand[j] end
+            i = j + 1
+            table.sort(raw, function(a, b) return a.pp < b.pp end)
+            local row = {}
+            for _, m in ipairs(raw) do
+                local last = row[#row]
+                if last and math.abs(m.pp - last.pp) < 6 then table.insert(last.alts, m.o)
+                else row[#row + 1] = {o = m.o, p = m.p, al = m.al, pp = m.pp, w = m.w, alts = {m.o}} end
+            end
+            if #row >= 2 and #row <= 12 then
+                local w, ok = row[1].w, true
+                for _, m in ipairs(row) do if math.abs(m.w - w) > w * 0.35 then ok = false break end end
+                if ok then
+                    local covered = 0
+                    for _, ov in ipairs(obs) do
+                        for _, m in ipairs(row) do if math.abs(m.pp - ov) <= math.max(10, m.w * 0.6) then covered = covered + 1 break end end
+                    end
+                    if covered >= #obs * 0.8 then
+                        local score = #row * 10000 + row[1].al
+                        if not bestScore or score > bestScore then bestScore, bestRow = score, row end
+                    end
+                end
+            end
+        end
+        if not bestRow then return false end
+        laneC, recv, keysByLane = {}, {}, {}
+        local sumAl = 0
+        for idx, m in ipairs(bestRow) do
+            laneC[idx] = m.pp
+            local btn = m.o
+            for _, a in ipairs(m.alts) do if a:IsA("GuiButton") then btn = a break end end
+            recv[idx] = {o = btn, p = m.p}
+            for _, a in ipairs(m.alts) do local k = readKey(a) if k then keysByLane[idx] = k break end end
+            sumAl = sumAl + m.al
+        end
+        hitAlong = sumAl / #bestRow
+        return true
+    end
+
+    ---------------------------------------------------------------- kunci, akurasi, input
+    local DEF = {[1] = {"Space"}, [2] = {"F", "J"}, [3] = {"F", "Space", "J"}, [4] = {"D", "F", "J", "K"}, [5] = {"D", "F", "Space", "J", "K"},
+        [6] = {"S", "D", "F", "J", "K", "L"}, [7] = {"S", "D", "F", "Space", "J", "K", "L"}, [8] = {"A", "S", "D", "F", "J", "K", "L", "Semicolon"},
+        [9] = {"A", "S", "D", "F", "Space", "J", "K", "L", "Semicolon"}}
+    local function kc(name)
+        if not name or name == "" then return nil end
+        local ok, v = pcall(function() return Enum.KeyCode[name] end)
+        return ok and v or nil
+    end
+    local function laneCount() return R.Lanes > 0 and R.Lanes or #laneC end
+    local function keyFor(lane)
+        local ov = {}
+        for k in tostring(R.Keys):gmatch("[^,%s]+") do ov[#ov + 1] = k end
+        return kc(ov[lane]) or keysByLane[lane] or kc((DEF[laneCount()] or {})[lane])
+    end
+    local function laneIndex(c, width)
+        local tol = math.max(10, width * 0.45)
+        local bi, bd
+        for i, x in ipairs(laneC) do local d = math.abs(x - c) if d <= tol and (not bd or d < bd) then bi, bd = i, d end end
+        if bi then return bi end
+        if (R.Lanes == 0 or #laneC < R.Lanes) and #laneC < 12 then
+            table.insert(laneC, c) table.sort(laneC)
+            for i, x in ipairs(laneC) do if x == c then return i end end
+        end
+        local best, b2
+        for i, x in ipairs(laneC) do local d = math.abs(x - c) if not b2 or d < b2 then best, b2 = i, d end end
+        return best or 1
+    end
     local function roll()
         local r = math.random() * 100
         local p, g, o = R.PerfectPct, R.GreatPct, R.GoodPct
@@ -1764,56 +1892,47 @@ PROFILES.rhythm = {name = "Rhythm System V3", match = {"rhythm system", "rhythm"
         elseif r < p + g + o then return {off = (math.random() * 2 - 1) * 90} end
         return {miss = true}
     end
-
     local touchId = 0
-    local function pressAt(lane, x, y, hold)
+    local function press(lane, pos, hold)
         if not VIM then return end
         hold = math.max(hold, 0.035)
-        if R.Input == "Key" then
-            local key = keys[lane]
-            if not key then return end
-            VIM:SendKeyEvent(true, key, false, game)
-            task.delay(hold, function() VIM:SendKeyEvent(false, key, false, game) end)
+        local mode, rc = R.Input, recv[lane]
+        if mode == "Auto" then
+            if UIS.KeyboardEnabled and not UIS.TouchEnabled then mode = "Key"
+            elseif rc and rc.o:IsA("GuiButton") and firesignal then mode = "Signal"
+            else mode = "Tap" end
+        end
+        RS.input = mode
+        if mode == "Key" then
+            local k = keyFor(lane)
+            if not k then return end
+            VIM:SendKeyEvent(true, k, false, game)
+            task.delay(hold, function() VIM:SendKeyEvent(false, k, false, game) end)
+        elseif mode == "Signal" and rc and rc.o:IsA("GuiButton") and firesignal then
+            local b = rc.o
+            pcall(firesignal, b.MouseButton1Down)
+            task.delay(hold, function() pcall(firesignal, b.MouseButton1Up) pcall(firesignal, b.MouseButton1Click) end)
         elseif UIS.TouchEnabled and not UIS.MouseEnabled then
             touchId = touchId % 5 + 1
             local id = touchId
-            VIM:SendTouchEvent(id, 0, x, y)
-            task.delay(hold, function() VIM:SendTouchEvent(id, 2, x, y) end)
+            VIM:SendTouchEvent(id, 0, pos.X, pos.Y)
+            task.delay(hold, function() VIM:SendTouchEvent(id, 2, pos.X, pos.Y) end)
         else
-            VIM:SendMouseButtonEvent(x, y, 0, true, game, 0)
-            task.delay(hold, function() VIM:SendMouseButtonEvent(x, y, 0, false, game, 0) end)
+            VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 0)
+            task.delay(hold, function() VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 0) end)
         end
     end
 
-    local laneC = {}
-    local function laneIndex(c)
-        local best, bd
-        for i, x in ipairs(laneC) do local dd = math.abs(x - c) if not bd or dd < bd then bd, best = dd, i end end
-        if (not bd or bd > 14) and #laneC < R.Lanes then
-            table.insert(laneC, c) table.sort(laneC)
-            return laneIndex(c)
-        end
-        return best or 1
-    end
-
+    ---------------------------------------------------------------- autoplay per frame
     mconn(RunService.Heartbeat, function()
-        if token ~= modToken or not R.Enabled then return end
-        local now = os.clock()
-        local vp = Camera.ViewportSize
-        local recPts, rc = {}, 0
-        for o in pairs(recs) do
-            if alive(o) and visible(o) then
-                local p, sz = screenPos(o)
-                if p then recPts[#recPts + 1] = {p = p, sz = sz} rc = rc + 1 end
-            elseif not alive(o) then recs[o] = nil end
-        end
-        RS.recs = rc
-        local nc = 0
+        if token ~= modToken or not R.Enabled or not dir then return end
+        local now, vp, vertical = os.clock(), Camera.ViewportSize, isVertical()
+        local nc, sp, spn = 0, 0, 0
         for o, st in pairs(notes) do
-            if not alive(o) then notes[o] = nil continue end
-            if not visible(o) then st.prev = nil continue end
+            if not o.Parent or not o:IsDescendantOf(PG) then notes[o] = nil continue end
+            if not o.Visible or o.AbsoluteSize.X < 2 then st.prev = nil continue end
             local p, sz = screenPos(o)
-            if not p then st.prev = nil continue end
+            if p.X < -50 or p.Y < -50 or p.X > vp.X + 50 or p.Y > vp.Y + 50 then st.prev = nil continue end
             nc = nc + 1
             if st.prev then
                 local dt = now - st.t
@@ -1823,95 +1942,150 @@ PROFILES.rhythm = {name = "Rhythm System V3", match = {"rhythm system", "rhythm"
                 end
             end
             st.prev, st.t = p, now
-            if st.done or not st.v or st.v.Magnitude < R.MinSpeed then continue end
+            local speed = st.v and st.v:Dot(dir) or 0
+            if st.done or speed < R.MinSpeed then continue end
+            sp, spn = sp + speed, spn + 1
+            if not st.born then st.born = now table.insert(firstSeen, now) startAt = startAt or now end
             if not st.plan then st.plan = roll() end
-            local v = st.v
-            local dir = v.Unit
-            local vertical = math.abs(dir.Y) >= math.abs(dir.X)
-            local speed = v.Magnitude
-            local along = math.abs(dir.X) * sz.X + math.abs(dir.Y) * sz.Y
-            local isHold = R.HoldNotes and along > 80
+            local along = vertical and sz.Y or sz.X
+            if along < minAlong then minAlong = along end
+            local isHold = R.HoldNotes and along > 70 and along > minAlong * 1.8
             local lead = isHold and (p + dir * along / 2) or p
-            -- target (receptor terdekat searah gerak, kalau tidak ada pakai hit line)
-            local target
-            local bestPerp
-            for _, rp in ipairs(recPts) do
-                local perp = vertical and math.abs(rp.p.X - p.X) or math.abs(rp.p.Y - p.Y)
-                local ahead = (rp.p - lead):Dot(dir)
-                if perp < 40 and ahead > -150 and (not bestPerp or perp < bestPerp) then bestPerp, target = perp, rp.p end
+            local ready = hitAlong ~= nil or (startAt and now - startAt > 5)
+            if not ready then continue end
+            local ha = hitAlong
+            if not ha then
+                if vertical then ha = dir.Y > 0 and vp.Y * R.HitLine or -(vp.Y * (1 - R.HitLine))
+                else ha = dir.X > 0 and vp.X * R.HitLine or -(vp.X * (1 - R.HitLine)) end
             end
-            if not target then
-                if vertical then target = Vector2.new(p.X, dir.Y > 0 and vp.Y * R.HitLine or vp.Y * (1 - R.HitLine))
-                else target = Vector2.new(dir.X > 0 and vp.X * R.HitLine or vp.X * (1 - R.HitLine), p.Y) end
-            end
-            local tth = (target - lead):Dot(dir) / speed
+            local tth = (ha - lead:Dot(dir)) / speed
             if tth < -0.3 then st.done = true RS.missed = RS.missed + 1 continue end
             local late = (R.Offset + (st.plan.off or 0)) / 1000
             if tth <= -late then
                 st.done = true
                 if st.plan.miss then RS.missed = RS.missed + 1 continue end
-                local lane = laneIndex(vertical and p.X or p.Y)
-                local hold = isHold and (along / speed) or 0.04
-                pressAt(lane, target.X, target.Y, hold)
+                local perp = vertical and p.X or p.Y
+                local lane = laneIndex(perp, vertical and sz.X or sz.Y)
+                local rc = recv[lane]
+                local target = rc and rc.p or (vertical and Vector2.new(perp, ha * dir.Y) or Vector2.new(ha * dir.X, perp))
+                press(lane, target, isHold and (along / speed) or 0.04)
                 RS.hits = RS.hits + 1
             end
         end
         RS.notes = nc
-        RS.lanes = #laneC
+        RS.speed = spn > 0 and sp / spn or RS.speed
     end)
 
-    T:Section("Autoplay")
-    T:Toggle("Enable Autoplay", R, "Enabled", function(on)
-        notify(on and "Autoplay ON" or "Autoplay OFF")
-        if on then laneC = {} RS.hits, RS.missed = 0, 0 parseKeys() end
+    ---------------------------------------------------------------- pengelola (belajar, receptor, kesulitan)
+    local DIFFW = {"beginner", "easy", "normal", "medium", "hard", "insane", "expert", "extreme", "master", "challenge"}
+    local function scanDiff()
+        local n = 0
+        for _, o in ipairs(PG:GetDescendants()) do
+            n = n + 1
+            if n % 2500 == 0 then task.wait() end
+            if o:IsA("TextLabel") and o.Visible and #o.Text <= 16 and not o:IsDescendantOf(gui) then
+                local t = o.Text:lower()
+                for _, w in ipairs(DIFFW) do if t:find(w, 1, true) then diffText = o.Text return end end
+            end
+        end
+    end
+    local function relearn()
+        noteSigs, notes, laneC, recv, keysByLane = {}, {}, {}, {}, {}
+        dir, hitAlong, diffText, startAt, firstSeen, minAlong = nil, nil, nil, nil, {}, math.huge
+        notify("Deteksi ulang: mainkan lagunya")
+    end
+    local function dump()
+        local out = {"PlaceId " .. game.PlaceId .. " | " .. GI.Name, "dir=" .. tostring(dir) .. " hitAlong=" .. tostring(hitAlong),
+            "lanes=" .. table.concat(laneC, ","), "input=" .. RS.input}
+        for k in pairs(noteSigs) do out[#out + 1] = "noteSig " .. k end
+        for lane, rc in pairs(recv) do out[#out + 1] = "receptor " .. lane .. " " .. rc.o:GetFullName() .. " [" .. rc.o.ClassName .. "] key=" .. tostring(keysByLane[lane]) end
+        local i = 0
+        for o in pairs(notes) do
+            i = i + 1
+            if i > 8 then break end
+            out[#out + 1] = "note " .. o:GetFullName() .. " size=" .. math.floor(o.AbsoluteSize.X) .. "x" .. math.floor(o.AbsoluteSize.Y)
+        end
+        for _, sg in ipairs(PG:GetChildren()) do
+            if sg:IsA("ScreenGui") and sg ~= gui then out[#out + 1] = "gui " .. sg.Name .. " enabled=" .. tostring(sg.Enabled) .. " desc=" .. #sg:GetDescendants() end
+        end
+        copy(table.concat(out, "\n"))
+    end
+
+    task.spawn(function()
+        local lastRefresh = 0
+        while running and token == modToken do
+            local now = os.clock()
+            if not R.Enabled then
+                RS.status = "OFF"
+            elseif not next(noteSigs) then
+                RS.status = "Mendeteksi note... mainkan lagunya"
+                if not learning then
+                    learning = true
+                    pcall(learn)
+                    learning = false
+                end
+            else
+                if now - lastRefresh > 1 then lastRefresh = now pcall(refreshNotes) end
+                if RS.notes > 0 then
+                    lastNote = now
+                    RS.status = hitAlong and "Autoplay aktif" or "Mencari hit line..."
+                    if not hitAlong and now - lastRow > 1.5 then lastRow = now pcall(findRow) end
+                    if now - lastDiff > 8 then lastDiff = now task.spawn(scanDiff) end
+                else
+                    RS.status = "Menunggu note..."
+                    if now - lastNote > 6 and (#laneC > 0 or hitAlong) then
+                        laneC, recv, keysByLane, hitAlong, startAt, diffText = {}, {}, {}, nil, nil, nil
+                    end
+                end
+            end
+            task.wait(0.35)
+        end
     end)
-    T:Cycle("Input", R, "Input", {"Tap", "Key"})
-    T:Input("Keys (urut lane)", R, "Keys", parseKeys)
-    T:Slider("Jumlah Lane", R, "Lanes", 1, 9, 1, function() laneC = {} end)
-    T:Toggle("Hold Notes", R, "HoldNotes")
-    T:Section("Akurasi")
+
+    ---------------------------------------------------------------- UI
+    T:Section("Autoplay")
+    T:Toggle("Autoplay", R, "Enabled", function(on)
+        notify(on and "Autoplay ON - mainkan lagunya" or "Autoplay OFF")
+        if on then RS.hits, RS.missed = 0, 0 end
+    end)
     local setP, setG, setO
-    T:Cycle("Preset", R, "Preset", {"Perfect", "Legit", "Custom"}, function(v)
+    T:Cycle("Akurasi", R, "Preset", {"Perfect", "Legit", "Custom"}, function(v)
         if v == "Perfect" then setP(100) setG(0) setO(0) R.PerfectPct, R.GreatPct, R.GoodPct = 100, 0, 0
         elseif v == "Legit" then setP(72) setG(20) setO(6) R.PerfectPct, R.GreatPct, R.GoodPct = 72, 20, 6 end
     end)
     setP = T:Slider("Perfect %", R, "PerfectPct", 0, 100, 1, function() R.Preset = "Custom" end)
     setG = T:Slider("Great %", R, "GreatPct", 0, 100, 1, function() R.Preset = "Custom" end)
     setO = T:Slider("Good %", R, "GoodPct", 0, 100, 1, function() R.Preset = "Custom" end)
-    T:Note("Sisa persen (100 - total) = miss sengaja biar kelihatan natural.", 30)
-    T:Slider("Offset / Latency (ms)", R, "Offset", -250, 250, 1)
-    T:Slider("Hit Line (kalau gak ada receptor)", R, "HitLine", 0.05, 0.98, 0.01)
-    T:Section("Deteksi Note")
-    T:Input("Keyword note", R, "NoteKw", function(v) noteKw = parseKw(v) rescan() end)
-    T:Input("Keyword hit line", R, "HitKw", function(v) hitKw = parseKw(v) rescan() end)
-    local iN, iR, iH, iM, iL = T:Info("Note terlihat"), T:Info("Receptor"), T:Info("Hit"), T:Info("Miss"), T:Info("Lane terdeteksi")
-    T:Button("RESCAN UI", function() task.spawn(rescan) end)
-    T:Button("DUMP UI NOTE (copy)", function()
-        local out = {"PlaceId " .. game.PlaceId .. " | " .. GI.Name}
-        local n = 0
-        for _, o in ipairs(LP.PlayerGui:GetDescendants()) do
-            if o:IsA("GuiObject") and not o:IsDescendantOf(gui) and n < 160 then
-                local nm = o.Name:lower()
-                if kwMatch(nm, noteKw) or kwMatch(nm, hitKw) or nm:find("lane") or nm:find("track") or nm:find("combo") or nm:find("score") then
-                    n = n + 1
-                    out[#out + 1] = o:GetFullName() .. " [" .. o.ClassName .. "] size=" .. math.floor(o.AbsoluteSize.X) .. "x" .. math.floor(o.AbsoluteSize.Y) .. " vis=" .. tostring(o.Visible)
-                end
-            end
-        end
-        for _, o in ipairs(Workspace:GetDescendants()) do
-            if o:IsA("BasePart") and n < 200 and (kwMatch(o.Name, noteKw) or kwMatch(o.Name, hitKw)) then
-                n = n + 1
-                out[#out + 1] = o:GetFullName() .. " [" .. o.ClassName .. "] (3D)"
-            end
-        end
-        copy(table.concat(out, "\n"))
-    end)
-    T:Note("Script nebak note dari nama objek UI/part. Kalau 'Note terlihat' = 0 pas lagu main, tekan DUMP lalu kirim hasilnya biar keyword & logikanya saya sesuaikan.", 58)
+    T:Slider("Offset (ms, + = telat)", R, "Offset", -250, 250, 1)
+    T:Section("Terdeteksi")
+    local iKey, iDiff, iSpd, iIn, iSt, iHM = T:Info("Jumlah key"), T:Info("Kesulitan"), T:Info("Kecepatan note"), T:Info("Input"), T:Info("Status"), T:Info("Hit / Miss")
+    T:Section("Lanjutan", true)
+    T:Cycle("Mode input", R, "Input", {"Auto", "Key", "Signal", "Tap"})
+    T:Slider("Paksa jumlah key (0=auto)", R, "Lanes", 0, 9, 1)
+    T:Input("Paksa tombol (D,F,J,K)", R, "Keys")
+    T:Toggle("Hold notes", R, "HoldNotes")
+    T:Slider("Hit line cadangan", R, "HitLine", 0.05, 0.98, 0.01)
+    T:Button("DETEKSI ULANG", relearn)
+    T:Button("DUMP DIAGNOSA (copy)", dump)
     task.spawn(function()
         while running and token == modToken do
-            iN.Text = tostring(RS.notes) iR.Text = tostring(RS.recs) iH.Text = tostring(RS.hits)
-            iM.Text = tostring(RS.missed) iL.Text = tostring(RS.lanes)
-            task.wait(0.4)
+            local nL, now, c = laneCount(), os.clock(), 0
+            local keep = {}
+            for _, t in ipairs(firstSeen) do if now - t <= 8 then c = c + 1 keep[#keep + 1] = t end end
+            firstSeen = keep
+            local dens = c / 8
+            local label = dens < 1.5 and "Easy" or dens < 3 and "Normal" or dens < 5 and "Hard" or dens < 8 and "Expert" or "Insane"
+            if nL > 0 then
+                local ks = {}
+                for i = 1, nL do local k = keyFor(i) ks[#ks + 1] = k and k.Name or "?" end
+                iKey.Text = nL .. "K (" .. table.concat(ks, " ") .. ")"
+            else iKey.Text = "-" end
+            iDiff.Text = c > 0 and ((diffText and (diffText .. " | ") or "") .. label .. string.format(" (%.1f note/dtk)", dens)) or (diffText or "-")
+            iSpd.Text = RS.speed > 0 and (math.floor(RS.speed) .. " px/dtk") or "-"
+            iIn.Text = RS.input
+            iSt.Text = RS.status
+            iHM.Text = RS.hits .. " / " .. RS.missed
+            task.wait(0.3)
         end
     end)
 end}
@@ -1938,6 +2112,9 @@ loadProfile = function(p)
     currentProfile = p
     subLabel.Text = p.name
     p.build()
+    for _, n in ipairs({"Visual", "Fly"}) do
+        if Win.tabs[n] then Win.tabs[n].btn.Visible = p ~= PROFILES.rhythm end
+    end
     for _, o in ipairs({"Player", "Autoplay"}) do if Win.tabs[o] then Win.Select(o) break end end
     notify("Profil: " .. p.name)
 end
@@ -2167,5 +2344,5 @@ end)
 task.spawn(function()
     local p = detectProfile()
     loadProfile(p)
-    notify("DRAXX v5.1 | " .. p.name)
+    notify("DRAXX v5.2 | " .. p.name)
 end)
