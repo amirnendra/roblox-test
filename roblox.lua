@@ -1,4 +1,4 @@
---// DRAXX v4.0 | Patrol Sim Hub (Delta)
+--// DRAXX v4.5 | Multi-Game & Universal Hub (Delta)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
 local Players = game:GetService("Players")
@@ -12,6 +12,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local TweenService = game:GetService("TweenService")
 local HttpService = game:GetService("HttpService")
 local Stats = game:GetService("Stats")
+local VIM = pcall(function() return game:GetService("VirtualInputManager") end) and game:GetService("VirtualInputManager") or nil
 local LP = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
@@ -33,6 +34,26 @@ local function reg(fn) fn(C.Accent) table.insert(accentFns, fn) end
 local function setAccent(c)
     C.Accent = c
     for _, fn in ipairs(accentFns) do pcall(fn, c) end
+end
+
+--// GAME DATABASE & DETECTION
+local GAME_DB = {
+    [92723157678288] = {
+        id = "RhythmV3",
+        name = "Rhythm System V3",
+        creator = "anomalliiiii",
+        defaultTab = "Rhythm",
+    },
+}
+
+local GI = {Name = "loading...", Creator = "-"}
+local ActiveGame = {id = "Universal", name = "Universal", defaultTab = "Player", isUniversal = true}
+
+do
+    local entry = GAME_DB[game.PlaceId]
+    if entry then
+        ActiveGame = {id = entry.id, name = entry.name, defaultTab = entry.defaultTab, isUniversal = false}
+    end
 end
 
 --// SETTINGS
@@ -58,6 +79,20 @@ local M = {Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Full
     Speed = false, SpeedValue = 32, Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
     JumpOn = false, JumpValue = 80, GravityOn = false, GravityValue = 60, AntiAFK = true,
     UnlimitedZoom = false, JoinNotify = true, ClickTP = false, UIScale = baseScale}
+
+-- Rhythm System V3 Settings
+local R = {
+    Autoplay = false,
+    Accuracy = 98,        -- Target accuracy % (50-100)
+    Offset = 0,           -- Timing offset in px (-50 to +50)
+    HitWindow = 32,       -- Hitbox window in px (10-80)
+    HoldNotes = true,     -- Support sustain/long notes
+    Humanize = true,      -- Add subtle human jitter when Accuracy < 100
+    TouchFallback = true, -- Simulate touch/click on receptor if mobile/no keybind
+    LaneMode = "Auto",    -- Auto, 4K, 5K, 6K, 7K
+    Direction = "Auto",   -- Auto, Down, Up
+    KeyPreset = "DFJK",   -- DFJK, ASDF, Arrows, 5K_DFSpaceJK, 6K_SDFJKL, 7K_SDFSpaceJKL
+}
 
 local Conn, PEnts, Ents = {}, {}, {}
 local running = true
@@ -91,7 +126,7 @@ if not okp or not gui.Parent then gui.Parent = LP:WaitForChild("PlayerGui") end
 local ChamFolder = make("Folder", {Name = "Chams"}, gui)
 
 --// TOAST
-local toast = make("TextLabel", {Size = UDim2.fromOffset(280, 26), AnchorPoint = Vector2.new(0.5, 0),
+local toast = make("TextLabel", {Size = UDim2.fromOffset(300, 26), AnchorPoint = Vector2.new(0.5, 0),
     Position = UDim2.new(0.5, 0, 0, 48), BackgroundColor3 = C.Panel, TextColor3 = C.Text,
     Font = Enum.Font.GothamMedium, TextSize = 12, Visible = false, BorderSizePixel = 0, ZIndex = 30, Text = ""}, gui)
 corner(toast, 13)
@@ -287,7 +322,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar)
     if cfg.Chams then d.Cham.Adornee = model d.Cham.FillColor = col d.Cham.OutlineColor = Color3.new(1, 1, 1) end
 end
 
---// ENTITY MANAGEMENT
+--// ENTITY MANAGEMENT (IMPROVED WALKING NPC DETECTION)
 local function addPlayer(p) if p ~= LP and not PEnts[p] then PEnts[p] = newObj() end end
 local function removePlayer(p) if PEnts[p] then destroyObj(PEnts[p]) PEnts[p] = nil end end
 local function removeEnt(m) if Ents[m] then destroyObj(Ents[m].d) Ents[m] = nil end end
@@ -320,24 +355,70 @@ local function looksLikeCar(m)
     return false
 end
 
-local function trackNPC(m, hum)
-    if m and m:IsA("Model") and not Ents[m] and not Players:GetPlayerFromCharacter(m) then
-        Ents[m] = {kind = "NPC", hum = hum, d = newObj()}
+local NPC_FOLDER_KEYS = {"npc", "ped", "civilian", "citizen", "walker", "crowd", "people", "bot", "ai", "ai_"}
+local function isNPCFolder(inst)
+    if not inst then return false end
+    local n = inst.Name:lower()
+    for _, k in ipairs(NPC_FOLDER_KEYS) do
+        if n:find(k) then return true end
     end
+    return false
+end
+
+local function isValidCharSize(m)
+    local ok, sz = pcall(m.GetExtentsSize, m)
+    if not ok then return true end
+    return sz.Y >= 1.5 and sz.Y <= 18 and sz.X <= 15 and sz.Z <= 15
+end
+
+local function trackNPC(m, hum)
+    if not (m and m:IsA("Model") and not Ents[m] and not Players:GetPlayerFromCharacter(m)) then return end
+    if m == LP.Character then return end
+    if looksLikeCar(m) then return end
+    Ents[m] = {kind = "NPC", hum = hum, d = newObj()}
 end
 
 local function consider(v)
+    if not v or not v.Parent then return end
     if v:IsA("Humanoid") then
         if S.NPC.Enabled then trackNPC(v.Parent, v) end
+    elseif v:IsA("AnimationController") then
+        if S.NPC.Enabled then
+            local m = v:FindFirstAncestorOfClass("Model")
+            if m and not Ents[m] and isValidCharSize(m) then
+                trackNPC(m, m:FindFirstChildOfClass("Humanoid"))
+            end
+        end
+    elseif v:IsA("Animator") then
+        if S.NPC.Enabled then
+            local m = v:FindFirstAncestorOfClass("Model")
+            if m and not Ents[m] and isValidCharSize(m) then
+                trackNPC(m, m:FindFirstChildOfClass("Humanoid"))
+            end
+        end
+    elseif v:IsA("Model") then
+        if S.NPC.Enabled and not Ents[v] and not Players:GetPlayerFromCharacter(v) then
+            local hum = v:FindFirstChildOfClass("Humanoid")
+            if hum then
+                trackNPC(v, hum)
+            elseif v:FindFirstChildOfClass("AnimationController") and isValidCharSize(v) then
+                trackNPC(v, nil)
+            elseif (isNPCFolder(v.Parent) or isNPCFolder(v.Parent and v.Parent.Parent)) and v:FindFirstChildWhichIsA("BasePart", true) and isValidCharSize(v) then
+                trackNPC(v, nil)
+            end
+        end
     elseif v:IsA("BasePart") then
         local nm = v.Name
-        if S.NPC.Enabled and (nm == "HumanoidRootPart" or nm == "Head" or nm == "Torso" or nm == "UpperTorso") then
-            local m = v.Parent
-            if m and m:IsA("Model") and not Ents[m] then
+        if S.NPC.Enabled and (nm == "HumanoidRootPart" or nm == "Head" or nm == "Torso" or nm == "UpperTorso" or nm == "LowerTorso" or nm == "RootPart") then
+            local m = v:FindFirstAncestorOfClass("Model")
+            if m and not Ents[m] then
                 local hum = m:FindFirstChildOfClass("Humanoid")
                 if hum then
                     trackNPC(m, hum)
-                elseif m:FindFirstChild("Head") and (m:FindFirstChild("Torso") or m:FindFirstChild("UpperTorso") or m:FindFirstChild("HumanoidRootPart")) then
+                elseif m:FindFirstChildOfClass("AnimationController") and isValidCharSize(m) then
+                    trackNPC(m, nil)
+                elseif (m:FindFirstChild("Head") or m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("RootPart"))
+                    and (m:FindFirstChild("Torso") or m:FindFirstChild("UpperTorso") or m:FindFirstChild("LowerTorso") or m:FindFirstChild("LeftFoot") or m:FindFirstChild("Left Leg")) then
                     trackNPC(m, nil)
                 end
             end
@@ -430,7 +511,7 @@ local function updateRadar()
         for m, e in pairs(Ents) do
             if S[e.kind].Enabled and m.Parent then
                 if e.kind == "NPC" then
-                    local h = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
+                    local h = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)
                     if h then add(h.Position, S.NPC.Color) end
                 elseif e.ref and e.ref.Parent then
                     add(e.ref.Position, S.Car.Color)
@@ -481,7 +562,7 @@ local function frame(dt)
             local hum = e.hum
             if hum and not hum:IsDescendantOf(m) then hum = m:FindFirstChildOfClass("Humanoid") e.hum = hum end
             local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChild("Torso")
-                or m:FindFirstChild("UpperTorso") or m:FindFirstChild("Head") or m:FindFirstChildWhichIsA("BasePart")
+                or m:FindFirstChild("UpperTorso") or m:FindFirstChild("Head") or m:FindFirstChildWhichIsA("BasePart", true)
             if not root then hide(d) continue end
             if cfg.HideDead and isDead(hum) then hide(d) continue end
             local dist = (camPos - root.Position).Magnitude
@@ -509,8 +590,8 @@ local function frame(dt)
     end
     wm.Visible = M.Watermark
     if M.Watermark then
-        wm.Text = "DRAXX | " .. math.floor(fps) .. " FPS | " .. #Players:GetPlayers() .. " players"
-        wm.Position = Vector2.new(vp.X - 240, 40)
+        wm.Text = "DRAXX [" .. ActiveGame.name .. "] | " .. math.floor(fps) .. " FPS | " .. #Players:GetPlayers() .. " players"
+        wm.Position = Vector2.new(vp.X - 310, 40)
     end
 
     if M.FOV then Camera.FieldOfView = M.FOVValue end
@@ -525,6 +606,264 @@ local function frame(dt)
         if atm then atm.Density = 0 end
     end
     if M.UnlimitedZoom then LP.CameraMaxZoomDistance = 100000 end
+end
+
+--// ================= RHYTHM SYSTEM V3 MODULE =================
+local Rhythm = {
+    guiName = "-",
+    lanes = {},       -- {{obj, center, size, key, container, holding, holdUntil}}
+    hitNotes = setmetatable({}, {__mode = "k"}),
+    stats = {hits = 0, perfect = 0, great = 0, misses = 0, combo = 0, lastOffset = 0},
+    lastScan = 0,
+}
+
+local KEY_MAP = {
+    ["A"] = Enum.KeyCode.A, ["B"] = Enum.KeyCode.B, ["C"] = Enum.KeyCode.C, ["D"] = Enum.KeyCode.D,
+    ["E"] = Enum.KeyCode.E, ["F"] = Enum.KeyCode.F, ["G"] = Enum.KeyCode.G, ["H"] = Enum.KeyCode.H,
+    ["I"] = Enum.KeyCode.I, ["J"] = Enum.KeyCode.J, ["K"] = Enum.KeyCode.K, ["L"] = Enum.KeyCode.L,
+    ["M"] = Enum.KeyCode.M, ["N"] = Enum.KeyCode.N, ["O"] = Enum.KeyCode.O, ["P"] = Enum.KeyCode.P,
+    ["Q"] = Enum.KeyCode.Q, ["R"] = Enum.KeyCode.R, ["S"] = Enum.KeyCode.S, ["T"] = Enum.KeyCode.T,
+    ["U"] = Enum.KeyCode.U, ["V"] = Enum.KeyCode.V, ["W"] = Enum.KeyCode.W, ["X"] = Enum.KeyCode.X,
+    ["Y"] = Enum.KeyCode.Y, ["Z"] = Enum.KeyCode.Z,
+    ["SPACE"] = Enum.KeyCode.Space, [" "] = Enum.KeyCode.Space,
+    ["LEFT"] = Enum.KeyCode.Left, ["DOWN"] = Enum.KeyCode.Down, ["UP"] = Enum.KeyCode.Up, ["RIGHT"] = Enum.KeyCode.Right,
+    ["1"] = Enum.KeyCode.One, ["2"] = Enum.KeyCode.Two, ["3"] = Enum.KeyCode.Three, ["4"] = Enum.KeyCode.Four,
+    ["5"] = Enum.KeyCode.Five, ["6"] = Enum.KeyCode.Six, ["7"] = Enum.KeyCode.Seven,
+}
+
+local PRESETS = {
+    DFJK = {Enum.KeyCode.D, Enum.KeyCode.F, Enum.KeyCode.J, Enum.KeyCode.K},
+    ASDF = {Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D, Enum.KeyCode.F},
+    Arrows = {Enum.KeyCode.Left, Enum.KeyCode.Down, Enum.KeyCode.Up, Enum.KeyCode.Right},
+    ["5K_DFSpaceJK"] = {Enum.KeyCode.D, Enum.KeyCode.F, Enum.KeyCode.Space, Enum.KeyCode.J, Enum.KeyCode.K},
+    ["6K_SDFJKL"] = {Enum.KeyCode.S, Enum.KeyCode.D, Enum.KeyCode.F, Enum.KeyCode.J, Enum.KeyCode.K, Enum.KeyCode.L},
+    ["7K_SDFSpaceJKL"] = {Enum.KeyCode.S, Enum.KeyCode.D, Enum.KeyCode.F, Enum.KeyCode.Space, Enum.KeyCode.J, Enum.KeyCode.K, Enum.KeyCode.L},
+}
+
+local function sendKey(kc, down)
+    if not kc then return end
+    if VIM then
+        pcall(function() VIM:SendKeyEvent(down, kc, false, game) end)
+    elseif keypress and keyrelease then
+        pcall(function() if down then keypress(kc.Value) else keyrelease(kc.Value) end end)
+    end
+end
+
+local function tapScreen(pos)
+    if VIM then
+        pcall(function()
+            VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 1)
+            task.defer(function()
+                pcall(function() VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 1) end)
+            end)
+        end)
+    end
+end
+
+local function releaseAllRhythm()
+    for _, ln in ipairs(Rhythm.lanes) do
+        if ln.holding then
+            ln.holding = false
+            sendKey(ln.key, false)
+        end
+    end
+end
+
+local function detectKeyFromObj(obj)
+    for _, d in ipairs(obj:GetDescendants()) do
+        if d:IsA("TextLabel") or d:IsA("TextButton") then
+            local t = d.Text:upper():gsub("%s+", "")
+            if KEY_MAP[t] then return KEY_MAP[t] end
+        end
+    end
+    if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+        local t = obj.Text:upper():gsub("%s+", "")
+        if KEY_MAP[t] then return KEY_MAP[t] end
+    end
+    return nil
+end
+
+local function isVisibleGui(obj)
+    local cur = obj
+    while cur and cur:IsA("GuiBase2d") do
+        if cur:IsA("GuiObject") and not cur.Visible then return false end
+        cur = cur.Parent
+    end
+    if cur and cur:IsA("ScreenGui") and not cur.Enabled then return false end
+    return true
+end
+
+local function scanRhythmTrack()
+    Rhythm.lastScan = tick()
+    releaseAllRhythm()
+    Rhythm.lanes = {}
+    Rhythm.guiName = "Tidak ditemukan"
+
+    local pgui = LP:FindFirstChild("PlayerGui")
+    if not pgui then return false end
+
+    local wantCount = R.LaneMode == "4K" and 4 or R.LaneMode == "5K" and 5 or R.LaneMode == "6K" and 6 or R.LaneMode == "7K" and 7 or nil
+    local bestGroup, bestScore = nil, -1
+
+    for _, sg in ipairs(pgui:GetChildren()) do
+        if sg:IsA("ScreenGui") and sg.Enabled and sg.Name ~= "DRAXX" then
+            for _, container in ipairs(sg:GetDescendants()) do
+                if container:IsA("GuiObject") and isVisibleGui(container) then
+                    local children = {}
+                    for _, ch in ipairs(container:GetChildren()) do
+                        if ch:IsA("GuiObject") and ch.Visible and ch.AbsoluteSize.X >= 18 and ch.AbsoluteSize.Y >= 18 then
+                            table.insert(children, ch)
+                        end
+                    end
+                    local n = #children
+                    if (wantCount and n == wantCount) or (not wantCount and n >= 4 and n <= 7) then
+                        -- Check horizontal alignment (same Y row, similar sizes)
+                        local y0, w0, h0 = children[1].AbsolutePosition.Y, children[1].AbsoluteSize.X, children[1].AbsoluteSize.Y
+                        local aligned = true
+                        for i = 2, n do
+                            local c = children[i]
+                            if math.abs(c.AbsolutePosition.Y - y0) > 25 or math.abs(c.AbsoluteSize.X - w0) > 30 then
+                                aligned = false
+                                break
+                            end
+                        end
+                        if aligned then
+                            local score = n * 10
+                            local nm = container.Name:lower()
+                            if nm:find("receptor") or nm:find("hit") or nm:find("lane") or nm:find("key") or nm:find("note") or nm:find("fret") or nm:find("track") then
+                                score = score + 50
+                            end
+                            local sgNm = sg.Name:lower()
+                            if sgNm:find("rhythm") or sgNm:find("band") or sgNm:find("music") or sgNm:find("song") or sgNm:find("game") then
+                                score = score + 30
+                            end
+                            -- Receptors are usually near bottom (>55% screen height) or top (<35% screen height)
+                            local vpY = Camera.ViewportSize.Y
+                            if y0 > vpY * 0.55 or y0 < vpY * 0.35 then score = score + 15 end
+                            if score > bestScore then
+                                bestScore = score
+                                bestGroup = {sg = sg, container = container, children = children}
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if not bestGroup then return false end
+
+    table.sort(bestGroup.children, function(a, b) return a.AbsolutePosition.X < b.AbsolutePosition.X end)
+    local preset = PRESETS[R.KeyPreset] or PRESETS.DFJK
+    Rhythm.guiName = bestGroup.sg.Name .. "." .. bestGroup.container.Name
+
+    for i, obj in ipairs(bestGroup.children) do
+        local detectedKey = detectKeyFromObj(obj)
+        local key = detectedKey or preset[i] or preset[((i - 1) % #preset) + 1]
+        local pos = obj.AbsolutePosition
+        local sz = obj.AbsoluteSize
+        table.insert(Rhythm.lanes, {
+            obj = obj,
+            center = Vector2.new(pos.X + sz.X / 2, pos.Y + sz.Y / 2),
+            size = sz,
+            key = key,
+            holding = false,
+            holdUntil = 0,
+        })
+    end
+    return true
+end
+
+local function updateRhythm()
+    if not R.Autoplay then
+        releaseAllRhythm()
+        return
+    end
+    if #Rhythm.lanes == 0 or not Rhythm.lanes[1].obj:IsDescendantOf(LP.PlayerGui) then
+        if tick() - Rhythm.lastScan > 1 then scanRhythmTrack() end
+        if #Rhythm.lanes == 0 then return end
+    end
+
+    local now = tick()
+    -- Release expired holds
+    for _, ln in ipairs(Rhythm.lanes) do
+        local pos = ln.obj.AbsolutePosition
+        local sz = ln.obj.AbsoluteSize
+        ln.center = Vector2.new(pos.X + sz.X / 2, pos.Y + sz.Y / 2)
+        ln.size = sz
+        if ln.holding and now >= ln.holdUntil then
+            ln.holding = false
+            sendKey(ln.key, false)
+        end
+    end
+
+    -- Find track root to scan incoming notes
+    local laneParent = Rhythm.lanes[1].obj.Parent
+    local trackRoot = laneParent and laneParent.Parent or laneParent
+    if not trackRoot then return end
+
+    -- Humanized accuracy jitter
+    local missChance = math.max(0, (100 - R.Accuracy) * 0.008)
+    local jitter = R.Humanize and ((100 - R.Accuracy) * 0.65) or 0
+
+    for _, obj in ipairs(trackRoot:GetDescendants()) do
+        if obj:IsA("GuiObject") and obj.Visible and not Rhythm.hitNotes[obj] then
+            -- Skip receptors themselves and tiny/huge background frames
+            local isReceptor = false
+            for _, ln in ipairs(Rhythm.lanes) do
+                if obj == ln.obj or obj:IsDescendantOf(ln.obj) or ln.obj:IsDescendantOf(obj) then
+                    isReceptor = true
+                    break
+                end
+            end
+            if not isReceptor then
+                local nPos = obj.AbsolutePosition
+                local nSz = obj.AbsoluteSize
+                if nSz.X >= 12 and nSz.X <= 160 and nSz.Y >= 8 and nSz.Y <= 400 and obj.BackgroundTransparency < 0.98 then
+                    local nCx = nPos.X + nSz.X / 2
+                    local nCy = nPos.Y + nSz.Y / 2
+                    for _, ln in ipairs(Rhythm.lanes) do
+                        if math.abs(nCx - ln.center.X) <= math.max(ln.size.X * 0.6, 25) then
+                            local offset = (nCy - ln.center.Y) + R.Offset
+                            if jitter > 0 then
+                                offset = offset + (math.random() * 2 - 1) * jitter
+                            end
+                            if math.abs(offset) <= R.HitWindow then
+                                Rhythm.hitNotes[obj] = true
+                                if missChance > 0 and math.random() < missChance then
+                                    Rhythm.stats.misses = Rhythm.stats.misses + 1
+                                    Rhythm.stats.combo = 0
+                                    break
+                                end
+
+                                Rhythm.stats.hits = Rhythm.stats.hits + 1
+                                Rhythm.stats.combo = Rhythm.stats.combo + 1
+                                Rhythm.stats.lastOffset = math.floor(offset)
+                                if math.abs(offset) <= 10 then
+                                    Rhythm.stats.perfect = Rhythm.stats.perfect + 1
+                                else
+                                    Rhythm.stats.great = Rhythm.stats.great + 1
+                                end
+
+                                local isHold = R.HoldNotes and (nSz.Y > ln.size.Y * 1.45)
+                                if isHold then
+                                    local dur = math.clamp((nSz.Y / math.max(ln.size.Y, 20)) * 0.14, 0.08, 1.5)
+                                    ln.holding = true
+                                    ln.holdUntil = now + dur
+                                    sendKey(ln.key, true)
+                                else
+                                    sendKey(ln.key, true)
+                                    task.delay(0.03, function() sendKey(ln.key, false) end)
+                                    if R.TouchFallback and not VIM then tapScreen(ln.center) end
+                                end
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
 end
 
 --// TELEPORT / MOVEMENT HELPERS
@@ -684,16 +1023,6 @@ conn(UIS.InputBegan, function(i, gp)
 end)
 
 --// GAME INFO DATA
-local GI = {Name = "loading...", Creator = "-"}
-task.spawn(function()
-    local ok, info = pcall(function() return MarketplaceService:GetProductInfo(game.PlaceId) end)
-    if ok and info then
-        GI.Name = info.Name or "-"
-        GI.Creator = (info.Creator and info.Creator.Name) or "-"
-    else
-        GI.Name = "tidak bisa diambil"
-    end
-end)
 local function detectMap()
     for _, n in ipairs({"Map", "map", "MAP", "World", "City", "Town", "Level", "Environment"}) do
         local o = Workspace:FindFirstChild(n)
@@ -722,7 +1051,7 @@ local function flat(t)
 end
 local function saveCfg()
     if not writefile then notify("writefile tidak support") return end
-    local data = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car)}
+    local data = {G = flat(G), M = flat(M), R = flat(R), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car)}
     local ok = pcall(function() writefile(CFG_FILE, HttpService:JSONEncode(data)) end)
     notify(ok and "Config disimpan" or "Gagal simpan")
 end
@@ -731,7 +1060,7 @@ local function loadCfg()
     local ok, data = pcall(function() return HttpService:JSONDecode(readfile(CFG_FILE)) end)
     if not ok then notify("Config rusak") return end
     local function apply(dst, src) if src then for k, v in pairs(src) do if dst[k] ~= nil then dst[k] = v end end end end
-    apply(G, data.G) apply(M, data.M) apply(S.Player, data.Player) apply(S.NPC, data.NPC) apply(S.Car, data.Car)
+    apply(G, data.G) apply(M, data.M) apply(R, data.R) apply(S.Player, data.Player) apply(S.NPC, data.NPC) apply(S.Car, data.Car)
     notify("Config dimuat (buka ulang menu buat refresh tampilan)")
 end
 
@@ -746,7 +1075,6 @@ do
     local mainStroke = make("UIStroke", {Color = C.Border, Thickness = 1}, main)
     local mainScale = make("UIScale", {Scale = M.UIScale}, main)
 
-    -- title bar (gradient)
     local titleBar = make("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = C.Panel, BorderSizePixel = 0, Active = true}, main)
     local grad = make("UIGradient", {Rotation = 0}, titleBar)
     reg(function(c)
@@ -754,9 +1082,9 @@ do
     end)
     local tline = make("Frame", {Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BorderSizePixel = 0, BackgroundColor3 = C.Accent}, titleBar)
     reg(function(c) tline.BackgroundColor3 = c end)
-    make("TextLabel", {Size = UDim2.new(1, -90, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1,
+    local titleLabel = make("TextLabel", {Size = UDim2.new(1, -90, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1,
         RichText = true, Font = Enum.Font.GothamBold, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text,
-        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">Patrol Sim  •  v4.0</font>'}, titleBar)
+        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">' .. ActiveGame.name .. '  •  v4.5</font>'}, titleBar)
 
     local body = make("Frame", {Size = UDim2.new(1, 0, 1, -34), Position = UDim2.fromOffset(0, 34), BackgroundTransparency = 1}, main)
     local minimized = false
@@ -776,7 +1104,6 @@ do
     titleBtn("–", -64, function() setMin(not minimized) end)
     titleBtn("✕", -32, function() main.Visible = false end)
 
-    -- floating bar
     local float = make("Frame", {Size = UDim2.fromOffset(250, 32), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
         BackgroundColor3 = C.Panel, BorderSizePixel = 0, Active = true}, gui)
     corner(float, 16)
@@ -805,7 +1132,6 @@ do
                 local dl = (i.Position - startIn)
                 if dl.Magnitude > 6 then moved = true end
                 if moved then
-                    local s = scaleObj.Scale
                     target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + dl.X, startPos.Y.Scale, startPos.Y.Offset + dl.Y)
                 end
             end
@@ -826,11 +1152,9 @@ do
         if not gp and i.KeyCode == Enum.KeyCode.RightShift then toggleMenu() end
     end)
 
-    -- sidebar
     local sidebar = make("Frame", {Size = UDim2.new(0, 124, 1, 0), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, body)
     make("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = C.Border, BorderSizePixel = 0, ZIndex = 2}, sidebar)
 
-    -- profile card
     local prof = make("Frame", {Size = UDim2.new(1, -12, 0, 46), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.Item, BorderSizePixel = 0}, sidebar)
     corner(prof, 8)
     local av = make("ImageLabel", {Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.Item2,
@@ -861,6 +1185,7 @@ do
         end
     end
     local function addTab(icon, name)
+        if tabs[name] then return tabs[name].page end
         local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = C.Accent, BackgroundTransparency = 1,
             Text = icon .. "  " .. name, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Dim, AutoButtonColor = false,
             TextXAlignment = Enum.TextXAlignment.Left}, tabList)
@@ -950,16 +1275,17 @@ do
         conn(UIS.InputChanged, function(i) if dragging and isMove(i) then set(i.Position.X) end end)
         conn(UIS.InputEnded, function(i) if dragging and isPress(i) then dragging = false page.ScrollingEnabled = true end end)
     end
-    local function addCycle(page, text, tbl, key, options)
+    local function addCycle(page, text, tbl, key, options, cb)
         local r = row(page)
         label(r, text)
-        local b = make("TextButton", {Size = UDim2.fromOffset(74, 20), Position = UDim2.new(1, -82, 0.5, -10), BackgroundColor3 = C.Item2,
-            Text = tbl[key], Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = C.Text, AutoButtonColor = false}, r)
+        local b = make("TextButton", {Size = UDim2.fromOffset(96, 20), Position = UDim2.new(1, -104, 0.5, -10), BackgroundColor3 = C.Item2,
+            Text = tbl[key], Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Text, AutoButtonColor = false}, r)
         corner(b, 5)
         b.MouseButton1Click:Connect(function()
             local idx = table.find(options, tbl[key]) or 1
             tbl[key] = options[idx % #options + 1]
             b.Text = tbl[key]
+            if cb then cb(tbl[key]) end
         end)
     end
     local PALETTE = {Color3.fromRGB(255, 70, 70), Color3.fromRGB(80, 255, 120), Color3.fromRGB(80, 170, 255),
@@ -1018,7 +1344,54 @@ do
         return r
     end
 
-    --// TABS
+    --// RHYTHM TAB BUILDER (Auto-loaded for Rhythm System V3 or forced via Misc)
+    local rGuiInfo, rLanesInfo, rHitsInfo, rAccInfo, rComboInfo
+    local function buildRhythmTab()
+        if tabs["Rhythm"] then return end
+        local pRhy = addTab("🎵", "Rhythm")
+        addSection(pRhy, "Rhythm System V3 Autoplay")
+        addToggle(pRhy, "Enable Autoplay", R, "Autoplay", function(on)
+            if on then
+                if #Rhythm.lanes == 0 then scanRhythmTrack() end
+                notify(#Rhythm.lanes > 0 and ("Autoplay ON (" .. #Rhythm.lanes .. " lanes)") or "Autoplay ON (menunggu track)")
+            else
+                releaseAllRhythm()
+                notify("Autoplay OFF")
+            end
+        end)
+        addToggle(pRhy, "Hold / Sustain Notes", R, "HoldNotes")
+        addToggle(pRhy, "Humanize Accuracy", R, "Humanize")
+        addToggle(pRhy, "Touch/Tap Fallback (Mobile)", R, "TouchFallback")
+        addSection(pRhy, "Accuracy & Timing")
+        addSlider(pRhy, "Target Accuracy %", R, "Accuracy", 50, 100, 1)
+        addSlider(pRhy, "Timing Offset (px)", R, "Offset", -50, 50, 1)
+        addSlider(pRhy, "Hit Window (px)", R, "HitWindow", 10, 80, 2)
+        addSection(pRhy, "Track & Keybinds")
+        addCycle(pRhy, "Lane Count", R, "LaneMode", {"Auto", "4K", "5K", "6K", "7K"}, function() scanRhythmTrack() end)
+        addCycle(pRhy, "Keybind Preset", R, "KeyPreset", {"DFJK", "ASDF", "Arrows", "5K_DFSpaceJK", "6K_SDFJKL", "7K_SDFSpaceJKL"}, function() scanRhythmTrack() end)
+        addButton(pRhy, "SCAN / RE-DETECT TRACK", function()
+            local ok = scanRhythmTrack()
+            notify(ok and ("Track ketemu: " .. #Rhythm.lanes .. " lanes") or "Track belum muncul (mulai lagu dulu)")
+        end)
+        addButton(pRhy, "RESET STATS", function()
+            Rhythm.stats = {hits = 0, perfect = 0, great = 0, misses = 0, combo = 0, lastOffset = 0}
+            notify("Stats direset")
+        end)
+        addSection(pRhy, "Live Rhythm Status")
+        rGuiInfo = addInfo(pRhy, "Detected Track")
+        rLanesInfo = addInfo(pRhy, "Lanes")
+        rHitsInfo = addInfo(pRhy, "Hits / Miss")
+        rAccInfo = addInfo(pRhy, "Real Accuracy")
+        rComboInfo = addInfo(pRhy, "Combo / Offset")
+        note(pRhy, "Mulai lagu di Rhythm System V3 lalu klik SCAN TRACK jika lane belum terdeteksi otomatis.", 36)
+    end
+
+    -- Load Rhythm tab immediately if detected in GAME_DB
+    if ActiveGame.id == "RhythmV3" then
+        buildRhythmTab()
+    end
+
+    --// UNIVERSAL TABS
     local function buildChar(page, cfg, title, npc)
         addSection(page, title)
         addToggle(page, "Enable", cfg, "Enabled")
@@ -1125,7 +1498,7 @@ do
         for _, p in ipairs(list) do
             if p ~= LP then
                 local r = userRow(plist, p, 34)
-                local nl = label(r, p.DisplayName, UDim2.new(1, -170, 1, 0), UDim2.fromOffset(40, 0))
+                label(r, p.DisplayName, UDim2.new(1, -170, 1, 0), UDim2.fromOffset(40, 0))
                 smallBtn(r, "TP", -118, function() tpPlayer(p) end)
                 smallBtn(r, "SPEC", -80, function() spectate(p) end)
                 smallBtn(r, "FLW", -42, function() follow(p) end)
@@ -1147,6 +1520,7 @@ do
         Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, card)
     local gSub = make("TextLabel", {Size = UDim2.new(1, -72, 0, 16), Position = UDim2.fromOffset(66, 32), BackgroundTransparency = 1, Text = "-",
         Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, card)
+    local gMode = addInfo(pGame, "Hub Mode")
     local gMap = addInfo(pGame, "Map")
     local gPlace = addInfo(pGame, "Place ID")
     local gUni = addInfo(pGame, "Game ID")
@@ -1154,6 +1528,7 @@ do
     local gPl = addInfo(pGame, "Players")
     local gPing = addInfo(pGame, "Ping")
     local gUp = addInfo(pGame, "Server Uptime")
+    gMode.Text = ActiveGame.name
     gPlace.Text = tostring(game.PlaceId)
     gUni.Text = tostring(game.GameId)
     gJob.Text = game.JobId ~= "" and game.JobId or "Studio"
@@ -1228,9 +1603,14 @@ do
     addToggle(pMisc, "Custom Gravity", M, "GravityOn", function(on) if not on then Workspace.Gravity = origGravity end end)
     addSlider(pMisc, "Gravity", M, "GravityValue", 0, 196, 1)
     addToggle(pMisc, "Infinite Jump", M, "InfJump")
-    addSection(pMisc, "Other")
+    addSection(pMisc, "Modules & Other")
     addToggle(pMisc, "Anti AFK", M, "AntiAFK")
     addToggle(pMisc, "Join / Leave Notif", M, "JoinNotify")
+    addButton(pMisc, "LOAD RHYTHM MODULE", function()
+        buildRhythmTab()
+        selectTab("Rhythm")
+        notify("Rhythm module dimuat")
+    end)
     addButton(pMisc, "SERVER HOP", function()
         notify("Mencari server...")
         pcall(function() TeleportService:Teleport(game.PlaceId, LP) end)
@@ -1258,6 +1638,7 @@ do
     -- INFO
     local pInfo = addTab("📊", "Info")
     addSection(pInfo, "Status")
+    local iMode = addInfo(pInfo, "Active Mode")
     local iFps = addInfo(pInfo, "FPS")
     local iPl = addInfo(pInfo, "Players")
     local iNpc = addInfo(pInfo, "NPC tracked")
@@ -1274,6 +1655,25 @@ do
     addButton(pInfo, "REJOIN SERVER", function() TeleportService:Teleport(game.PlaceId, LP) end)
     addButton(pInfo, "UNLOAD DRAXX", function() unload() end)
 
+    -- Fetch Marketplace Info & Fallback Name Detection
+    task.spawn(function()
+        local ok, info = pcall(function() return MarketplaceService:GetProductInfo(game.PlaceId) end)
+        if ok and info then
+            GI.Name = info.Name or "-"
+            GI.Creator = (info.Creator and info.Creator.Name) or "-"
+            if ActiveGame.isUniversal and GI.Name:lower():find("rhythm system v3") then
+                ActiveGame = {id = "RhythmV3", name = "Rhythm System V3", defaultTab = "Rhythm", isUniversal = false}
+                titleLabel.Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">' .. ActiveGame.name .. '  •  v4.5</font>'
+                gMode.Text = ActiveGame.name
+                buildRhythmTab()
+                selectTab("Rhythm")
+                notify("Detected: Rhythm System V3")
+            end
+        else
+            GI.Name = "tidak bisa diambil"
+        end
+    end)
+
     task.spawn(function()
         while running do
             local np, nc, npd, ncd = 0, 0, 0, 0
@@ -1282,6 +1682,7 @@ do
                 else nc = nc + 1 if e.d.shown then ncd = ncd + 1 end end
             end
             local r = myRoot()
+            iMode.Text = ActiveGame.name
             iFps.Text = tostring(math.floor(fps))
             iPl.Text = tostring(#Players:GetPlayers())
             iNpc.Text = tostring(np) iNpcD.Text = tostring(npd)
@@ -1293,21 +1694,32 @@ do
             gPl.Text = #Players:GetPlayers() .. " / " .. Players.MaxPlayers
             gPing.Text = getPing()
             gUp.Text = fmtTime(Workspace.DistributedGameTime)
+
+            if rGuiInfo then
+                rGuiInfo.Text = Rhythm.guiName
+                rLanesInfo.Text = tostring(#Rhythm.lanes) .. " lanes"
+                rHitsInfo.Text = Rhythm.stats.hits .. " / " .. Rhythm.stats.misses
+                local tot = Rhythm.stats.hits + Rhythm.stats.misses
+                local acc = tot > 0 and ((Rhythm.stats.perfect + Rhythm.stats.great * 0.75) / tot * 100) or 100
+                rAccInfo.Text = string.format("%.1f%%", acc)
+                rComboInfo.Text = Rhythm.stats.combo .. " (" .. Rhythm.stats.lastOffset .. "px)"
+            end
             task.wait(0.5)
         end
     end)
 
     reg(function(c) mainStroke.Color = C.Border end)
     setAccent(C.Accent)
-    selectTab("Player")
+    selectTab(ActiveGame.defaultTab)
 
-    -- animasi buka
     main.Size = UDim2.fromOffset(W, H - 40)
     tw(main, {Size = UDim2.fromOffset(W, H)}, 0.25)
 end
 
 unload = function()
     running = false
+    R.Autoplay = false
+    releaseAllRhythm()
     for _, c in ipairs(Conn) do pcall(function() c:Disconnect() end) end
     stopFly()
     for p in pairs(PEnts) do removePlayer(p) end
@@ -1329,12 +1741,18 @@ if getgenv then getgenv().DRAXX_UNLOAD = unload end
 for _, p in ipairs(Players:GetPlayers()) do addPlayer(p) end
 conn(Players.PlayerAdded, addPlayer)
 conn(Players.PlayerRemoving, removePlayer)
-conn(RunService.RenderStepped, frame)
-conn(Workspace.DescendantAdded, function(v) pcall(consider, v) end)
+conn(RunService.RenderStepped, function(dt)
+    frame(dt)
+    updateRhythm()
+end)
+conn(Workspace.DescendantAdded, function(v)
+    pcall(consider, v)
+    task.defer(function() pcall(consider, v) end)
+end)
 task.spawn(function()
     while running do
         if S.NPC.Enabled or S.Car.Enabled then scan() end
         task.wait(1.5)
     end
 end)
-notify("DRAXX v4.0 loaded")
+notify("DRAXX v4.5 loaded | Mode: " .. ActiveGame.name)
