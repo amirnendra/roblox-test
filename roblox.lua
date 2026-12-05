@@ -252,7 +252,9 @@ do
         Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = C.BG, BorderSizePixel = 0, GroupTransparency = 1}, gui)
     corner(main, 12)
     local mstroke = make("UIStroke", {Color = C.Border, Thickness = 1.2}, main)
-    local mgrad = make("UIGradient", {Rotation = 125}, main)
+    local mbg = make("Frame", {Name = "BG", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.BG, BorderSizePixel = 0, ZIndex = 0}, main)
+    local mgrad = make("UIGradient", {Rotation = 125}, mbg) -- gradient di Frame anak (di CanvasGroup langsung bikin SEMUA isi gelap)
+    main.BackgroundTransparency = 1
     reg(function(c)
         mstroke.Color = C.Border:Lerp(c, 0.4)
         mgrad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, C.BG:Lerp(c, 0.07)), ColorSequenceKeypoint.new(0.55, C.BG), ColorSequenceKeypoint.new(1, C.BG:Lerp(c, 0.04))})
@@ -1482,7 +1484,7 @@ end
 --// BankHeist.Props (Duffel, Briefcase1, Jewels, Gold1, Painting), PackageCall.Package (ShippingLabel).
 --// Keyword lama (casing/clue/evidence) dibuang: kena ratusan "Window Casing" + furniture "Evidence_*" di HQ.
 local HLP = {Evidence = true, EvKw = "handgun,fakeid,kitchenknife,cashbag,boltcutters,duffel,jewels,briefcase1,gold1,painting,shippinglabel", EvMax = 250,
-    Tags = true, ShowRaw = false, Bolo = true, BoloKw = "bolo,mdt,apb,dispatch"}
+    Tags = true, ShowRaw = false, Bolo = true, BoloKw = "bolo"}
 X.EV_SKIP = {["Sarasota PD Headquarters"] = true, ["HQFurniture (local)"] = true, Camera = true, Interiors = true}
 local HK = {Arrest = "arrest,wanted,warrant,cuff,borgol,guilty,criminal", Detain = "detain,tahan,witness,questioning",
     Attack = "attack,hostile,aggressive,threat", Stolen = "stolen,theft,curi", Search = "wanted,dicari,pursuit,chase,apb"}
@@ -1603,12 +1605,7 @@ local function refreshTags(m, e, hum)
         local plate, state = X.plateOf(m)
         e.plate, e.plateState = plate, state
         if plate then ids[#ids + 1] = plate:lower() end
-        if not plate then
-            for _, x in ipairs(m:GetDescendants()) do
-                if x:IsA("TextLabel") and x.Text ~= "" then addId(x.Text) end
-                if #ids > 12 then break end
-            end
-        end
+        -- tanpa plat terbaca: JANGAN tebak dari teks/nama model (bikin mobil tak bersalah kena BOLO)
         local seat = m:FindFirstChild("DriveSeat") or m:FindFirstChildWhichIsA("VehicleSeat", true) or m:FindFirstChildWhichIsA("Seat", true)
         e.driver = nil
         if seat then
@@ -1663,12 +1660,10 @@ local function refreshTags(m, e, hum)
             notify("NPC menyerang / mendekat sambil bersenjata!")
         end
     end
-    if HLP.Bolo and X.boloNorm ~= "" then
-        -- plat/nama dibandingkan tanpa spasi & tanda strip supaya "ABC 123" == "ABC-123"
-        for _, id in ipairs(ids) do
-            local nid = X.normStr(id)
-            if #nid >= 4 and X.boloNorm:find(nid, 1, true) then tags.Bolo = true break end
-        end
+    if HLP.Bolo and X.boloNorm ~= "" and e.kind == "Car" and e.plate then
+        -- hanya PLAT NOMOR (huruf+angka, >=5 karakter) yg dibandingkan; nama model/atribut lain TIDAK dipakai
+        local nid = X.normStr(e.plate)
+        if #nid >= 5 and nid:find("%d") and nid:find("%a") and X.boloNorm:find(nid, 1, true) then tags.Bolo = true end
     end
     e.tags, e.raw = tags, raw
 end
@@ -1680,12 +1675,13 @@ local function updateBolo()
         n = n + 1
         if n % 1500 == 0 then task.wait() end
         if (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Text ~= "" and not o:IsDescendantOf(gui) then
-            local p, hit = o.Parent, false
+            local p, hit, vis = o.Parent, false, true
             while p and p ~= LP.PlayerGui do
-                if kwMatch(p.Name, kw) then hit = true break end
+                if kwMatch(p.Name, kw) then hit = true end
+                if (p:IsA("GuiObject") and not p.Visible) or (p:IsA("ScreenGui") and not p.Enabled) then vis = false end
                 p = p.Parent
             end
-            if hit then take(o) end
+            if hit and vis and o.Visible then take(o) end
         end
     end
     -- layar BOLO fisik di HQ (Model "Wall_TV BOLO" / "Wall_TV R1C1 bolo" / "TV_Wall_BOLO"): baca teks SurfaceGui kalau ada
@@ -2469,9 +2465,166 @@ local function debugNPC()
     print(out)
 end
 
+--// Daftar lokasi (nama diambil dari scan DB 2026-12-06: tempat call / HQ / area) + lokasi live dari objek call
+X.PLACES = {
+    {"Sarasota PD HQ", "Sarasota PD Headquarters"}, {"FHP HQ (Highway Patrol)", "FHP HQ Draft B"},
+    {"Police Marine Unit", "Police Marine Unit"}, {"Motor Pool", "Motor Pool"},
+    {"Hotel Marisol", "Hotel Marisol"}, {"Biscayne Lot", "Biscayne Lot"}, {"Bayside Church", "Bayside Church"},
+    {"Manatee Bend Park", "Manatee Bend Park"}, {"Bayshore Skate Park", "Bayshore Skate Park"},
+    {"Dog Park", "Dog Park"}, {"Downtown Bayfront", "Downtown Bayfront"}, {"Brickell Residences", "Brickell Residences"},
+    {"Brisa Bayfront", "Brisa Bayfront"}, {"Brisa Row", "Brisa Row"}, {"Hibiscus Village", "Hibiscus Village"},
+    {"Uptown Plaza", "Uptown Plaza"}, {"Spinnaker Center", "Spinnaker Center"}, {"Mango Corner", "Mango Corner"},
+    {"Dade County Courthouse", "Dade County Courthouse"}, {"Courthouse Square", "Courthouse Square"},
+    {"Proa Residences", "Proa Residences"}, {"The Altura", "The Altura"}, {"Torre Nueve", "Torre Nueve"},
+}
+X.LIVE = {"Scenes", "CallProps", "TowScenes", "PlungeCallCars", "PlungeCallPeople", "TeeterCallCars", "HighwayEndCars", "K9Units"}
+function X.placePos(inst)
+    local ok, cf, size = pcall(inst.GetBoundingBox, inst)
+    if not ok then
+        local ok2, pv = pcall(inst.GetPivot, inst)
+        return ok2 and pv.Position or nil
+    end
+    local base = Vector3.new(cf.Position.X, cf.Position.Y - size.Y / 2, cf.Position.Z)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {LP.Character}
+    local res = Workspace:Raycast(base + Vector3.new(0, 80, 0), Vector3.new(0, -160, 0), params)
+    return res and res.Position or (base + Vector3.new(0, 2, 0))
+end
+function X.liveList()
+    local out = {}
+    for _, fn in ipairs(X.LIVE) do
+        local f = Workspace:FindFirstChild(fn)
+        if f then
+            for _, c in ipairs(f:GetChildren()) do
+                if c:IsA("Model") or c:IsA("BasePart") then out[#out + 1] = {fn .. " / " .. c.Name, c} end
+            end
+        end
+    end
+    local r = myRoot()
+    if r then
+        table.sort(out, function(a, b)
+            local ok1, p1 = pcall(a[2].GetPivot, a[2]) local ok2, p2 = pcall(b[2].GetPivot, b[2])
+            if not (ok1 and ok2) then return false end
+            return (p1.Position - r.Position).Magnitude < (p2.Position - r.Position).Magnitude
+        end)
+    end
+    return out
+end
+function X.buildIncidents(T)
+    T:Section("Lokasi Kejadian (list + TP)")
+    T:Note("Mobil yg lo kendarai ikut ke-TP. 'LIVE' = objek call/scene yg lagi ada di map, diurutkan dari yg terdekat.", 44)
+    local list = T:List()
+    local function rebuild()
+        for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        local order = 0
+        local function row(label, getPos)
+            order = order + 1
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item, BorderSizePixel = 0, LayoutOrder = order}, list)
+            corner(r, 6)
+            T:Lbl(r, label, UDim2.new(1, -56, 1, 0), UDim2.fromOffset(8, 0))
+            T:Small(r, "TP", -44, function()
+                local pos = getPos()
+                if pos and tpPos(pos) then notify("TP: " .. label) else notify("Lokasi tidak ada / belum ke-load") end
+            end)
+        end
+        for _, it in ipairs(X.liveList()) do
+            local inst = it[2]
+            row("LIVE  " .. it[1], function()
+                if not inst.Parent then return nil end
+                local ok, pv = pcall(inst.GetPivot, inst)
+                return ok and pv.Position or nil
+            end)
+        end
+        for _, pl in ipairs(X.PLACES) do
+            row(pl[1], function()
+                local inst = Workspace:FindFirstChild(pl[2], true)
+                return inst and X.placePos(inst)
+            end)
+        end
+    end
+    T:Button("REFRESH LIST LOKASI", function() rebuild() notify("List lokasi diperbarui") end)
+    rebuild()
+end
+
+--// Auto Aim ke target yg lagi dikejar: mobil dgn pursuit aktif, NPC yg lari (kabur) / panik / lawan
+X.AIM = {On = false, Range = 150, Smooth = 0.4, Part = "Head", Hold = false}
+X.aimPrev = setmetatable({}, {__mode = "k"})
+function X.aimPoint(m, e)
+    if e.kind == "Car" then
+        local r = carRoot(m)
+        return r and r.Position
+    end
+    local pn = X.AIM.Part == "Body" and "Body" or "Head"
+    local part = m:FindFirstChild(pn) or m:FindFirstChild("Body") or m:FindFirstChild("HumanoidRootPart") or m:FindFirstChildWhichIsA("BasePart")
+    return part and part.Position
+end
+function X.isChased(m, e, now)
+    if e.kind == "Car" then return (X.PursuitUntil[m] or 0) > now end
+    if e.kind ~= "NPC" then return false end
+    local t = e.tags
+    if t and (t.Arrest or t.Surrender or t.Down) then return false end
+    local ok, pv = pcall(m.GetPivot, m)
+    if not ok then return false end
+    local pr = X.aimPrev[m]
+    local spd = 0
+    if pr and now > pr.t then spd = (pv.Position - pr.p).Magnitude / (now - pr.t) end
+    X.aimPrev[m] = {p = pv.Position, t = now, s = pr and (pr.s or 0) * 0.7 + spd * 0.3 or spd}
+    local s = X.aimPrev[m].s
+    return s > 11 or (t and (t.Panic or t.Fight or t.Attack or t.Fire) and s > 3) or false
+end
+function X.aimStep()
+    local A = X.AIM
+    if not A.On then return end
+    if A.Hold and not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
+    local r = myRoot()
+    if not r then return end
+    local now = tick()
+    local vp = Camera.ViewportSize
+    local best, bd, bpos
+    for m, e in pairs(Ents) do
+        if m.Parent and (e.kind == "NPC" or e.kind == "Car") then
+            if X.isChased(m, e, now) then
+                local pos = X.aimPoint(m, e)
+                if pos and (pos - r.Position).Magnitude <= A.Range then
+                    local sp, on = Camera:WorldToViewportPoint(pos)
+                    if on and sp.Z > 0 then
+                        local d = (Vector2.new(sp.X, sp.Y) - vp / 2).Magnitude
+                        if not bd or d < bd then bd, best, bpos = d, m, pos end
+                    end
+                end
+            end
+        end
+    end
+    X.aimTarget = best
+    if bpos then
+        local cp = Camera.CFrame.Position
+        Camera.CFrame = Camera.CFrame:Lerp(CFrame.lookAt(cp, bpos), math.clamp(A.Smooth, 0.05, 1))
+    end
+end
+function X.aimStart()
+    if X.aimBound then return end
+    X.aimBound = true
+    RunService:BindToRenderStep("DRAXXAim", Enum.RenderPriority.Camera.Value + 1, function()
+        if not running then
+            RunService:UnbindFromRenderStep("DRAXXAim") X.aimBound = false return
+        end
+        pcall(X.aimStep)
+    end)
+end
+function X.buildAim(T)
+    T:Section("Auto Aim - Target Dikejar")
+    T:Toggle("Auto Aim ke NPC/mobil yg dikejar", X.AIM, "On", function(on) if on then X.aimStart() end end)
+    T:Toggle("Hanya saat tahan klik kanan (PC)", X.AIM, "Hold")
+    T:Segment("Bagian", X.AIM, "Part", {"Head", "Body"})
+    T:Slider("Jarak aim (studs)", X.AIM, "Range", 30, 400, 10)
+    T:Slider("Kehalusan (kecil = halus)", X.AIM, "Smooth", 0.05, 1, 0.05)
+    T:Note("Target = mobil dgn pursuit aktif, atau NPC yg lagi lari kabur / panik / melawan (bukan yg sudah diborgol/menyerah). Pilih yg paling dekat crosshair.", 56)
+end
 local function buildTeleport(T)
+    X.buildIncidents(T)
     T:Section("Quick Teleport")
-    T:Button("TP KE LOKASI KEJADIAN (mobil ikut)", function()
+    T:Button("TP KE KEJADIAN TERDEKAT (auto-deteksi)", function()
         local pos, why = X.incidentPos()
         if pos and tpPos(pos) then notify("TP ke kejadian (" .. tostring(why) .. ")")
         else notify("Lokasi kejadian belum ketemu - terima call dulu, atau pakai TP Evidence/Crosshair") end
@@ -2634,13 +2787,14 @@ local function buildHelper()
     T:Input("Kw MOBIL DICARI", HK, "Search", rebuildTagKw)
     T:Button("DUMP ATRIBUT NPC TERDEKAT", function() dumpAttr("NPC") end)
     T:Button("DUMP ATRIBUT MOBIL TERDEKAT", function() dumpAttr("Car") end)
+    X.buildAim(T)
     T:Section("BOLO")
     T:Toggle("Baca teks BOLO dari layar", HLP, "Bolo")
     T:Input("Nama panel BOLO", HLP, "BoloKw")
     local iB = T:Info("Baris BOLO terbaca")
     T:Button("COPY TEKS BOLO", function() copy(boloBlob ~= "" and boloBlob or "(kosong)") end)
     T:Button("DUMP DAFTAR PLAYERGUI (copy)", X.dumpGui)
-    T:Note("Status NPC dibaca dari animasi (CuffedIdle, HandsUp, ShotTorso dll), plat mobil dari SurfaceGui Plate. Panel BOLO belum ada di scan map: kalau BOLO=0 baris, buka MDT lalu tekan DUMP DAFTAR PLAYERGUI dan kirim hasilnya.", 70)
+    T:Note("Status NPC dibaca dari animasi (CuffedIdle, HandsUp, ShotTorso dll), plat mobil dari SurfaceGui Plate. BOLO cuma dibaca dari panel yg namanya mengandung bolo & sedang terlihat; hanya PLAT NOMOR yg dicocokkan. Kalau 0 baris: buka tab BOLO di MDT, lalu DUMP DAFTAR PLAYERGUI dan kirim hasilnya.", 70)
     task.spawn(function()
         while running and token == modToken do
             iB.Text = tostring(boloCount)
