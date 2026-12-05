@@ -1,4 +1,4 @@
---// DRAXX v5.3 | Multi-Game Hub + Patrol Helper (Delta)
+--// DRAXX v5.4 | Multi-Game Hub + Patrol Helper (Delta)
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Rhythm System V3, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -44,26 +44,34 @@ local function charCfg(col)
     return {Enabled = true, Box3D = true, Box2D = false, Fill = false, Name = true, Health = true,
         HealthText = false, Distance = true, Tool = false, Tracer = false, Skeleton = false,
         HeadDot = false, Chams = false, HideDead = true, ShowArmed = true, ArmedAlert = true, Color = col,
-        ArmedColor = Color3.fromRGB(255, 40, 40)}
+        ArmedColor = Color3.fromRGB(255, 40, 40),
+        Corner = true, Card = true, Look = false, Arrow = true, Pulse = true, ArmedChams = true, VisCheck = false,
+        Speed = true, Outline = true}
 end
 local S = {
     Player = charCfg(Color3.fromRGB(255, 70, 70)),
     NPC = charCfg(Color3.fromRGB(255, 170, 40)),
-    Car = {Enabled = true, Box3D = true, Box2D = false, Fill = false, Name = true, Distance = true,
+    Car = {Enabled = true, Box3D = false, Box2D = false, Fill = false, Name = true, Distance = true,
         Tracer = false, Chams = false, Color = Color3.fromRGB(70, 170, 255),
-        ShowPolice = true, PoliceColor = Color3.fromRGB(80, 255, 140)},
+        ShowPolice = true, PoliceColor = Color3.fromRGB(80, 255, 140),
+        Corner = true, Card = true, Arrow = true, Pulse = true, ThreatChams = true, Speed = true, Flags = true, Outline = true},
 }
 S.Player.Tool = true
 S.Player.Skeleton = true
+S.Player.Look = true
+S.Player.VisCheck = true
 S.NPC.Health = false
+S.NPC.Tool = true
+S.NPC.Box3D = false
 local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
-    TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
+    TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
 local M = {Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     Speed = false, SpeedValue = 32, Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
     JumpOn = false, JumpValue = 80, GravityOn = false, GravityValue = 60, AntiAFK = true,
     UnlimitedZoom = false, JoinNotify = true, ClickTP = false, UIScale = 1}
 
+local X = {STRICT = false, boloNorm = ""} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
 local Conn = {}
 local running = true
 local function conn(sig, fn) local c = sig:Connect(fn) table.insert(Conn, c) return c end
@@ -664,6 +672,11 @@ for i = 0, 7 do
     if math.floor(i / 2) % 2 == 0 then table.insert(EDGES, {i + 1, i + 3}) end
     if i < 4 then table.insert(EDGES, {i + 1, i + 5}) end
 end
+X.EDGE_ALPHA = {}
+for i, e in ipairs(EDGES) do
+    local ya, yb = math.floor((e[1] - 1) / 2) % 2, math.floor((e[2] - 1) / 2) % 2
+    X.EDGE_ALPHA[i] = (ya == 0 and yb == 0) and 1 or ((ya == 1 and yb == 1) and 0.7 or 0.85) -- alas paling tegas, atap lebih tipis
+end
 local CHAR_SIZE = Vector3.new(4, 5.6, 2)
 local PEnts, Ents = {}, {}
 
@@ -686,20 +699,50 @@ local function newObj()
 end
 local function hide(d)
     if not d.shown then return end
-    d.shown = false
+    d.shown, d.arrowOnly = false, false
     for _, l in ipairs(d.Edges) do l.Visible = false end
     for _, l in ipairs(d.Skel) do l.Visible = false end
     d.skelOn = false
     d.Box.Visible = false d.Fill.Visible = false d.Name.Visible = false d.Info.Visible = false
     d.Tool.Visible = false d.HpBg.Visible = false d.Hp.Visible = false d.HpText.Visible = false
     d.Tracer.Visible = false d.Head.Visible = false d.Cham.Enabled = false
+    local x = d.ext
+    if x then
+        for _, l in ipairs(x.Corner) do l.Visible = false end
+        for _, l in ipairs(x.Lines) do l.Visible = false end
+        x.BoxOut.Visible = false x.CardBg.Visible = false x.CardBar.Visible = false
+        x.Look.Visible = false x.ArrowTxt.Visible = false
+        if x.Arrow then x.Arrow.Visible = false end
+    end
+end
+function X.killDraw(o)
+    if type(o) == "table" then for _, v in pairs(o) do X.killDraw(v) end
+    else pcall(function() o:Remove() end) end
 end
 local function destroyObj(d)
     for k, v in pairs(d) do
-        if k == "Edges" or k == "Skel" then for _, l in ipairs(v) do pcall(function() l:Remove() end) end
-        elseif k == "Cham" then v:Destroy()
-        elseif type(v) == "table" or type(v) == "userdata" then pcall(function() v:Remove() end) end
+        if k == "Cham" then v:Destroy()
+        elseif type(v) == "table" or type(v) == "userdata" then X.killDraw(v) end
     end
+end
+--// objek tambahan (card, corner box, arrow, dll) dibuat malas: baru dibuat pas entity pertama kali kelihatan
+function X.ensureExt(d)
+    if d.ext then return d.ext end
+    local x = {Corner = {}, Lines = {}}
+    for i = 1, 8 do x.Corner[i] = draw("Line", {Visible = false}) end
+    x.BoxOut = draw("Square", {Filled = false, Color = Color3.new(0, 0, 0), Visible = false})
+    x.CardBg = draw("Square", {Filled = true, Color = Color3.fromRGB(12, 12, 18), Transparency = 0.62, Visible = false})
+    x.CardBar = draw("Square", {Filled = true, Visible = false})
+    for i = 1, 7 do x.Lines[i] = draw("Text", {Center = true, Outline = true, Visible = false}) end
+    x.Look = draw("Line", {Visible = false})
+    pcall(function() x.Arrow = draw("Triangle", {Filled = true, Visible = false}) end)
+    x.ArrowTxt = draw("Text", {Center = true, Outline = true, Visible = false})
+    pcall(function()
+        x.BoxOut.ZIndex = 1 x.CardBg.ZIndex = 2 x.CardBar.ZIndex = 3
+        for _, t in ipairs(x.Lines) do t.ZIndex = 4 end
+    end)
+    d.ext = x
+    return x
 end
 local function project(cf, size)
     local pts = {}
@@ -721,48 +764,145 @@ local function project(cf, size)
     return pts, x1, y1, x2, y2
 end
 
-local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar)
+--// panah di tepi layar buat ancaman yang ada di luar layar
+function X.drawArrow(d, pos, col, dist, pulse)
+    local x = X.ensureExt(d)
+    if not x.Arrow then return end
+    local vp = Camera.ViewportSize
+    local ctr = vp / 2
+    local rel = Camera.CFrame:PointToObjectSpace(pos)
+    local dir = Vector2.new(rel.X, rel.Z)
+    dir = dir.Magnitude > 1e-3 and dir.Unit or Vector2.new(0, 1)
+    local rad = math.min(vp.X, vp.Y) * 0.5 - 85
+    local pt = ctr + dir * rad
+    local perp = Vector2.new(-dir.Y, dir.X)
+    x.Arrow.PointA = pt + dir * 17 x.Arrow.PointB = pt - dir * 8 + perp * 11 x.Arrow.PointC = pt - dir * 8 - perp * 11
+    x.Arrow.Color = col:Lerp(Color3.new(1, 1, 1), pulse * 0.5) x.Arrow.Transparency = 0.7 + 0.3 * pulse x.Arrow.Visible = true
+    x.ArrowTxt.Text = "[" .. math.floor(dist) .. "m]" x.ArrowTxt.Size = G.TextSize - 2
+    x.ArrowTxt.Color = Color3.new(1, 1, 1) x.ArrowTxt.Position = pt - dir * 26 - Vector2.new(0, 6) x.ArrowTxt.Visible = true
+end
+
+--// render utama. ex (opsional): {name, sub, subCol, lines = {{teks, warna}}, weapon, weaponCol, threat 0-2, arrow, cham, head, look, speedText, vis}
+local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar, ex)
+    ex = ex or {}
+    local now = tick()
+    local pulse = (cfg.Pulse ~= false and (ex.threat or 0) > 0) and (0.5 + 0.5 * math.sin(now * ((ex.threat or 0) >= 2 and 14 or 7))) or 0
     local pts, x1, y1, x2, y2 = project(cf, size)
-    if not pts then hide(d) return end
-    d.shown = true
-    local th, ts = G.Thickness, G.TextSize
+    local vp = Camera.ViewportSize
+    local off = (not pts) or x2 < 0 or x1 > vp.X or y2 < 0 or y1 > vp.Y
+    if off then
+        local wantArrow = cfg.Arrow ~= false and ex.arrow and dist <= G.ArrowRange
+        if d.shown and not d.arrowOnly then hide(d) end -- badan disembunyikan; panah ditampilkan terpisah
+        if wantArrow then
+            X.drawArrow(d, cf.Position, ex.cham or col, dist, pulse)
+            d.shown, d.arrowOnly = true, true
+        else
+            if d.shown then hide(d) end
+            d.arrowOnly = false
+        end
+        return
+    end
+    d.shown, d.arrowOnly = true, false
+    local x = X.ensureExt(d)
+    if x.Arrow then x.Arrow.Visible = false end
+    x.ArrowTxt.Visible = false
+    local th, ts = G.Thickness + (dist < 45 and 1 or 0), G.TextSize
     local w, h = x2 - x1, y2 - y1
     local cx = (x1 + x2) / 2
+    local bcol = col:Lerp(Color3.new(1, 1, 1), pulse * 0.55)
+
     for i, e in ipairs(EDGES) do
         local l = d.Edges[i]
         local a, b = pts[e[1]], pts[e[2]]
         local vis = cfg.Box3D and a ~= nil and b ~= nil
         l.Visible = vis
-        if vis then l.From = a l.To = b l.Color = col l.Thickness = th end
+        if vis then l.From = a l.To = b l.Color = bcol l.Thickness = th l.Transparency = X.EDGE_ALPHA[i] end
     end
+    -- 2D box (dgn outline hitam) atau corner box
+    local cornerOn = cfg.Corner and not cfg.Box2D
     d.Box.Visible = cfg.Box2D
-    if cfg.Box2D then d.Box.Position = Vector2.new(x1, y1) d.Box.Size = Vector2.new(w, h) d.Box.Color = col d.Box.Thickness = th end
-    d.Fill.Visible = cfg.Fill
-    if cfg.Fill then d.Fill.Position = Vector2.new(x1, y1) d.Fill.Size = Vector2.new(w, h) d.Fill.Color = col end
-    d.Name.Visible = cfg.Name
-    if cfg.Name then d.Name.Text = nameText d.Name.Size = ts d.Name.Color = Color3.new(1, 1, 1) d.Name.Position = Vector2.new(cx, y1 - ts - 3) end
+    x.BoxOut.Visible = cfg.Box2D and cfg.Outline ~= false
+    if cfg.Box2D then
+        d.Box.Position = Vector2.new(x1, y1) d.Box.Size = Vector2.new(w, h) d.Box.Color = bcol d.Box.Thickness = th
+        x.BoxOut.Position = Vector2.new(x1, y1) x.BoxOut.Size = Vector2.new(w, h) x.BoxOut.Thickness = th + 2
+    end
+    local cl = math.clamp(math.min(w, h) * 0.28, 4, 32)
+    local cs = {
+        {x1, y1, x1 + cl, y1}, {x1, y1, x1, y1 + cl}, {x2, y1, x2 - cl, y1}, {x2, y1, x2, y1 + cl},
+        {x1, y2, x1 + cl, y2}, {x1, y2, x1, y2 - cl}, {x2, y2, x2 - cl, y2}, {x2, y2, x2, y2 - cl},
+    }
+    for i, l in ipairs(x.Corner) do
+        l.Visible = cornerOn
+        if cornerOn then l.From = Vector2.new(cs[i][1], cs[i][2]) l.To = Vector2.new(cs[i][3], cs[i][4]) l.Color = bcol l.Thickness = th + 0.5 end
+    end
+    d.Fill.Visible = cfg.Fill or (pulse > 0 and (ex.threat or 0) >= 2)
+    if d.Fill.Visible then d.Fill.Position = Vector2.new(x1, y1) d.Fill.Size = Vector2.new(w, h) d.Fill.Color = col d.Fill.Transparency = cfg.Fill and 0.25 or (0.08 + 0.22 * pulse) end
+
+    -- kartu nama: panel gelap + aksen warna + baris-baris badge
+    local useCard = cfg.Card and cfg.Name and ex.name
+    d.Name.Visible = cfg.Name and not useCard
+    for _, t in ipairs(x.Lines) do t.Visible = false end
+    x.CardBg.Visible = false x.CardBar.Visible = false
+    if useCard then
+        local rows = {{ex.name, Color3.new(1, 1, 1), ts + 1}}
+        if ex.sub then rows[#rows + 1] = {ex.sub, ex.subCol or Color3.fromRGB(190, 190, 200), ts - 2} end
+        for _, ln in ipairs(ex.lines or {}) do rows[#rows + 1] = {ln[1], ln[2], ts - 1} end
+        local nrows = math.min(#rows, #x.Lines)
+        local maxW, total = 0, 4
+        for i = 1, nrows do
+            local r, t = rows[i], x.Lines[i]
+            t.Text = r[1] t.Size = r[3] t.Color = r[2]
+            local okb, bw = pcall(function() return t.TextBounds.X end)
+            r.w = (okb and bw and bw > 0) and bw or (#r[1] * r[3] * 0.52)
+            if r.w > maxW then maxW = r.w end
+            total = total + r[3] + 1
+        end
+        local cw = maxW + 14
+        local top = math.max(2, y1 - 4 - total)
+        x.CardBg.Position = Vector2.new(cx - cw / 2, top) x.CardBg.Size = Vector2.new(cw, total) x.CardBg.Visible = true
+        x.CardBar.Position = Vector2.new(cx - cw / 2, top) x.CardBar.Size = Vector2.new(2, total) x.CardBar.Color = bcol x.CardBar.Visible = true
+        local yy = top + 2
+        for i = 1, nrows do
+            local t = x.Lines[i]
+            t.Position = Vector2.new(cx + 1, yy) t.Visible = true
+            yy = yy + rows[i][3] + 1
+        end
+    elseif cfg.Name then
+        d.Name.Text = nameText d.Name.Size = ts d.Name.Color = Color3.new(1, 1, 1) d.Name.Position = Vector2.new(cx, y1 - ts - 3)
+    end
+
+    -- baris bawah: jarak + kecepatan, lalu senjata
+    local below = y2 + 2
     d.Info.Visible = cfg.Distance
     if cfg.Distance then
-        d.Info.Text = "[" .. math.floor(dist) .. "m]" d.Info.Size = ts - 1
-        d.Info.Color = Color3.fromRGB(200, 200, 200) d.Info.Position = Vector2.new(cx, y2 + 2)
+        local txt = "[" .. math.floor(dist) .. "m]"
+        if cfg.Speed ~= false and ex.speedText then txt = txt .. " " .. ex.speedText end
+        d.Info.Text = txt d.Info.Size = ts - 1
+        d.Info.Color = Color3.fromRGB(205, 205, 215) d.Info.Position = Vector2.new(cx, below)
+        below = below + ts
     end
-    local showTool = cfg.Tool and isChar
-    d.Tool.Visible = showTool and true or false
-    if showTool then
+    local wt = ex.weapon
+    if not wt and cfg.Tool and isChar then
         local t = model:FindFirstChildOfClass("Tool")
-        d.Tool.Text = t and t.Name or "-" d.Tool.Size = ts - 2 d.Tool.Color = Color3.fromRGB(255, 220, 120)
-        d.Tool.Position = Vector2.new(cx, y2 + 2 + (cfg.Distance and ts or 0))
+        wt = t and t.Name
     end
+    local showTool = cfg.Tool and wt and true or false
+    d.Tool.Visible = showTool
+    if showTool then
+        d.Tool.Text = wt d.Tool.Size = ts - 1 d.Tool.Color = ex.weaponCol or Color3.fromRGB(255, 220, 120)
+        d.Tool.Position = Vector2.new(cx, below)
+    end
+
     local showHp = cfg.Health and hum
     d.HpBg.Visible = showHp and true or false
     d.Hp.Visible = showHp and true or false
     d.HpText.Visible = (showHp and cfg.HealthText) and true or false
     if showHp then
         local pct = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-        local bx = x1 - 5
+        local bx = x1 - 6
         d.HpBg.From = Vector2.new(bx, y2 + 1) d.HpBg.To = Vector2.new(bx, y1 - 1)
         d.Hp.From = Vector2.new(bx, y2) d.Hp.To = Vector2.new(bx, y2 - h * pct)
-        d.Hp.Color = Color3.fromRGB(255, 0, 0):Lerp(Color3.fromRGB(0, 255, 90), pct)
+        d.Hp.Color = Color3.fromRGB(255, 40, 40):Lerp(Color3.fromRGB(60, 255, 110), pct)
         if cfg.HealthText then
             d.HpText.Text = tostring(math.floor(hum.Health)) d.HpText.Size = ts - 3
             d.HpText.Color = Color3.new(1, 1, 1) d.HpText.Position = Vector2.new(bx - 22, y1 + h * (1 - pct) - 4)
@@ -770,15 +910,21 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar)
     end
     d.Tracer.Visible = cfg.Tracer
     if cfg.Tracer then
-        local vp = Camera.ViewportSize
         local o = G.TracerOrigin == "Top" and Vector2.new(vp.X / 2, 0) or G.TracerOrigin == "Center" and Vector2.new(vp.X / 2, vp.Y / 2) or Vector2.new(vp.X / 2, vp.Y)
         d.Tracer.From = o d.Tracer.To = Vector2.new(cx, y2) d.Tracer.Color = col d.Tracer.Thickness = th
     end
-    local head = isChar and cfg.HeadDot and model:FindFirstChild("Head")
+    local head = ex.head or (isChar and model:FindFirstChild("Head"))
     d.Head.Visible = false
-    if head then
+    if head and cfg.HeadDot and isChar then
         local hp, vis = Camera:WorldToViewportPoint(head.Position)
         if vis then d.Head.Visible = true d.Head.Position = Vector2.new(hp.X, hp.Y) d.Head.Radius = math.max(2, h / 12) d.Head.Color = col d.Head.Thickness = th end
+    end
+    -- garis arah pandang
+    x.Look.Visible = false
+    if head and cfg.Look and ex.look and dist < 220 then
+        local a, va = Camera:WorldToViewportPoint(head.Position)
+        local b, vb = Camera:WorldToViewportPoint(head.Position + head.CFrame.LookVector * 7)
+        if va and vb then x.Look.From = Vector2.new(a.X, a.Y) x.Look.To = Vector2.new(b.X, b.Y) x.Look.Color = bcol x.Look.Thickness = 1.5 x.Look.Visible = true end
     end
     if cfg.Skeleton and isChar then
         d.skelOn = true
@@ -791,7 +937,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar)
                 if a and b then
                     local pa, va = Camera:WorldToViewportPoint(a.Position)
                     local pb, vb = Camera:WorldToViewportPoint(b.Position)
-                    if va and vb then line.From = Vector2.new(pa.X, pa.Y) line.To = Vector2.new(pb.X, pb.Y) line.Color = col line.Thickness = 1 show = true end
+                    if va and vb then line.From = Vector2.new(pa.X, pa.Y) line.To = Vector2.new(pb.X, pb.Y) line.Color = bcol line.Thickness = 1 show = true end
                 end
             end
             line.Visible = show
@@ -800,8 +946,12 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar)
         for _, l in ipairs(d.Skel) do l.Visible = false end
         d.skelOn = false
     end
-    d.Cham.Enabled = cfg.Chams and true or false
-    if cfg.Chams then d.Cham.Adornee = model d.Cham.FillColor = col d.Cham.OutlineColor = Color3.new(1, 1, 1) end
+    local chamCol = ex.cham or (cfg.Chams and col) or nil
+    d.Cham.Enabled = chamCol ~= nil
+    if chamCol then
+        d.Cham.Adornee = model d.Cham.FillColor = chamCol d.Cham.OutlineColor = Color3.new(1, 1, 1)
+        d.Cham.FillTransparency = ex.cham and (0.55 - 0.3 * pulse) or 0.5
+    end
 end
 
 --// ENTITY MANAGEMENT
@@ -820,7 +970,7 @@ local npcKw = parseKw(G.NpcKeywords)
 --//    Traffic sipil: Workspace.CivilianCars.CivCar | Mobil polisi: "Interceptor Sedan", "Explorer PIU (2016)" (punya DashCamUnit)
 --//    Plat nomor: Body.Plate.Face.Frame.Number (+State) atau Body.LicensePlate.PlateGui.Left/Right
 --//  * State NPC dibaca dari animasi yg lagi jalan (nama = ReplicatedStorage.Civilians.SceneAnims)
-local X = {STRICT = false, boloNorm = ""} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
+-- (X dideklarasi di atas, dekat tabel G/M)
 X.NPC_GROUP = {CivilianCrowd = "Civilian", ArmoryClerk = "Armory Clerk", Scenes = "Scene"}
 X.ANIMAL_AREA = {ParkLife = true, WildlifeGulls = true, RiverLife = true, Wildlife = true, Animals = true}
 X.POLICE_CARS = {["Interceptor Sedan"] = true, ["Explorer PIU (2016)"] = true}
@@ -926,6 +1076,166 @@ function X.exactCar(v)
     end
 end
 
+--// ===== SENJATA NPC: cari prop senjata di mana pun dalam model, jadi tetap ketahuan walau NPC lagi jalan =====
+X.WEAPON_SUB = {"handgun", "pistol", "revolver", "glock", "rifle", "shotgun", "firearm", "knife", "machete", "taser"}
+X.WEAPON_EXACT = {gun = true, weapon = true, blade = true, bat = true, smg = true, uzi = true}
+function X.findWeapon(m)
+    local n = 0
+    for _, o in ipairs(m:GetDescendants()) do
+        n = n + 1
+        if n > 160 then break end
+        local nm = o.Name:lower()
+        if X.WEAPON_EXACT[nm] then return o.Name end
+        for _, k in ipairs(X.WEAPON_SUB) do if nm:find(k, 1, true) then return o.Name end end
+    end
+end
+
+--// ===== STATUS MOBIL (curian / registrasi expired / asuransi / suspend / warrant, dll) =====
+--// Nama atribut asli belum ada di scan (cuma ada saat game jalan), jadi dibaca dgn pola. Tombol "DUMP MOBIL TERDEKAT" buat nemuin nama aslinya.
+X.CAR_BAD = {
+    {"Stolen", {"stolen", "theft"}}, {"Expired", {"expired", "lapsed"}}, {"Suspended", {"suspended", "revoked"}},
+    {"NoIns", {"uninsured", "noinsurance"}}, {"Warrant", {"warrant", "wanted"}},
+    {"FakePlate", {"fakeplate", "clonedplate", "plateswap", "badplate", "stolenplate"}},
+    {"Contraband", {"contraband", "narcotic", "drugs", "illegalitems"}}, {"Impaired", {"drunk", "intox", "impaired", "dui"}},
+}
+X.CAR_GOOD = {{"Expired", {"registered", "validreg", "validlicense", "licensed"}}, {"NoIns", {"insured", "validinsurance"}}}
+X.STATUS_KEY = {"status", "state", "flag", "reason", "violation", "record", "issue", "note", "regist", "licen", "insur", "dmv", "check", "alert", "wanted"}
+local function has(s, list) for _, w in ipairs(list) do if s:find(w, 1, true) then return true end end return false end
+function X.truthy(v)
+    if v == nil or v == false or v == 0 or v == "" then return false end
+    if type(v) == "string" then
+        local s = v:lower()
+        if s == "false" or s == "no" or s == "none" or s == "valid" or s == "ok" or s == "clear" or s == "active" or s == "current" or s == "legit" then return false end
+    end
+    return true
+end
+function X.carFlag(k, v, tags)
+    local key = (tostring(k):lower():gsub("[%s_%-%.]", ""))
+    local sv = type(v) == "string" and (v:lower():gsub("[%s_%-%.]", "")) or ""
+    local on = X.truthy(v)
+    if on then for _, r in ipairs(X.CAR_BAD) do if has(key, r[2]) then tags[r[1]] = true end end end
+    if not key:find("^un") and not key:find("^no") and not key:find("^not") then
+        local falsy = v == false or v == 0 or sv == "false" or sv == "no" or sv == "none" or sv == "invalid" or sv == "expired" or sv == "lapsed"
+        if falsy then for _, r in ipairs(X.CAR_GOOD) do if has(key, r[2]) then tags[r[1]] = true end end end
+    end
+    if type(v) == "string" and has(key, X.STATUS_KEY) then
+        local insur = key:find("insur", 1, true)
+        if sv:find("stolen", 1, true) then tags.Stolen = true end
+        if sv:find("expir", 1, true) or sv:find("lapse", 1, true) then tags[insur and "NoIns" or "Expired"] = true end
+        if sv:find("suspend", 1, true) or sv:find("revok", 1, true) then tags.Suspended = true end
+        if sv:find("uninsured", 1, true) or (insur and (sv == "none" or sv == "invalid")) then tags.NoIns = true end
+        if sv:find("warrant", 1, true) then tags.Warrant = true end
+        if sv:find("fakeplate", 1, true) or sv:find("cloned", 1, true) then tags.FakePlate = true end
+        if sv:find("drunk", 1, true) or sv:find("intox", 1, true) or sv:find("dui", 1, true) then tags.Impaired = true end
+    end
+end
+function X.scanCar(o, tags)
+    if not o then return end
+    for k, v in pairs(o:GetAttributes()) do X.carFlag(k, v, tags) end
+    for _, c in ipairs(o:GetChildren()) do
+        if c:IsA("ValueBase") and not c:IsA("ObjectValue") then X.carFlag(c.Name, c.Value, tags) end
+    end
+end
+
+--// ===== TANGKAP REMOTE TRAFFIC STOP / PURSUIT (ReplicatedStorage.Traffic.*) =====
+--// Cuma LISTEN (OnClientEvent), nggak ngirim apa-apa. Isi payload dicatat; kalau ada plat mobil yg lagi ke-track, flag-nya ditempel.
+X.StopLog, X.PlateFlags, X.PlateSeen = {}, {}, {}
+X.PursuitUntil = setmetatable({}, {__mode = "k"})
+function X.ser(v, depth)
+    local t = typeof(v)
+    if t == "table" then
+        if depth >= 2 then return "{...}" end
+        local o, n = {}, 0
+        for k, x in pairs(v) do
+            n = n + 1
+            if n > 12 then o[#o + 1] = "..." break end
+            o[#o + 1] = tostring(k) .. "=" .. X.ser(x, depth + 1)
+        end
+        return "{" .. table.concat(o, ", ") .. "}"
+    elseif t == "Instance" then return "<" .. v.ClassName .. " " .. v:GetFullName() .. ">"
+    else return tostring(v) end
+end
+function X.onStop(name, ...)
+    local args = table.pack(...)
+    local parts = {}
+    for i = 1, args.n do parts[#parts + 1] = X.ser(args[i], 0) end
+    table.insert(X.StopLog, 1, os.date("%H:%M:%S") .. " " .. name .. ": " .. table.concat(parts, " | "):sub(1, 700))
+    if #X.StopLog > 25 then table.remove(X.StopLog) end
+    local kvs = {}
+    local function walk(v, depth, key)
+        if depth > 4 then return end
+        local tv = typeof(v)
+        if tv == "table" then
+            for k, x in pairs(v) do walk(x, depth + 1, type(k) == "number" and "status" or k) end
+        elseif tv == "string" or tv == "boolean" or tv == "number" then
+            kvs[#kvs + 1] = {key, v}
+        elseif tv == "Instance" and name == "Pursuit" then
+            local m = v:IsA("Model") and v or v:FindFirstAncestorOfClass("Model")
+            if m and Ents[m] and Ents[m].kind == "Car" then X.PursuitUntil[m] = tick() + 40 end
+        end
+    end
+    for i = 1, args.n do walk(args[i], 0, "status") end
+    local pn
+    for _, kv in ipairs(kvs) do
+        if type(kv[2]) == "string" then
+            local n = X.normStr(kv[2])
+            if X.PlateSeen[n] then pn = n break end
+        end
+    end
+    if pn then
+        local tags = X.PlateFlags[pn] or {}
+        for _, kv in ipairs(kvs) do X.carFlag(kv[1], kv[2], tags) end
+        X.PlateFlags[pn] = tags
+    end
+end
+function X.hookRemotes()
+    if X.hooked then return end
+    X.hooked = true
+    task.spawn(function()
+        local t = game:GetService("ReplicatedStorage"):WaitForChild("Traffic", 20)
+        if not t then return end
+        for _, n in ipairs({"StopLive", "StopEvent", "StopAction", "Pursuit"}) do
+            local r = t:FindFirstChild(n)
+            if r and r:IsA("RemoteEvent") then conn(r.OnClientEvent, function(...) pcall(X.onStop, n, ...) end) end
+        end
+    end)
+end
+function X.nearestCar()
+    local best, bd
+    local cp = Camera.CFrame.Position
+    for m, e in pairs(Ents) do
+        if e.kind == "Car" and m.Parent then
+            local ok, cf = pcall(m.GetPivot, m)
+            if ok then local d = (cf.Position - cp).Magnitude if not bd or d < bd then bd, best = d, m end end
+        end
+    end
+    return best, bd
+end
+function X.dumpCar()
+    local m, d = X.nearestCar()
+    if not m then notify("Gak ada mobil ke-track") return end
+    local out = {"MOBIL: " .. m:GetFullName() .. " (" .. math.floor(d) .. "m) plat=" .. tostring(select(1, X.plateOf(m)))}
+    local n = 0
+    local function dumpObj(o, rel)
+        local at = o:GetAttributes()
+        for k, v in pairs(at) do n = n + 1 if n < 120 then out[#out + 1] = rel .. " @" .. k .. " = " .. tostring(v) end end
+        for _, c in ipairs(o:GetChildren()) do
+            if c:IsA("ValueBase") then n = n + 1 if n < 120 then out[#out + 1] = rel .. "/" .. c.Name .. " [" .. c.ClassName .. "] = " .. tostring(c.Value) end end
+        end
+    end
+    dumpObj(m, "car")
+    for _, c in ipairs(m:GetDescendants()) do
+        if c:IsA("Configuration") or c:IsA("Seat") or c.Name == "Plate" or c.Name == "LicensePlate" then dumpObj(c, c.Name) end
+    end
+    out[#out + 1] = "-- tags terdeteksi: " .. (function() local t = {} for k in pairs(Ents[m].tags or {}) do t[#t + 1] = k end return table.concat(t, ",") end)()
+    copy(table.concat(out, "\n"))
+    notify("Dump mobil di-copy (" .. #out .. " baris)")
+end
+function X.dumpStop()
+    copy(#X.StopLog > 0 and table.concat(X.StopLog, "\n") or "(belum ada event Traffic/StopLive/Pursuit yang masuk)")
+    notify("Log traffic stop di-copy (" .. #X.StopLog .. ")")
+end
+
 local function carRoot(v)
     local m = v:FindFirstAncestorOfClass("Model")
     if not m then return nil end
@@ -977,25 +1287,38 @@ local function markShoot(v)
     if best then best.shootUntil = tick() + 4 end
 end
 local function refreshArmed(m, e)
-    local tool = m:FindFirstChildOfClass("Tool") or m:FindFirstChild("NpcShot", true)
+    local now = tick()
+    local armedNow, wname = false, nil
+    local tool = m:FindFirstChildOfClass("Tool")
+    if tool then armedNow, wname = true, tool.Name end
+    if not wname and m:FindFirstChild("NpcShot", true) then armedNow, wname = true, "Weapon" end
     local muzzle = m:FindFirstChild("NpcMuzzle", true)
-    -- prop senjata dari ReplicatedStorage.Civilians.Props (Handgun / KitchenKnife) + animasi aim/fire/stab
-    if not tool and (m:FindFirstChild("Handgun", true) or m:FindFirstChild("KitchenKnife", true)) then tool = true end
-    if e.anim and (e.anim.Fire or e.anim.Aim or e.anim.Stab) then
-        tool = true
-        if e.anim.Fire then e.shootUntil = tick() + 1.5 end
+    if muzzle then armedNow = true end
+    -- prop senjata di tubuh NPC (Handgun/KitchenKnife/dll), discan tiap ~1 detik biar murah. Tetap kedetek walau NPC lagi jalan.
+    if not e.wpnT or now - e.wpnT > 1 then
+        e.wpnT = now
+        e.wpnFound = X.findWeapon(m)
     end
-    if tool or muzzle then
+    if e.wpnFound then armedNow, wname = true, e.wpnFound end
+    -- animasi bersenjata (aim/fire/knife/kneel grab gun)
+    if e.anim and (e.anim.Fire or e.anim.Aim or e.anim.Stab) then
+        armedNow = true
+        wname = wname or (e.anim.Stab and "Knife") or "Gun"
+        if e.anim.Fire then e.shootUntil = now + 1.5 end
+    end
+    if armedNow then
         if not e.armed and S.NPC.ArmedAlert and S.NPC.ShowArmed then
-            local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
-            local dist = root and (Camera.CFrame.Position - root.Position).Magnitude or 0
-            if dist < 300 then notify("NPC bersenjata terdeteksi (" .. math.floor(dist) .. "m)") end
+            local ok, pv = pcall(m.GetPivot, m)
+            local dist = ok and (Camera.CFrame.Position - pv.Position).Magnitude or 0
+            if dist < 300 then notify("NPC bersenjata: " .. (wname or "?") .. " (" .. math.floor(dist) .. "m)") end
         end
-        e.armed = true
+        e.armed, e.armedT, e.weaponName = true, now, wname
+    elseif e.armed and now - (e.armedT or 0) > 6 then
+        e.armed, e.weaponName = false, nil -- senjata disimpan / dibuang
     end
     if muzzle then
         for _, x in ipairs(muzzle:GetDescendants()) do
-            if (x:IsA("PointLight") or x:IsA("ParticleEmitter")) and x.Enabled then e.shootUntil = tick() + 1.5 break end
+            if (x:IsA("PointLight") or x:IsA("ParticleEmitter")) and x.Enabled then e.shootUntil = now + 1.5 break end
         end
     end
 end
@@ -1149,6 +1472,14 @@ local function refreshTags(m, e, hum)
                 end
             end
         end
+        -- flag mobil: atribut/value di mobil, Tuning, DriveSeat, Plate + hasil tangkapan remote Traffic
+        if plate then X.PlateSeen[X.normStr(plate)] = m end
+        local body = m:FindFirstChild("Body")
+        X.scanCar(m, tags) X.scanCar(m:FindFirstChild("Tuning"), tags) X.scanCar(seat, tags)
+        X.scanCar(body and body:FindFirstChild("Plate"), tags) X.scanCar(body and body:FindFirstChild("LicensePlate"), tags)
+        local pf = plate and X.PlateFlags[X.normStr(plate)]
+        if pf then for k in pairs(pf) do tags[k] = true end end
+        if (X.PursuitUntil[m] or 0) > tick() then tags.Pursuit = true end
     else
         -- status dari animasi yg lagi jalan (nama animasi = ReplicatedStorage.Civilians.SceneAnims)
         local an = e.anim
@@ -1365,12 +1696,55 @@ local origGravity = Workspace.Gravity
 local origZoom = LP.CameraMaxZoomDistance
 local function restoreLighting() for k, v in pairs(orig) do pcall(function() Lighting[k] = v end) end end
 
+X.COL = {red = Color3.fromRGB(255, 55, 55), orange = Color3.fromRGB(255, 150, 45), blue = Color3.fromRGB(80, 200, 255),
+    yellow = Color3.fromRGB(255, 230, 60), purple = Color3.fromRGB(200, 90, 255), green = Color3.fromRGB(80, 255, 140),
+    pink = Color3.fromRGB(255, 130, 170), grey = Color3.fromRGB(175, 175, 190), vis = Color3.fromRGB(90, 255, 120)}
+function X.visible(from, to, ch)
+    local rp = X.rayParams
+    if not rp then rp = RaycastParams.new() rp.FilterType = Enum.RaycastFilterType.Exclude X.rayParams = rp end
+    rp.FilterDescendantsInstances = {LP.Character, Camera}
+    local r = Workspace:Raycast(from, to - from, rp)
+    return r == nil or r.Instance:IsDescendantOf(ch)
+end
+--// HUD ancaman di atas layar: jumlah NPC bersenjata / tembakan / mobil curian / BOLO + jarak terdekat
+function X.drawHud(c)
+    local h = X.hud
+    if not h then
+        h = {bg = draw("Square", {Filled = true, Color = Color3.fromRGB(12, 12, 18), Transparency = 0.68, Visible = false}),
+            bar = draw("Square", {Filled = true, Visible = false}),
+            txt = draw("Text", {Center = true, Outline = true, Size = 14, Visible = false})}
+        X.hud = h
+    end
+    local total = c.armed + c.shooting + c.stolen + c.bolo
+    local on = G.ThreatHUD and G.Enabled and total > 0
+    h.bg.Visible, h.bar.Visible, h.txt.Visible = on, on, on
+    if not on then return end
+    local parts = {}
+    if c.shooting > 0 then parts[#parts + 1] = "SHOOTING " .. c.shooting end
+    if c.armed > 0 then parts[#parts + 1] = "ARMED " .. c.armed end
+    if c.stolen > 0 then parts[#parts + 1] = "CURIAN " .. c.stolen end
+    if c.bolo > 0 then parts[#parts + 1] = "BOLO " .. c.bolo end
+    local txt = table.concat(parts, "   ") .. (c.near and ("   |   terdekat " .. math.floor(c.near) .. "m") or "")
+    local vp = Camera.ViewportSize
+    local okb, bw = pcall(function() return h.txt.TextBounds.X end)
+    local w = ((okb and bw and bw > 0) and bw or #txt * 7.5) + 28
+    local pulse = 0.5 + 0.5 * math.sin(tick() * 8)
+    local col = (c.shooting > 0 or c.stolen > 0) and X.COL.red or X.COL.orange
+    h.bg.Position = Vector2.new(vp.X / 2 - w / 2, 44) h.bg.Size = Vector2.new(w, 26)
+    h.bar.Position = Vector2.new(vp.X / 2 - w / 2, 44) h.bar.Size = Vector2.new(3, 26) h.bar.Color = col:Lerp(Color3.new(1, 1, 1), pulse * 0.5)
+    h.txt.Text = txt h.txt.Color = Color3.new(1, 1, 1) h.txt.Position = Vector2.new(vp.X / 2 + 1, 49)
+end
+
 local function frame(dt)
     Camera = Workspace.CurrentCamera
     fps = fps + ((1 / math.max(dt, 0.001)) - fps) * 0.1
     local camPos = Camera.CFrame.Position
     local rainbow = G.Rainbow and Color3.fromHSV(tick() % 5 / 5, 1, 1) or nil
     local now = tick()
+
+    local cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
+    local CL = X.COL
+    local function noteThreat(dist) if not cnt.near or dist < cnt.near then cnt.near = dist end end
 
     for plr, d in pairs(PEnts) do
         local ch = plr.Character
@@ -1382,7 +1756,22 @@ local function frame(dt)
         local dist = (camPos - hrp.Position).Magnitude
         if dist > G.MaxDistance then hide(d) continue end
         local col = rainbow or ((G.TeamColor and plr.Team) and plr.TeamColor.Color or cfg.Color)
-        render(d, cfg, ch, hrp.CFrame * CFrame.new(0, -0.2, 0), CHAR_SIZE, hum, col, dist, plr.DisplayName, true)
+        local ex = {head = ch:FindFirstChild("Head"), look = true, name = plr.DisplayName}
+        if plr.Team then ex.sub = plr.Team.Name ex.subCol = plr.TeamColor.Color end
+        local lines = {}
+        if plr.Name ~= plr.DisplayName then lines[#lines + 1] = {"@" .. plr.Name, CL.grey} end
+        if hum.SeatPart then lines[#lines + 1] = {"DI KENDARAAN", CL.blue} end
+        local tool = ch:FindFirstChildOfClass("Tool")
+        if tool then ex.weapon = tool.Name end
+        local v = hrp.AssemblyLinearVelocity
+        local spd = Vector3.new(v.X, 0, v.Z).Magnitude
+        if spd > 2 then ex.speedText = math.floor(spd * 0.626) .. "mph" end
+        if cfg.VisCheck then
+            if not d.visT or now - d.visT > 0.2 then d.visT = now d.vis = X.visible(camPos, hrp.Position, ch) end
+            if d.vis and not rainbow then col = CL.vis end
+        end
+        ex.lines = lines
+        render(d, cfg, ch, hrp.CFrame * CFrame.new(0, -0.2, 0), CHAR_SIZE, hum, col, dist, plr.DisplayName, true, ex)
     end
 
     for m, e in pairs(Ents) do
@@ -1408,36 +1797,50 @@ local function frame(dt)
             local nm = (hum and hum.DisplayName ~= "" and hum.DisplayName) or (e.group and e.group ~= "NPC" and e.group) or m.Name
             local col = rainbow or cfg.Color
             local t = e.tags or {}
-            local parts = {}
+            local parts, lines = {}, {}
+            local function B(text, c) parts[#parts + 1] = text lines[#lines + 1] = {text, c} end
             local shooting = e.shootUntil and now < e.shootUntil
+            local threat = 0
             if cfg.ShowArmed then
-                if shooting then parts[#parts + 1] = "SHOOTING" end
-                if e.armed then parts[#parts + 1] = "ARMED" end
-                if t.Attack and not shooting then parts[#parts + 1] = "MENYERANG" end
+                if shooting then B("SHOOTING", CL.red) threat = 2 end
+                if e.armed then B("ARMED", CL.orange) threat = math.max(threat, 1) end
+                if t.Attack and not shooting then B("MENYERANG", CL.red) threat = 2 end
             end
             if HLP.Tags then
-                if t.Arrest then parts[#parts + 1] = "BORGOL" end
-                if t.Surrender then parts[#parts + 1] = "MENYERAH" end
-                if t.Detain then parts[#parts + 1] = "TAHAN" end
-                if t.Fight then parts[#parts + 1] = "BERKELAHI" end
-                if t.Shot then parts[#parts + 1] = "KENA TEMBAK"
-                elseif t.Down then parts[#parts + 1] = "ROBOH"
-                elseif t.Injured then parts[#parts + 1] = "LUKA" end
-                if t.Hit then parts[#parts + 1] = "DITABRAK" end
-                if t.Panic then parts[#parts + 1] = "PANIK" end
-                if t.Bolo then parts[#parts + 1] = "BOLO" end
+                if t.Arrest then B("BORGOL", CL.blue) end
+                if t.Surrender then B("MENYERAH", CL.yellow) end
+                if t.Detain then B("TAHAN", CL.yellow) end
+                if t.Fight then B("BERKELAHI", CL.orange) threat = math.max(threat, 1) end
+                if t.Shot then B("KENA TEMBAK", CL.pink)
+                elseif t.Down then B("ROBOH", CL.pink)
+                elseif t.Injured then B("LUKA", CL.pink) end
+                if t.Hit then B("DITABRAK", CL.pink) end
+                if t.Panic then B("PANIK", CL.grey) end
+                if t.Bolo then B("BOLO", CL.purple) threat = math.max(threat, 2) end
             end
-            if #parts > 0 then nm = nm .. " [" .. table.concat(parts, "|") .. "]" end
-            if HLP.ShowRaw and e.raw and e.raw[1] then nm = nm .. " {" .. e.raw[1] .. "}" end
-            if cfg.ShowArmed and shooting then col = Color3.fromRGB(255, 0, 0)
+            local flat = nm
+            if #parts > 0 then flat = nm .. " [" .. table.concat(parts, "|") .. "]" end
+            if HLP.ShowRaw and e.raw and e.raw[1] then flat = flat .. " {" .. e.raw[1] .. "}" lines[#lines + 1] = {"{" .. e.raw[1] .. "}", CL.grey} end
+            if cfg.ShowArmed and shooting then col = CL.red
             elseif cfg.ShowArmed and (t.Attack or e.armed) then col = cfg.ArmedColor
             elseif HLP.Tags and (t.Fight or t.Stab) then col = cfg.ArmedColor
-            elseif HLP.Tags and t.Arrest then col = Color3.fromRGB(80, 200, 255)
-            elseif HLP.Tags and (t.Detain or t.Surrender) then col = Color3.fromRGB(255, 230, 60)
+            elseif HLP.Tags and t.Arrest then col = CL.blue
+            elseif HLP.Tags and (t.Detain or t.Surrender) then col = CL.yellow
             elseif HLP.Tags and (t.Shot or t.Down) then col = Color3.fromRGB(255, 120, 120)
-            elseif HLP.Tags and t.Bolo then col = Color3.fromRGB(200, 90, 255) end
+            elseif HLP.Tags and t.Bolo then col = CL.purple end
+            if rainbow then col = rainbow end
+            local ex = {name = nm, lines = lines, threat = threat, arrow = threat >= 1 and cfg.ShowArmed}
+            if cfg.ShowArmed and e.armed then
+                ex.weapon = e.weaponName or "Armed"
+                ex.weaponCol = shooting and CL.red or CL.orange
+                if cfg.ArmedChams then ex.cham = (shooting or t.Attack) and CL.red or cfg.ArmedColor end
+                cnt.armed = cnt.armed + 1 noteThreat(dist)
+            end
+            if shooting then cnt.shooting = cnt.shooting + 1 end
+            if t.Bolo then cnt.bolo = cnt.bolo + 1 end
+            ex.head = m:FindFirstChild("Head")
             local cf, sz = npcBox(m, root)
-            render(d, cfg, m, cf, sz, hum, col, dist, nm, true)
+            render(d, cfg, m, cf, sz, hum, col, dist, flat, true, ex)
         else
             local ok, cf, size = pcall(m.GetBoundingBox, m)
             if not ok then hide(d) continue end
@@ -1445,26 +1848,49 @@ local function frame(dt)
             if dist > G.MaxDistance then hide(d) continue end
             if e.sub == "Police" and not cfg.ShowPolice then hide(d) continue end
             if not e.nextArm or now > e.nextArm then e.nextArm = now + 0.8 pcall(refreshTags, m, e, nil) end
+            local police = e.sub == "Police"
             local nm, col = m.Name, rainbow or cfg.Color
-            if e.sub == "Police" then col = rainbow or cfg.PoliceColor nm = m.Name .. " [POLISI]"
+            if police then col = rainbow or cfg.PoliceColor nm = m.Name .. " [POLISI]"
             elseif e.plate then nm = e.plate .. (e.plateState and (" " .. e.plateState) or "") end
             if e.driver then nm = nm .. " (" .. e.driver .. ")" end
             local t = e.tags or {}
-            if HLP.Tags then
-                local parts = {}
-                if t.Stolen then parts[#parts + 1] = "DICURI" end
-                if t.Search then parts[#parts + 1] = "DICARI" end
-                if t.NpcDriver then parts[#parts + 1] = "SOPIR NPC" end
-                if t.Bolo then parts[#parts + 1] = "BOLO" end
-                if #parts > 0 then nm = nm .. " [" .. table.concat(parts, "|") .. "]" end
-                if t.Stolen then col = Color3.fromRGB(255, 40, 40)
-                elseif t.Search then col = Color3.fromRGB(255, 140, 50)
-                elseif t.Bolo then col = Color3.fromRGB(200, 90, 255) end
+            local parts, lines = {}, {}
+            local function B(text, c) parts[#parts + 1] = text lines[#lines + 1] = {text, c} end
+            local threat, tcol = 0, nil
+            if HLP.Tags and cfg.Flags ~= false then
+                local function T(level, c) if level > threat then threat, tcol = level, c end end
+                if t.Stolen then B("MOBIL CURIAN", CL.red) T(2, CL.red) cnt.stolen = cnt.stolen + 1 end
+                if t.Warrant then B("WARRANT", CL.red) T(2, CL.red) end
+                if t.Pursuit then B("PURSUIT", CL.red) T(2, CL.red) end
+                if t.Search then B("DICARI", CL.orange) T(1.5, CL.orange) end
+                if t.Bolo then B("BOLO", CL.purple) T(2, CL.purple) cnt.bolo = cnt.bolo + 1 end
+                if t.FakePlate then B("PLAT PALSU", CL.orange) T(1, CL.orange) end
+                if t.Suspended then B("SUSPEND", CL.orange) T(1, CL.orange) end
+                if t.Expired then B("LISENSI/REG EXPIRED", CL.yellow) T(1, CL.yellow) end
+                if t.NoIns then B("TANPA ASURANSI", CL.yellow) T(1, CL.yellow) end
+                if t.Impaired then B("SOPIR MABUK", CL.orange) T(1, CL.orange) end
+                if t.Contraband then B("BARANG ILEGAL", CL.orange) T(1, CL.orange) end
+                if t.NpcDriver then B("SOPIR NPC", CL.grey) end
             end
-            if HLP.ShowRaw and e.raw and e.raw[1] then nm = nm .. " {" .. e.raw[1] .. "}" end
-            render(d, cfg, m, cf, size, nil, col, dist, nm, false)
+            local flat = nm
+            if #parts > 0 then flat = nm .. " [" .. table.concat(parts, "|") .. "]" end
+            if tcol and not rainbow then col = tcol end
+            if HLP.ShowRaw and e.raw and e.raw[1] then flat = flat .. " {" .. e.raw[1] .. "}" lines[#lines + 1] = {"{" .. e.raw[1] .. "}", CL.grey} end
+            local ex = {name = e.plate or m.Name, lines = lines, threat = threat, arrow = threat >= 2}
+            if police then ex.name = m.Name ex.sub = "Unit polisi" ex.subCol = CL.green
+            else ex.sub = (e.plateState and ("Plat " .. e.plateState) or "Kendaraan sipil") end
+            if e.driver then table.insert(lines, 1, {"Sopir: " .. e.driver, CL.grey}) end
+            local ref = e.ref
+            if ref and ref.Parent then
+                local sp = ref.AssemblyLinearVelocity.Magnitude * 0.626
+                if sp > 1 then ex.speedText = math.floor(sp) .. "mph" end
+            end
+            if cfg.ThreatChams ~= false and threat >= 2 then ex.cham = tcol end
+            if threat >= 2 then noteThreat(dist) end
+            render(d, cfg, m, cf, size, nil, col, dist, flat, false, ex)
         end
     end
+    X.drawHud(cnt)
     updateRadar()
     drawEvidence(camPos)
 
@@ -1699,12 +2125,15 @@ local function buildCharTab(T, cfg, title, npc)
         T:Input("Keyword NPC", G, "NpcKeywords", function(v) npcKw = parseKw(v) task.spawn(scan) end)
     end
     T:Section("Box")
-    T:Toggle("3D Box", cfg, "Box3D") T:Toggle("2D Box", cfg, "Box2D") T:Toggle("Box Fill", cfg, "Fill")
+    T:Toggle("3D Box (alas tegas, atap tipis)", cfg, "Box3D") T:Toggle("Corner Box", cfg, "Corner") T:Toggle("2D Box", cfg, "Box2D")
+    T:Toggle("Box Outline", cfg, "Outline") T:Toggle("Box Fill", cfg, "Fill")
     T:Section("Info")
-    T:Toggle("Name", cfg, "Name") T:Toggle("Health Bar", cfg, "Health") T:Toggle("Health Text", cfg, "HealthText")
-    T:Toggle("Distance", cfg, "Distance") T:Toggle("Held Tool", cfg, "Tool")
+    T:Toggle("Name", cfg, "Name") T:Toggle("Name Card (panel + badge)", cfg, "Card") T:Toggle("Health Bar", cfg, "Health") T:Toggle("Health Text", cfg, "HealthText")
+    T:Toggle("Distance", cfg, "Distance") T:Toggle("Kecepatan", cfg, "Speed") T:Toggle("Senjata / Tool", cfg, "Tool")
     T:Section("Extras")
     T:Toggle("Tracer", cfg, "Tracer") T:Toggle("Skeleton", cfg, "Skeleton") T:Toggle("Head Dot", cfg, "HeadDot") T:Toggle("Chams", cfg, "Chams")
+    T:Toggle("Garis arah pandang", cfg, "Look") T:Toggle("Panah ancaman (offscreen)", cfg, "Arrow") T:Toggle("Pulse ancaman", cfg, "Pulse")
+    if npc then T:Toggle("Chams otomatis (bersenjata)", cfg, "ArmedChams") else T:Toggle("Warna hijau kalau terlihat", cfg, "VisCheck") end
     T:Colors("Color", cfg, "Color")
     if npc then T:Colors("Armed", cfg, "ArmedColor") end
 end
@@ -1944,10 +2373,14 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     tn:Note("NPC di map ini model 'Townsperson' tanpa Humanoid (jadi gak ada health bar). Status (BORGOL/MENYERAH/KENA TEMBAK dll) dibaca dari animasi yang lagi main. Kalau StreamingEnabled=true, NPC jauh belum ada di client.", 66)
     local tc = Win.AddTab("Car", "car", 3, "game")
     tc:Section("Car ESP")
-    for _, k in ipairs({"Enabled", "Box3D", "Box2D", "Fill", "Name", "Distance", "Tracer", "Chams", "ShowPolice"}) do tc:Toggle(k, S.Car, k) end
+    for _, k in ipairs({"Enabled", "Box3D", "Corner", "Box2D", "Outline", "Fill", "Name", "Card", "Distance", "Speed", "Flags", "Tracer", "Chams", "ThreatChams", "Arrow", "Pulse", "ShowPolice"}) do tc:Toggle(k, S.Car, k) end
     tc:Colors("Color", S.Car, "Color")
     tc:Colors("Polisi", S.Car, "PoliceColor")
     tc:Button("RESCAN NPC + CAR", function() task.spawn(scan) notify("Scanning...") end)
+    tc:Button("DUMP MOBIL TERDEKAT (copy)", X.dumpCar)
+    tc:Button("LOG TRAFFIC STOP / PURSUIT (copy)", X.dumpStop)
+    tc:Note("Status mobil (CURIAN / EXPIRED / SUSPEND / WARRANT / TANPA ASURANSI) dibaca dari atribut mobil + event Traffic.StopLive/StopEvent/Pursuit. Nama field aslinya baru kelihatan saat game jalan: pas dekat mobil bermasalah, tekan DUMP lalu kirim hasilnya.", 74)
+    X.hookRemotes()
     buildHelper()
     buildTeleport(Win.AddTab("Teleport", "teleport", 4, "game"))
     task.spawn(scan)
@@ -2406,6 +2839,8 @@ do
     pVis:Section("HUD")
     pVis:Toggle("Crosshair", M, "Crosshair")
     pVis:Toggle("Watermark + FPS", M, "Watermark")
+    pVis:Toggle("HUD ancaman (atas layar)", G, "ThreatHUD")
+    pVis:Slider("Jarak panah ancaman", G, "ArrowRange", 50, 800, 10)
     pVis:Section("World")
     pVis:Toggle("Custom FOV", M, "FOV", function(on) if not on then Camera.FieldOfView = 70 end end)
     pVis:Slider("FOV Value", M, "FOVValue", 40, 120, 1)
@@ -2574,6 +3009,7 @@ unload = function()
     for _, o in ipairs(radarDots) do o:Remove() end
     radarBG:Remove() radarOut:Remove() radarH:Remove() radarV:Remove() radarSelf:Remove()
     wm:Remove()
+    if X.hud then X.killDraw(X.hud) end
     for _, t in ipairs(evText) do t:Remove() end
     evLine:Remove()
     restoreLighting()
