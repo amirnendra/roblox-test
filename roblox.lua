@@ -1,4 +1,4 @@
---// DRAXX v5.4 | Multi-Game Hub + Patrol Helper (Delta)
+--// DRAXX v5.5 | Multi-Game Hub + Patrol Helper (Delta)
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Rhythm System V3, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -67,9 +67,22 @@ local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
 local M = {Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
-    Speed = false, SpeedValue = 32, Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
+    Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
     JumpOn = false, JumpValue = 80, GravityOn = false, GravityValue = 60, AntiAFK = true,
     UnlimitedZoom = false, JoinNotify = true, ClickTP = false, UIScale = 1}
+
+--// GAYA ESP: pilih satu (Box / Biasa / Modern), tiap ESP (Player, NPC, Car) punya pilihan sendiri
+X.STYLES = {
+    Box = {Box2D = true, Outline = true, Box3D = false, Corner = false, Card = false, Pulse = false, Arrow = false, Look = false},
+    Biasa = {Box3D = true, Box2D = false, Corner = false, Outline = false, Card = false, Pulse = false, Arrow = false, Look = false},
+    Modern = {Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true},
+}
+function X.applyStyle(cfg)
+    local st = X.STYLES[cfg.Style or "Modern"]
+    if st then for k, v in pairs(st) do cfg[k] = v end end
+end
+for _, c in ipairs({S.Player, S.NPC, S.Car}) do c.Style = "Modern" X.applyStyle(c) end
+S.Player.Look = true S.NPC.Look = false
 
 local Conn = {}
 local running = true
@@ -237,8 +250,13 @@ do
     W, H = calcSize()
     main = make("CanvasGroup", {Name = "Main", Size = UDim2.fromOffset(W, H), AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = C.BG, BorderSizePixel = 0, GroupTransparency = 1}, gui)
-    corner(main, 11)
-    make("UIStroke", {Color = C.Border, Thickness = 1}, main)
+    corner(main, 12)
+    local mstroke = make("UIStroke", {Color = C.Border, Thickness = 1.2}, main)
+    local mgrad = make("UIGradient", {Rotation = 125}, main)
+    reg(function(c)
+        mstroke.Color = C.Border:Lerp(c, 0.4)
+        mgrad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, C.BG:Lerp(c, 0.07)), ColorSequenceKeypoint.new(0.55, C.BG), ColorSequenceKeypoint.new(1, C.BG:Lerp(c, 0.04))})
+    end)
     mscale = make("UIScale", {Scale = M.UIScale * 0.92}, main)
 
     titleBar = make("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = C.Panel, BorderSizePixel = 0, Active = true}, main)
@@ -251,9 +269,9 @@ do
         Text = "D", Font = Enum.Font.GothamBlack, TextSize = 16, TextColor3 = C.Accent}, titleBar)
     reg(function(c) logoFb.TextColor3 = c logo.ImageColor3 = c end)
     X.applyIcon(logo, logoFb, "logo", C.Accent)
-    make("TextLabel", {Size = UDim2.new(1, -120, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, RichText = true,
+    X.titleLbl = make("TextLabel", {Size = UDim2.new(1, -120, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, RichText = true,
         Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text,
-        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v5.3</font>'}, titleBar)
+        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v5.5</font>'}, titleBar)
     subLabel = make("TextLabel", {Size = UDim2.fromOffset(120, 18), Position = UDim2.new(1, -176, 0, 8), BackgroundColor3 = C.Item,
         Text = "detecting...", Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Accent, BorderSizePixel = 0}, titleBar)
     corner(subLabel, 9)
@@ -340,32 +358,132 @@ do
         end
     end)
 
-    -- launcher bulat (draggable, tap = buka/tutup)
-    local float = make("TextButton", {Size = UDim2.fromOffset(40, 40), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
+    -- launcher mengambang: drag bebas, nempel ke tepi layar, redup kalau didiamkan, badge ancaman,
+    -- tap = buka/tutup menu, TAHAN 0.45 detik = quick menu (ESP / Radar / Speed / Fly)
+    local FS = 46
+    local float = make("TextButton", {Size = UDim2.fromOffset(FS, FS), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 40),
         BackgroundColor3 = C.Panel, Text = "", AutoButtonColor = false, ZIndex = 20}, gui)
-    corner(float, 20)
-    local fst = make("UIStroke", {Color = C.Accent, Thickness = 1.6}, float)
-    reg(function(c) fst.Color = c end)
-    local fl = make("ImageLabel", {Size = UDim2.fromOffset(20, 20), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+    corner(float, FS / 2)
+    local fst = make("UIStroke", {Color = C.Accent, Thickness = 2}, float)
+    local fgr = make("UIGradient", {Rotation = 90}, float)
+    reg(function(c) fst.Color = c fgr.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, C.Panel:Lerp(c, 0.35)), ColorSequenceKeypoint.new(1, C.Panel)}) end)
+    local ring = make("Frame", {Size = UDim2.fromOffset(FS, FS), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+        BackgroundTransparency = 1, ZIndex = 19}, float)
+    corner(ring, 40)
+    local rst = make("UIStroke", {Color = C.Accent, Thickness = 2, Transparency = 0.3}, ring)
+    reg(function(c) rst.Color = c end)
+    task.spawn(function()
+        while running do
+            ring.Size = UDim2.fromOffset(FS, FS) rst.Transparency = 0.35
+            tw(ring, {Size = UDim2.fromOffset(FS + 22, FS + 22)}, 1.3, Enum.EasingStyle.Quad)
+            tw(rst, {Transparency = 1}, 1.3)
+            task.wait(2.2)
+        end
+    end)
+    local fl = make("ImageLabel", {Size = UDim2.fromOffset(22, 22), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
         BackgroundTransparency = 1, Visible = false, ZIndex = 21}, float)
     local ffb = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "D", Font = Enum.Font.GothamBlack,
-        TextSize = 18, TextColor3 = C.Accent, ZIndex = 21}, float)
+        TextSize = 20, TextColor3 = C.Accent, ZIndex = 21}, float)
     reg(function(c) ffb.TextColor3 = c fl.ImageColor3 = c end)
     X.applyIcon(fl, ffb, "logo", C.Accent)
-    float.MouseEnter:Connect(function() tw(float, {Size = UDim2.fromOffset(44, 44)}, 0.12, Enum.EasingStyle.Back) end)
-    float.MouseLeave:Connect(function() tw(float, {Size = UDim2.fromOffset(40, 40)}, 0.12) end)
+    -- badge jumlah ancaman (NPC bersenjata / tembakan / mobil curian / BOLO)
+    local badge = make("TextLabel", {Size = UDim2.fromOffset(18, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4),
+        BackgroundColor3 = Color3.fromRGB(255, 55, 55), Text = "0", Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.new(1, 1, 1),
+        BorderSizePixel = 0, Visible = false, ZIndex = 23}, float)
+    corner(badge, 9)
+
+    -- quick menu
+    local quick = make("Frame", {Size = UDim2.fromOffset(150, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = C.Panel, BorderSizePixel = 0,
+        Visible = false, ZIndex = 30}, gui)
+    corner(quick, 10)
+    local qst = make("UIStroke", {Color = C.Accent, Thickness = 1.2}, quick)
+    reg(function(c) qst.Color = c end)
+    make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, quick)
+    make("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, quick)
+    local qrefresh = {}
+    local function qbtn(text, tbl, key, order)
+        local b = make("TextButton", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item, Text = "", AutoButtonColor = false,
+            LayoutOrder = order, ZIndex = 31}, quick)
+        corner(b, 7)
+        local dot = make("Frame", {Size = UDim2.fromOffset(8, 8), Position = UDim2.new(0, 9, 0.5, -4), BorderSizePixel = 0, ZIndex = 32}, b)
+        corner(dot, 4)
+        make("TextLabel", {Size = UDim2.new(1, -28, 1, 0), Position = UDim2.fromOffset(24, 0), BackgroundTransparency = 1, Text = text,
+            Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 32}, b)
+        local function paint() dot.BackgroundColor3 = tbl[key] and C.Accent or C.Item2 end
+        paint()
+        table.insert(qrefresh, paint)
+        b.MouseButton1Click:Connect(function() tbl[key] = not tbl[key] paint() end)
+    end
+    qbtn("ESP", G, "Enabled", 1) qbtn("Radar", M, "Radar", 2) qbtn("Speed Hack", M, "Speed", 3) qbtn("Fly", M, "Fly", 4) qbtn("Noclip", M, "Noclip", 5)
+    local function hideQuick() quick.Visible = false end
+
+    local idleAt, dimmed = tick(), false
+    local function wake()
+        idleAt = tick()
+        if dimmed then dimmed = false tw(float, {BackgroundTransparency = 0}, 0.15) tw(fst, {Transparency = 0}, 0.15) end
+    end
+    task.spawn(function()
+        while running do
+            task.wait(0.5)
+            local n = X.threatN or 0
+            badge.Visible = n > 0 and G.Enabled
+            badge.Text = n > 9 and "9+" or tostring(n)
+            if not dimmed and tick() - idleAt > 3.5 and not quick.Visible then
+                dimmed = true
+                tw(float, {BackgroundTransparency = 0.5}, 0.4) tw(fst, {Transparency = 0.55}, 0.4)
+            end
+        end
+    end)
+    local function snap()
+        local vp = Camera.ViewportSize
+        local c = float.AbsolutePosition + float.AbsoluteSize / 2
+        local tx = (c.X < vp.X / 2) and (FS / 2 + 6) or (vp.X - FS / 2 - 6)
+        local ty = math.clamp(c.Y, FS / 2 + 6, vp.Y - FS / 2 - 6)
+        float.Position = UDim2.fromOffset(c.X, c.Y)
+        tw(float, {Position = UDim2.fromOffset(tx, ty)}, 0.28, Enum.EasingStyle.Quint)
+    end
+    local function showQuick()
+        for _, f in ipairs(qrefresh) do f() end
+        local vp = Camera.ViewportSize
+        local c = float.AbsolutePosition + float.AbsoluteSize / 2
+        local qx = math.clamp(c.X - 75, 6, vp.X - 156)
+        local qy = (c.Y < vp.Y / 2) and (c.Y + FS / 2 + 8) or (c.Y - FS / 2 - 8 - 170)
+        quick.Position = UDim2.fromOffset(qx, math.max(6, qy))
+        quick.Visible = true
+    end
+    float.MouseEnter:Connect(function() wake() tw(float, {Size = UDim2.fromOffset(FS + 4, FS + 4)}, 0.12, Enum.EasingStyle.Back) end)
+    float.MouseLeave:Connect(function() tw(float, {Size = UDim2.fromOffset(FS, FS)}, 0.12) end)
     float.InputBegan:Connect(function(i)
         if isPress(i) then
-            local start, sp, moved = i.Position, float.Position, false
+            wake() hideQuick()
+            local start = i.Position
+            local sp = float.AbsolutePosition + float.AbsoluteSize / 2
+            local moved, long = false, false
+            task.delay(0.45, function()
+                if activeDrag and not moved and not long then long = true showQuick() end
+            end)
             startDrag(function(p)
                 local d = p - start
-                if d.Magnitude > 6 then moved = true end
+                if d.Magnitude > 8 then moved = true end
                 if moved then
                     local vp = Camera.ViewportSize
-                    float.Position = UDim2.new(sp.X.Scale, math.clamp(sp.X.Offset + d.X, -vp.X / 2 + 22, vp.X / 2 - 22),
-                        sp.Y.Scale, math.clamp(sp.Y.Offset + d.Y, 0, vp.Y - 48))
+                    float.Position = UDim2.fromOffset(math.clamp(sp.X + d.X, FS / 2, vp.X - FS / 2), math.clamp(sp.Y + d.Y, FS / 2, vp.Y - FS / 2))
                 end
-            end, function() if not moved then toggleMenu() end end)
+            end, function()
+                if moved then snap() elseif not long then toggleMenu() end
+                wake()
+            end)
+        end
+    end)
+    -- klik di luar quick menu = tutup
+    conn(UIS.InputBegan, function(i)
+        if quick.Visible and isPress(i) then
+            local pos = i.Position
+            local ap, as = quick.AbsolutePosition, quick.AbsoluteSize
+            if pos.X < ap.X or pos.X > ap.X + as.X or pos.Y < ap.Y or pos.Y > ap.Y + as.Y then
+                local fp, fs = float.AbsolutePosition, float.AbsoluteSize
+                if not (pos.X >= fp.X and pos.X <= fp.X + fs.X and pos.Y >= fp.Y and pos.Y <= fp.Y + fs.Y) then hideQuick() end
+            end
         end
     end)
     conn(UIS.InputBegan, function(i, gp) if not gp and i.KeyCode == Enum.KeyCode.RightShift then toggleMenu() end end)
@@ -540,6 +658,32 @@ do
                 end
             end)
             return function(v) apply(v, false) end
+        end
+
+        function T:Segment(text, tbl, key, options, cb)
+            local r = row(56)
+            lbl(r, text, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 3))
+            local holder = make("Frame", {Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 25), BackgroundColor3 = C.Item2, BorderSizePixel = 0}, r)
+            corner(holder, 8)
+            local n = #options
+            local idx = table.find(options, tbl[key]) or 1
+            local pill = make("Frame", {Size = UDim2.new(1 / n, -4, 1, -4), Position = UDim2.new((idx - 1) / n, 2, 0, 2), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, holder)
+            corner(pill, 6)
+            reg(function(c) pill.BackgroundColor3 = c end)
+            local btns = {}
+            local function paint(sel) for i, b in ipairs(btns) do b.TextColor3 = (i == sel) and Color3.new(1, 1, 1) or C.Dim end end
+            for i, opt in ipairs(options) do
+                local b = make("TextButton", {Size = UDim2.new(1 / n, 0, 1, 0), Position = UDim2.new((i - 1) / n, 0, 0, 0), BackgroundTransparency = 1,
+                    Text = opt, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Dim, AutoButtonColor = false, ZIndex = 2}, holder)
+                btns[i] = b
+                b.MouseButton1Click:Connect(function()
+                    tbl[key] = opt
+                    tw(pill, {Position = UDim2.new((i - 1) / n, 2, 0, 2)}, 0.22, Enum.EasingStyle.Back)
+                    paint(i)
+                    if cb then cb(opt) end
+                end)
+            end
+            paint(idx)
         end
 
         function T:Cycle(text, tbl, key, options, cb)
@@ -969,13 +1113,24 @@ local npcKw = parseKw(G.NpcKeywords)
 --//    Plat nomor: Body.Plate.Face.Frame.Number (+State) atau Body.LicensePlate.PlateGui.Left/Right
 --//  * State NPC dibaca dari animasi yg lagi jalan (nama = ReplicatedStorage.Civilians.SceneAnims)
 -- (X dideklarasi di atas, dekat tabel G/M)
-X.NPC_GROUP = {CivilianCrowd = "Civilian", ArmoryClerk = "Armory Clerk", Scenes = "Scene"}
+X.NPC_GROUP = {CivilianCrowd = "Civilian", ArmoryClerk = "Armory Clerk", Scenes = "Scene", K9Units = "K9 Unit"}
 X.ANIMAL_AREA = {ParkLife = true, WildlifeGulls = true, RiverLife = true, Wildlife = true, Animals = true}
-X.POLICE_CARS = {["Interceptor Sedan"] = true, ["Explorer PIU (2016)"] = true}
+X.POLICE_CARS = {["Interceptor Sedan"] = true, ["Explorer PIU (2016)"] = true,
+    ["Charger PPV"] = true, ["Tahoe PPV (2015)"] = true, ["Caprice PPV"] = true, ["Charger15FHP"] = true}
+--// Update FHP / K9 (scan 2026-12-06): mobil FHP = nama mengandung "FHP"; K9 = Workspace.K9Units (dog rig ber-AnimationController)
+function X.inK9(m)
+    local p = m.Parent
+    while p and p ~= Workspace do
+        if p.Name == "K9Units" then return true end
+        p = p.Parent
+    end
+    return false
+end
 
 function X.isTownsperson(m)
-    return m ~= nil and m:IsA("Model") and m:FindFirstChildOfClass("AnimationController") ~= nil
-        and m:FindFirstChild("Body") ~= nil and m:FindFirstChild("Head") ~= nil
+    if m == nil or not m:IsA("Model") or m:FindFirstChildOfClass("AnimationController") == nil then return false end
+    if m:FindFirstChild("Body") ~= nil and m:FindFirstChild("Head") ~= nil then return true end
+    return X.inK9(m) -- anjing K9 (Workspace.K9Units)
 end
 function X.inAnimalArea(o)
     local p = o.Parent
@@ -1059,6 +1214,7 @@ function X.plateOf(m)
     end
 end
 function X.carSub(m)
+    if m.Name:find("FHP", 1, true) then return "Highway Patrol" end
     if X.POLICE_CARS[m.Name] or m:FindFirstChild("DashCamUnit") then return "Police" end
     local p = m.Parent
     if p and p.Name == "CivilianCars" then return "Civilian" end
@@ -1888,6 +2044,7 @@ local function frame(dt)
             render(d, cfg, m, cf, size, nil, col, dist, flat, false, ex)
         end
     end
+    X.threatN = cnt.armed + cnt.shooting + cnt.stolen + cnt.bolo
     X.drawHud(cnt)
     updateRadar()
     drawEvidence(camPos)
@@ -1922,12 +2079,97 @@ end
 X.waypoints = {}
 X.flyUp, X.flyDown = false, false
 local function myRoot() local c = LP.Character return c and c:FindFirstChild("HumanoidRootPart") end
+--// mobil yg lagi dikendarai (Humanoid.SeatPart -> Model yg punya DriveSeat)
+function X.myCar()
+    local c = LP.Character
+    local h = c and c:FindFirstChildOfClass("Humanoid")
+    local seat = h and h.SeatPart
+    if not seat then return nil end
+    local m = seat:FindFirstAncestorOfClass("Model")
+    while m do
+        if m:FindFirstChild("DriveSeat") or m:FindFirstChild("Wheels") then return m end
+        m = m.Parent and m.Parent:FindFirstAncestorOfClass("Model")
+    end
+    return seat:FindFirstAncestorOfClass("Model")
+end
+function X.vecOf(o)
+    if typeof(o) == "Vector3" then return o end
+    if typeof(o) == "CFrame" then return o.Position end
+end
 local function tpPos(pos)
     local r = myRoot()
     if not r then return false end
+    local car = X.myCar()
+    if car and car.Parent then
+        -- mobil ikut ke-TP: pindahkan seluruh model, pemain tetap duduk
+        local ok = pcall(function()
+            local cf = car:GetPivot()
+            local target = CFrame.new(pos + Vector3.new(0, 4, 0)) * (cf - cf.Position)
+            for _, d in ipairs(car:GetDescendants()) do
+                if d:IsA("BasePart") then d.AssemblyLinearVelocity = Vector3.zero d.AssemblyAngularVelocity = Vector3.zero end
+            end
+            car:PivotTo(target)
+        end)
+        if ok then return true end
+    end
     r.AssemblyLinearVelocity = Vector3.zero
     r.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
     return true
+end
+--// Lokasi kejadian: posisi call hanya ada saat runtime -> dicek dari beberapa sumber, ambil yg terdekat
+function X.incidentPos()
+    local r = myRoot()
+    local origin = r and r.Position or Vector3.zero
+    local best, bd, why
+    local function offer(pos, tag)
+        if not pos or pos.Magnitude < 1 then return end
+        local d = (pos - origin).Magnitude
+        if d < 25 then return end
+        if not bd or d < bd then best, bd, why = pos, d, tag end
+    end
+    local function offerObj(o, tag)
+        local ok, cf = pcall(o.GetPivot, o)
+        if ok then offer(cf.Position, tag) end
+    end
+    local roots = {LP, LP.Character, ReplicatedStorage:FindFirstChild("IncidentState")}
+    for _, s in ipairs(roots) do
+        if s then
+            local objs = {s}
+            if s.Name == "IncidentState" then for _, c in ipairs(s:GetChildren()) do objs[#objs + 1] = c end end
+            for _, o in ipairs(objs) do
+                local ok, at = pcall(o.GetAttributes, o)
+                if ok then
+                    for k, v in pairs(at) do
+                        local nk = tostring(k):lower()
+                        if nk:find("pos") or nk:find("loc") or nk:find("target") or nk:find("scene") or nk:find("call") or nk:find("waypoint") then
+                            offer(X.vecOf(v), "attr:" .. tostring(k))
+                        end
+                    end
+                end
+                for _, c in ipairs(o:GetChildren()) do
+                    if c:IsA("Vector3Value") then offer(c.Value, "val:" .. c.Name)
+                    elseif c:IsA("CFrameValue") then offer(c.Value.Position, "val:" .. c.Name) end
+                end
+            end
+        end
+    end
+    for _, n in ipairs({"CallProps", "TowScenes", "PlungeCallCars", "PlungeCallPeople", "TeeterCallCars", "HighwayEndCars", "K9Units"}) do
+        local f = Workspace:FindFirstChild(n)
+        if f then for _, c in ipairs(f:GetChildren()) do offerObj(c, n) end end
+    end
+    for m in pairs(Evs) do if m.Parent then offerObj(m, "evidence") end end
+    for _, d in ipairs(Workspace:GetDescendants()) do
+        if d:IsA("BillboardGui") or d:IsA("Beam") or d:IsA("Attachment") then
+            local n = d.Name:lower()
+            if n:find("objective") or n:find("incident") or n:find("callmarker") or n:find("waypoint") or n:find("destination") then
+                local par = d.Parent
+                if d:IsA("Attachment") then offer(d.WorldPosition, d.Name)
+                elseif par and par:IsA("BasePart") then offer(par.Position, d.Name)
+                elseif par and par:IsA("Model") then offerObj(par, d.Name) end
+            end
+        end
+    end
+    return best, why
 end
 local function tpPlayer(p)
     local h = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -1995,7 +2237,40 @@ function X.stopFly()
     X.flyUp, X.flyDown = false, false
 end
 
-conn(RunService.Heartbeat, function()
+--// SPEED HACK. Game sering nimpa WalkSpeed tiap frame (script sprint dll), jadi ada 3 metode:
+--//  CFrame    : geser karakter sesuai arah jalan (gak peduli WalkSpeed ditimpa) <- default
+--//  Velocity  : set kecepatan horizontal langsung
+--//  WalkSpeed : set WalkSpeed di Stepped + Heartbeat + RenderStepped (3x per frame biar susah ditimpa)
+function X.speedTick(dt, physics)
+    local ch = LP.Character
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    local root = ch and ch:FindFirstChild("HumanoidRootPart")
+    if not (hum and root) then return end
+    if not M.Speed then
+        if X.origWS then hum.WalkSpeed = X.origWS X.origWS = nil end
+        return
+    end
+    local mode = M.SpeedMode
+    if mode == "WalkSpeed" then
+        if not X.origWS then X.origWS = hum.WalkSpeed end
+        if hum.WalkSpeed ~= M.SpeedValue then hum.WalkSpeed = M.SpeedValue end
+        return
+    end
+    if X.origWS then hum.WalkSpeed = X.origWS X.origWS = nil end -- ganti metode: balikin WalkSpeed asli
+    if not physics or hum.Sit or hum.Health <= 0 or M.Fly then return end
+    local md = hum.MoveDirection
+    if md.Magnitude < 0.05 then return end
+    md = md.Unit
+    if mode == "Velocity" then
+        local v = root.AssemblyLinearVelocity
+        root.AssemblyLinearVelocity = Vector3.new(md.X * M.SpeedValue, v.Y, md.Z * M.SpeedValue)
+    else -- CFrame: tambah selisih antara target dan WalkSpeed bawaan game
+        local extra = M.SpeedValue - hum.WalkSpeed
+        if extra > 0 then root.CFrame = root.CFrame + md * extra * math.min(dt or 0.016, 0.1) end
+    end
+end
+
+conn(RunService.Heartbeat, function(dt)
     if X.specTarget then
         local h = X.specTarget.Character and X.specTarget.Character:FindFirstChildOfClass("Humanoid")
         if h and Camera.CameraSubject ~= h then Camera.CameraSubject = h end
@@ -2009,7 +2284,7 @@ conn(RunService.Heartbeat, function()
         local h = X.followTarget.Character and X.followTarget.Character:FindFirstChild("HumanoidRootPart")
         if h then root.CFrame = h.CFrame * CFrame.new(0, 0, 4) end
     end
-    if M.Speed then hum.WalkSpeed = M.SpeedValue end
+    X.speedTick(dt, true)
     if M.JumpOn then hum.UseJumpPower = true hum.JumpPower = M.JumpValue end
     if M.GravityOn then Workspace.Gravity = M.GravityValue end
     if M.Fly then
@@ -2032,7 +2307,8 @@ conn(RunService.Heartbeat, function()
         X.flyBV.Velocity = vel
     elseif X.flyBV then X.stopFly() end
 end)
-conn(RunService.Stepped, function()
+conn(RunService.Stepped, function(_, dt)
+    if M.Speed and M.SpeedMode == "WalkSpeed" then X.speedTick(dt, false) end
     if M.Noclip and LP.Character then
         for _, p in ipairs(LP.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
     end
@@ -2075,6 +2351,14 @@ local function getPing()
     local ok, v = pcall(function() return X.Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
     return ok and (math.floor(v) .. " ms") or "-"
 end
+task.spawn(function()
+    while running do
+        task.wait(1)
+        if X.titleLbl and X.titleLbl.Parent then
+            X.titleLbl.Text = string.format('DRAXX  <font size="11" color="rgb(140,140,165)">v5.5  |  %d fps  |  %s</font>', math.floor(fps + 0.5), getPing())
+        end
+    end
+end)
 local function fmtTime(s)
     s = math.floor(s)
     return string.format("%02d:%02d:%02d", math.floor(s / 3600), math.floor(s % 3600 / 60), s % 60)
@@ -2114,22 +2398,26 @@ local loadProfile
 local function buildCharTab(T, cfg, title, npc)
     T:Section(title)
     T:Toggle("Enable", cfg, "Enabled")
+    T:Segment("Gaya ESP (pilih satu)", cfg, "Style", {"Box", "Biasa", "Modern"}, function() X.applyStyle(cfg) end)
+    T:Note("Box = kotak 2D simpel | Biasa = 3D box + teks klasik | Modern = corner box + kartu nama + badge + panah ancaman", 40)
     if npc then
         T:Toggle("Hide Dead NPC", cfg, "HideDead")
         T:Toggle("Tandai NPC bersenjata", cfg, "ShowArmed")
+        T:Toggle("Chams otomatis (bersenjata)", cfg, "ArmedChams")
         T:Toggle("Notif NPC bersenjata", cfg, "ArmedAlert")
         T:Input("Keyword NPC", G, "NpcKeywords", function(v) npcKw = parseKw(v) task.spawn(scan) end)
+    else
+        T:Toggle("Warna hijau kalau terlihat", cfg, "VisCheck")
     end
-    T:Section("Box")
-    T:Toggle("3D Box (alas tegas, atap tipis)", cfg, "Box3D") T:Toggle("Corner Box", cfg, "Corner") T:Toggle("2D Box", cfg, "Box2D")
-    T:Toggle("Box Outline", cfg, "Outline") T:Toggle("Box Fill", cfg, "Fill")
     T:Section("Info")
-    T:Toggle("Name", cfg, "Name") T:Toggle("Name Card (panel + badge)", cfg, "Card") T:Toggle("Health Bar", cfg, "Health") T:Toggle("Health Text", cfg, "HealthText")
+    T:Toggle("Name", cfg, "Name") T:Toggle("Health Bar", cfg, "Health") T:Toggle("Health Text", cfg, "HealthText")
     T:Toggle("Distance", cfg, "Distance") T:Toggle("Kecepatan", cfg, "Speed") T:Toggle("Senjata / Tool", cfg, "Tool")
     T:Section("Extras")
     T:Toggle("Tracer", cfg, "Tracer") T:Toggle("Skeleton", cfg, "Skeleton") T:Toggle("Head Dot", cfg, "HeadDot") T:Toggle("Chams", cfg, "Chams")
+    T:Toggle("Box Fill", cfg, "Fill")
+    T:Section("Lanjutan (override gaya)", true)
     T:Toggle("Garis arah pandang", cfg, "Look") T:Toggle("Panah ancaman (offscreen)", cfg, "Arrow") T:Toggle("Pulse ancaman", cfg, "Pulse")
-    if npc then T:Toggle("Chams otomatis (bersenjata)", cfg, "ArmedChams") else T:Toggle("Warna hijau kalau terlihat", cfg, "VisCheck") end
+    T:Toggle("Box Outline", cfg, "Outline")
     T:Colors("Color", cfg, "Color")
     if npc then T:Colors("Armed", cfg, "ArmedColor") end
 end
@@ -2183,6 +2471,11 @@ end
 
 local function buildTeleport(T)
     T:Section("Quick Teleport")
+    T:Button("TP KE LOKASI KEJADIAN (mobil ikut)", function()
+        local pos, why = X.incidentPos()
+        if pos and tpPos(pos) then notify("TP ke kejadian (" .. tostring(why) .. ")")
+        else notify("Lokasi kejadian belum ketemu - terima call dulu, atau pakai TP Evidence/Crosshair") end
+    end)
     T:Button("TP NEAREST PLAYER", function() tpNearest("Player") end)
     if S.NPC.Enabled then T:Button("TP NEAREST NPC", function() tpNearest("NPC") end) end
     if S.Car.Enabled then T:Button("TP NEAREST CAR", function() tpNearest("Car") end) end
@@ -2369,7 +2662,14 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     tn:Note("NPC di map ini model 'Townsperson' tanpa Humanoid (jadi gak ada health bar). Status (BORGOL/MENYERAH/KENA TEMBAK dll) dibaca dari animasi yang lagi main. Kalau StreamingEnabled=true, NPC jauh belum ada di client.", 66)
     local tc = Win.AddTab("Car", "car", 3, "game")
     tc:Section("Car ESP")
-    for _, k in ipairs({"Enabled", "Box3D", "Corner", "Box2D", "Outline", "Fill", "Name", "Card", "Distance", "Speed", "Flags", "Tracer", "Chams", "ThreatChams", "Arrow", "Pulse", "ShowPolice"}) do tc:Toggle(k, S.Car, k) end
+    tc:Toggle("Enabled", S.Car, "Enabled")
+    tc:Segment("Gaya ESP (pilih satu)", S.Car, "Style", {"Box", "Biasa", "Modern"}, function() X.applyStyle(S.Car) end)
+    tc:Section("Info")
+    for _, k in ipairs({"Name", "Distance", "Speed", "Flags", "ShowPolice"}) do tc:Toggle(k, S.Car, k) end
+    tc:Section("Extras")
+    for _, k in ipairs({"Tracer", "Chams", "ThreatChams", "Fill"}) do tc:Toggle(k, S.Car, k) end
+    tc:Section("Lanjutan (override gaya)", true)
+    for _, k in ipairs({"Arrow", "Pulse", "Outline"}) do tc:Toggle(k, S.Car, k) end
     tc:Colors("Color", S.Car, "Color")
     tc:Colors("Polisi", S.Car, "PoliceColor")
     tc:Button("RESCAN NPC + CAR", function() task.spawn(scan) notify("Scanning...") end)
@@ -2928,10 +3228,10 @@ do
 
     local pMisc = Win.AddTab("Misc", "misc", 24)
     pMisc:Section("Movement")
-    pMisc:Toggle("Speed Hack", M, "Speed", function(on)
-        if not on then local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h then h.WalkSpeed = 16 end end
-    end)
-    pMisc:Slider("Walk Speed", M, "SpeedValue", 16, 200, 1)
+    pMisc:Toggle("Speed Hack", M, "Speed")
+    pMisc:Segment("Metode Speed", M, "SpeedMode", {"CFrame", "Velocity", "WalkSpeed"})
+    pMisc:Note("Kalau speed gak jalan, ganti metode. CFrame paling tahan ditimpa game; WalkSpeed bisa ditimpa script game.", 40)
+    pMisc:Slider("Kecepatan", M, "SpeedValue", 16, 250, 1)
     pMisc:Toggle("Jump Power", M, "JumpOn", function(on)
         if not on then local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h then h.JumpPower = 50 end end
     end)
@@ -3023,6 +3323,7 @@ conn(Players.PlayerAdded, addPlayer)
 conn(Players.PlayerRemoving, removePlayer)
 local warned = false
 conn(RunService.RenderStepped, function(dt)
+    if M.Speed and M.SpeedMode == "WalkSpeed" then pcall(X.speedTick, dt, false) end
     local ok, err = pcall(frame, dt)
     if not ok and not warned then warned = true warn("[DRAXX] " .. tostring(err)) end
 end)
@@ -3053,5 +3354,5 @@ end)
 task.spawn(function()
     local p = detectProfile()
     loadProfile(p)
-    notify("DRAXX v5.3 | " .. p.name)
+    notify("DRAXX v5.5 | " .. p.name)
 end)
