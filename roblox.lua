@@ -1,5 +1,5 @@
---// DRAXX v5.2 | Multi-Game Hub + Patrol Helper (Delta)
---// Profil: Patrol Sim, Rhythm System V3, Universal (auto detect)
+--// DRAXX v5.3 | Multi-Game Hub + Patrol Helper (Delta)
+--// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Rhythm System V3, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
 local Players = game:GetService("Players")
@@ -50,13 +50,14 @@ local S = {
     Player = charCfg(Color3.fromRGB(255, 70, 70)),
     NPC = charCfg(Color3.fromRGB(255, 170, 40)),
     Car = {Enabled = true, Box3D = true, Box2D = false, Fill = false, Name = true, Distance = true,
-        Tracer = false, Chams = false, Color = Color3.fromRGB(70, 170, 255)},
+        Tracer = false, Chams = false, Color = Color3.fromRGB(70, 170, 255),
+        ShowPolice = true, PoliceColor = Color3.fromRGB(80, 255, 140)},
 }
 S.Player.Tool = true
 S.Player.Skeleton = true
 S.NPC.Health = false
 local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
-    TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", NpcKeywords = "npc,civilian,pedestrian,citizen"}
+    TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
 local M = {Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     Speed = false, SpeedValue = 32, Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -246,7 +247,7 @@ do
     applyIcon(logo, logoFb, "logo", C.Accent)
     make("TextLabel", {Size = UDim2.new(1, -120, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, RichText = true,
         Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text,
-        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v5.2</font>'}, titleBar)
+        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v5.3</font>'}, titleBar)
     subLabel = make("TextLabel", {Size = UDim2.fromOffset(120, 18), Position = UDim2.new(1, -176, 0, 8), BackgroundColor3 = C.Item,
         Text = "detecting...", Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Accent, BorderSizePixel = 0}, titleBar)
     corner(subLabel, 9)
@@ -811,12 +812,126 @@ local Rejected = setmetatable({}, {__mode = "k"})
 local scanning = false
 local npcKw = parseKw(G.NpcKeywords)
 
+--// ===== DATA DARI SCAN MAP (PlaceId 99890824883215, Patrol Sim) =====
+--// Semua nama di bawah ini diambil dari database scan, bukan tebakan:
+--//  * NPC = Model "Townsperson" (AnimationController + MeshPart Body/Legs/Head + Bone). TIDAK ADA Humanoid.
+--//    Lokasi: Workspace.CivilianCrowd, Workspace.Scenes.staff_* / lot_*, Workspace.ArmoryClerk
+--//  * Mobil = Model dgn child DriveSeat (Seat) + Wheels (Model) + Chassis (Part)
+--//    Traffic sipil: Workspace.CivilianCars.CivCar | Mobil polisi: "Interceptor Sedan", "Explorer PIU (2016)" (punya DashCamUnit)
+--//    Plat nomor: Body.Plate.Face.Frame.Number (+State) atau Body.LicensePlate.PlateGui.Left/Right
+--//  * State NPC dibaca dari animasi yg lagi jalan (nama = ReplicatedStorage.Civilians.SceneAnims)
+local X = {STRICT = false, boloNorm = ""} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
+X.NPC_GROUP = {CivilianCrowd = "Civilian", ArmoryClerk = "Armory Clerk", Scenes = "Scene"}
+X.ANIMAL_AREA = {ParkLife = true, WildlifeGulls = true, RiverLife = true, Wildlife = true, Animals = true}
+X.POLICE_CARS = {["Interceptor Sedan"] = true, ["Explorer PIU (2016)"] = true}
+
+function X.isTownsperson(m)
+    return m ~= nil and m:IsA("Model") and m:FindFirstChildOfClass("AnimationController") ~= nil
+        and m:FindFirstChild("Body") ~= nil and m:FindFirstChild("Head") ~= nil
+end
+function X.inAnimalArea(o)
+    local p = o.Parent
+    while p and p ~= Workspace do
+        if X.ANIMAL_AREA[p.Name] then return true end
+        p = p.Parent
+    end
+    return false
+end
+function X.npcGroup(m)
+    if X.NPC_GROUP[m.Name] then return X.NPC_GROUP[m.Name] end
+    local p = m.Parent
+    while p and p ~= Workspace do
+        if p.Name:find("^staff_") then return "Staff" end
+        if p.Name:find("^lot_") then return "Lot" end
+        if X.NPC_GROUP[p.Name] then return X.NPC_GROUP[p.Name] end
+        p = p.Parent
+    end
+    return "NPC"
+end
+
+--// Nama animasi (SceneAnims) -> status. Dicek dgn Animator:GetPlayingAnimationTracks()
+X.ANIM = {}
+do
+    local function set(tag, list) for _, n in ipairs(list) do X.ANIM[n:lower()] = tag end end
+    set("Cuffed", {"CuffOn", "CuffOnResist", "CuffedIdle", "CuffedNervous", "CuffedWalk"})
+    set("Surrender", {"HandsUp", "KneelHandsHead", "ProneSurrender", "PatDown", "HelpKneel"})
+    set("Fire", {"OneHandFire", "FirePistol", "BlindFire", "CoverPeekFire", "WalkFire"})
+    set("Aim", {"AimPistol", "OneHandAim", "AimCover", "AimKnife", "KneelGrabGun"})
+    set("Stab", {"StabKnife"})
+    set("Fight", {"MX_Angry", "MX_Combo", "MX_Cross", "MX_Hook", "MX_Jab", "MX_Taunt", "MX_Taunt2", "MX_Idle", "ShoveOfficer", "TackleOfficer"})
+    set("Down", {"DownStill", "DownRoll", "DownHoldLeg", "DownSitRub", "CrawlDragL", "CrawlDragR", "CrawlGrabL", "CrawlGrabR", "MX_Down"})
+    set("Injured", {"InjuredRun", "InjuredRunL", "LimpWalk", "LimpWalkR"})
+    set("Panic", {"PanicRun", "CrouchRun", "DiveClear", "DuckCover", "Cower"})
+end
+function X.animTag(n)
+    n = n:lower()
+    local t = X.ANIM[n]
+    if t then return t end
+    if n:find("^shot") then return "Shot" end      -- ShotTorso, ShotHead, ShotLeg, ShotArm, ShotJolt (kena tembak)
+    if n:find("^hit") then return "Hit" end        -- HitHood, HitLaunch, HitKnock (ditabrak mobil)
+    return nil
+end
+function X.readAnim(e, m)
+    local an = e.animator
+    if not an or not an:IsDescendantOf(m) then
+        an = m:FindFirstChildWhichIsA("Animator", true)
+        e.animator = an
+    end
+    local out
+    if an then
+        local ok, tracks = pcall(an.GetPlayingAnimationTracks, an)
+        if ok then
+            for _, tr in ipairs(tracks) do
+                local t = X.animTag(tr.Name) or (tr.Animation and X.animTag(tr.Animation.Name))
+                if t then out = out or {} out[t] = tr.Animation and tr.Animation.Name ~= "" and tr.Animation.Name or tr.Name end
+            end
+        end
+    end
+    e.anim = out or {}
+end
+
+--// Plat nomor mobil (teks di SurfaceGui)
+function X.plateOf(m)
+    local body = m:FindFirstChild("Body")
+    if not body then return nil end
+    local pl = body:FindFirstChild("Plate")
+    if pl then
+        local num = pl:FindFirstChild("Number", true)
+        if num and num:IsA("TextLabel") and num.Text ~= "" then
+            local st = pl:FindFirstChild("State", true)
+            return num.Text, (st and st:IsA("TextLabel") and st.Text ~= "") and st.Text or nil
+        end
+    end
+    local lp = body:FindFirstChild("LicensePlate")
+    local gui = lp and lp:FindFirstChild("PlateGui")
+    if gui then
+        local l, r = gui:FindFirstChild("Left"), gui:FindFirstChild("Right")
+        local s = ((l and l:IsA("TextLabel") and l.Text or "") .. " " .. (r and r:IsA("TextLabel") and r.Text or "")):match("^%s*(.-)%s*$")
+        if s ~= "" then return s end
+    end
+end
+function X.carSub(m)
+    if X.POLICE_CARS[m.Name] or m:FindFirstChild("DashCamUnit") then return "Police" end
+    local p = m.Parent
+    if p and p.Name == "CivilianCars" then return "Civilian" end
+    return "Car"
+end
+--// mobil persis: Model yg punya DriveSeat + Wheels (naik max 4 level dari Seat)
+function X.exactCar(v)
+    local m = v.Parent
+    for _ = 1, 4 do
+        if not m or m == Workspace then return nil end
+        if m:IsA("Model") and m:FindFirstChild("DriveSeat") and m:FindFirstChild("Wheels") then return m end
+        m = m.Parent
+    end
+end
+
 local function carRoot(v)
     local m = v:FindFirstAncestorOfClass("Model")
     if not m then return nil end
     while true do
         local p = m.Parent
-        if p and p:IsA("Model") and not p:FindFirstChildOfClass("Humanoid") then
+        if p and p ~= Workspace and p:IsA("Model") and not p:FindFirstChildOfClass("Humanoid") then
             local ok, sz = pcall(p.GetExtentsSize, p)
             if ok and sz.Magnitude < 90 then m = p else break end
         else break end
@@ -836,7 +951,7 @@ local function looksLikeCar(m)
 end
 local function trackNPC(m, hum)
     if m and m:IsA("Model") and m ~= Workspace and not Ents[m] and not Players:GetPlayerFromCharacter(m) then
-        Ents[m] = {kind = "NPC", hum = hum, d = newObj()}
+        Ents[m] = {kind = "NPC", hum = hum, d = newObj(), group = X.npcGroup(m)}
     end
 end
 
@@ -864,6 +979,12 @@ end
 local function refreshArmed(m, e)
     local tool = m:FindFirstChildOfClass("Tool") or m:FindFirstChild("NpcShot", true)
     local muzzle = m:FindFirstChild("NpcMuzzle", true)
+    -- prop senjata dari ReplicatedStorage.Civilians.Props (Handgun / KitchenKnife) + animasi aim/fire/stab
+    if not tool and (m:FindFirstChild("Handgun", true) or m:FindFirstChild("KitchenKnife", true)) then tool = true end
+    if e.anim and (e.anim.Fire or e.anim.Aim or e.anim.Stab) then
+        tool = true
+        if e.anim.Fire then e.shootUntil = tick() + 1.5 end
+    end
     if tool or muzzle then
         if not e.armed and S.NPC.ArmedAlert and S.NPC.ShowArmed then
             local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
@@ -880,8 +1001,12 @@ local function refreshArmed(m, e)
 end
 
 --// ===== HELPER PATROL: bukti, status NPC, mobil, BOLO =====
-local HLP = {Evidence = true, EvKw = "evidence,bukti,clue,casing,fingerprint,contraband", EvMax = 250,
-    Tags = true, ShowRaw = false, Bolo = true, BoloKw = "bolo,apb,dispatch"}
+--// EvKw = nama prop dari database: ReplicatedStorage.Civilians.Props (Handgun, FakeID, KitchenKnife, CashBag, BoltCutters),
+--// BankHeist.Props (Duffel, Briefcase1, Jewels, Gold1, Painting), PackageCall.Package (ShippingLabel).
+--// Keyword lama (casing/clue/evidence) dibuang: kena ratusan "Window Casing" + furniture "Evidence_*" di HQ.
+local HLP = {Evidence = true, EvKw = "handgun,fakeid,kitchenknife,cashbag,boltcutters,duffel,jewels,briefcase1,gold1,painting,shippinglabel", EvMax = 250,
+    Tags = true, ShowRaw = false, Bolo = true, BoloKw = "bolo,mdt,apb,dispatch"}
+X.EV_SKIP = {["Sarasota PD Headquarters"] = true, ["HQFurniture (local)"] = true, Camera = true, Interiors = true}
 local HK = {Arrest = "arrest,wanted,warrant,cuff,borgol,guilty,criminal", Detain = "detain,tahan,witness,questioning",
     Attack = "attack,hostile,aggressive,threat", Stolen = "stolen,theft,curi", Search = "wanted,dicari,pursuit,chase,apb"}
 local TAGKW = {}
@@ -891,6 +1016,8 @@ local evKw = parseKw(HLP.EvKw)
 local Evs = {}
 local EvSeen = setmetatable({}, {__mode = "k"})
 local boloBlob, boloCount = "", 0
+X.BoloTVs = setmetatable({}, {__mode = "k"})
+function X.normStr(s) return (tostring(s):lower():gsub("[%s%-_%.]", "")) end
 local GENERIC = {npc = true, model = true, civilian = true, rig = true, vehicle = true, humanoid = true, character = true,
     ["true"] = true, ["false"] = true, none = true, null = true}
 
@@ -899,6 +1026,15 @@ local function trackEvidence(v)
     local isPrompt = v:IsA("ProximityPrompt")
     if not (isPrompt or v:IsA("Tool") or v:IsA("Model") or v:IsA("BasePart")) then return end
     EvSeen[v] = true
+    -- abaikan dekorasi HQ / objek lokal kamera / prop yg lagi dipegang NPC (NPC-nya sudah ditandai ARMED)
+    do
+        local p, n = v.Parent, 0
+        while p and p ~= Workspace and n < 14 do
+            if X.EV_SKIP[p.Name] then return end
+            if X.STRICT and X.isTownsperson(p) then return end
+            p = p.Parent n = n + 1
+        end
+    end
     local target, label
     if isPrompt then
         local p = v.Parent
@@ -986,13 +1122,50 @@ local function refreshTags(m, e, hum)
     addId(m.Name)
     if hum then addId(hum.DisplayName) end
     if e.kind == "Car" then
-        for _, x in ipairs(m:GetDescendants()) do
-            if x:IsA("TextLabel") and x.Text ~= "" then addId(x.Text) end
-            if #ids > 12 then break end
+        -- plat nomor persis dari SurfaceGui (Body.Plate.Face.Frame.Number / Body.LicensePlate.PlateGui)
+        local plate, state = X.plateOf(m)
+        e.plate, e.plateState = plate, state
+        if plate then ids[#ids + 1] = plate:lower() end
+        if not plate then
+            for _, x in ipairs(m:GetDescendants()) do
+                if x:IsA("TextLabel") and x.Text ~= "" then addId(x.Text) end
+                if #ids > 12 then break end
+            end
         end
-        local seat = m:FindFirstChildWhichIsA("VehicleSeat", true) or m:FindFirstChildWhichIsA("Seat", true)
-        if seat and seat.Occupant and not Players:GetPlayerFromCharacter(seat.Occupant.Parent) then tags.NpcDriver = true end
+        local seat = m:FindFirstChild("DriveSeat") or m:FindFirstChildWhichIsA("VehicleSeat", true) or m:FindFirstChildWhichIsA("Seat", true)
+        e.driver = nil
+        if seat then
+            local occ = seat.Occupant
+            if occ then
+                local pl = Players:GetPlayerFromCharacter(occ.Parent)
+                if pl then e.driver = pl.DisplayName else tags.NpcDriver = true end
+            elseif X.STRICT then
+                -- NPC Townsperson gak punya Humanoid -> Seat.Occupant selalu nil, jadi cek posisi: NPC duduk di DriveSeat
+                for nm, ne in pairs(Ents) do
+                    if ne.kind == "NPC" and nm.Parent then
+                        local b = nm:FindFirstChild("Body")
+                        if b and (b.Position - seat.Position).Magnitude < 3.5 then tags.NpcDriver = true break end
+                    end
+                end
+            end
+        end
     else
+        -- status dari animasi yg lagi jalan (nama animasi = ReplicatedStorage.Civilians.SceneAnims)
+        local an = e.anim
+        if an then
+            if an.Cuffed then tags.Arrest = true raw[#raw + 1] = an.Cuffed end
+            if an.Surrender then tags.Surrender = true raw[#raw + 1] = an.Surrender end
+            if an.Fight then tags.Fight = true end
+            if an.Shot then tags.Shot = true end
+            if an.Down then tags.Down = true end
+            if an.Hit then tags.Hit = true end
+            if an.Panic then tags.Panic = true end
+            if an.Injured then tags.Injured = true end
+            if (an.Fire or an.Aim or an.Stab) and LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
+                local ok, pv = pcall(m.GetPivot, m)
+                if ok and (LP.Character.HumanoidRootPart.Position - pv.Position).Magnitude < 60 then tags.Attack = true end
+            end
+        end
         local myr = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
         local root = m:FindFirstChild("HumanoidRootPart")
         if e.armed and myr and root and hum then
@@ -1005,14 +1178,19 @@ local function refreshTags(m, e, hum)
             notify("NPC menyerang / mendekat sambil bersenjata!")
         end
     end
-    if HLP.Bolo and boloBlob ~= "" then
-        for _, id in ipairs(ids) do if boloBlob:find(id, 1, true) then tags.Bolo = true break end end
+    if HLP.Bolo and X.boloNorm ~= "" then
+        -- plat/nama dibandingkan tanpa spasi & tanda strip supaya "ABC 123" == "ABC-123"
+        for _, id in ipairs(ids) do
+            local nid = X.normStr(id)
+            if #nid >= 4 and X.boloNorm:find(nid, 1, true) then tags.Bolo = true break end
+        end
     end
     e.tags, e.raw = tags, raw
 end
 local function updateBolo()
     local out, n = {}, 0
     local kw = parseKw(HLP.BoloKw)
+    local function take(o) out[#out + 1] = (o.Text:gsub("<[^>]+>", "")):lower() end
     for _, o in ipairs(LP.PlayerGui:GetDescendants()) do
         n = n + 1
         if n % 1500 == 0 then task.wait() end
@@ -1022,10 +1200,21 @@ local function updateBolo()
                 if kwMatch(p.Name, kw) then hit = true break end
                 p = p.Parent
             end
-            if hit then out[#out + 1] = (o.Text:gsub("<[^>]+>", "")):lower() end
+            if hit then take(o) end
+        end
+    end
+    -- layar BOLO fisik di HQ (Model "Wall_TV BOLO" / "Wall_TV R1C1 bolo" / "TV_Wall_BOLO"): baca teks SurfaceGui kalau ada
+    for o in pairs(X.BoloTVs) do
+        if o:IsDescendantOf(Workspace) then
+            for _, x in ipairs(o:GetDescendants()) do
+                if (x:IsA("TextLabel") or x:IsA("TextButton")) and x.Text ~= "" then take(x) end
+            end
+        else
+            X.BoloTVs[o] = nil
         end
     end
     boloBlob = table.concat(out, "\n")
+    X.boloNorm = X.normStr(boloBlob)
     boloCount = #out
 end
 
@@ -1033,20 +1222,32 @@ local function consider(v)
     if HLP.Evidence then pcall(trackEvidence, v) end
     if v.Name == "NpcMuzzle" then markShoot(v) end
     if v:IsA("Humanoid") then
-        if S.NPC.Enabled then trackNPC(v.Parent, v) end
+        -- anjing/serigala/hewan lain di ParkLife dll punya Humanoid -> bukan NPC orang
+        if S.NPC.Enabled and not (X.STRICT and X.inAnimalArea(v)) then trackNPC(v.Parent, v) end
     elseif v:IsA("Animator") then
         if S.NPC.Enabled then
             local m = v:FindFirstAncestorOfClass("Model")
-            if m then trackNPC(m, m:FindFirstChildOfClass("Humanoid")) end
+            if m then
+                if X.isTownsperson(m) then trackNPC(m, nil)
+                elseif not X.STRICT then trackNPC(m, m:FindFirstChildOfClass("Humanoid")) end
+            end
         end
     elseif v:IsA("Model") then
-        if S.NPC.Enabled and not Ents[v] and kwMatch(v.Name, npcKw) and v:FindFirstChildWhichIsA("BasePart") then
+        if v.Name:lower():find("bolo", 1, true) then X.BoloTVs[v] = true end
+        if S.NPC.Enabled and X.STRICT then
+            if not Ents[v] and X.isTownsperson(v) then trackNPC(v, nil) end
+        elseif S.NPC.Enabled and not Ents[v] and kwMatch(v.Name, npcKw) and v:FindFirstChildWhichIsA("BasePart") then
             local ok, sz = pcall(v.GetExtentsSize, v)
             if ok and sz.Magnitude < 14 and not Players:GetPlayerFromCharacter(v) then trackNPC(v, v:FindFirstChildOfClass("Humanoid")) end
         end
     elseif v:IsA("BasePart") then
         local nm = v.Name
-        if S.NPC.Enabled and (nm == "HumanoidRootPart" or nm == "Head" or nm == "Torso" or nm == "UpperTorso") then
+        if S.NPC.Enabled and X.STRICT then
+            if nm == "Body" then
+                local m = v.Parent
+                if m and not Ents[m] and X.isTownsperson(m) then trackNPC(m, nil) end
+            end
+        elseif S.NPC.Enabled and (nm == "HumanoidRootPart" or nm == "Head" or nm == "Torso" or nm == "UpperTorso") then
             local m = v.Parent
             if m and m:IsA("Model") and not Ents[m] then
                 local hum = m:FindFirstChildOfClass("Humanoid")
@@ -1054,7 +1255,17 @@ local function consider(v)
                 elseif m:FindFirstChild("Head") and (m:FindFirstChild("Torso") or m:FindFirstChild("UpperTorso") or m:FindFirstChild("HumanoidRootPart")) then trackNPC(m, nil) end
             end
         end
-        if S.Car.Enabled then
+        if S.Car.Enabled and v:IsA("Seat") and (nm == "DriveSeat" or nm:find("^Seat_")) then
+            -- jalur persis (DriveSeat + Wheels)
+            local m = X.exactCar(v)
+            if m and not Ents[m] then
+                local seat = m:FindFirstChild("DriveSeat") or v
+                Ents[m] = {kind = "Car", ref = seat, sub = X.carSub(m), d = newObj()}
+                return
+            end
+        end
+        -- jalur lama (tebakan wheel/seat) cuma buat game lain; di Patrol Sim kursi kantor/bangku bisa salah kedetek jadi mobil
+        if S.Car.Enabled and not X.STRICT then
             local cand = v:IsA("VehicleSeat") or v:IsA("Seat") or (nm:lower():find("wheel") ~= nil)
             if cand then
                 local m = carRoot(v)
@@ -1133,9 +1344,9 @@ local function updateRadar()
         for m, e in pairs(Ents) do
             if S[e.kind].Enabled and m.Parent then
                 if e.kind == "NPC" then
-                    local h = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
+                    local h = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChild("Body") or m:FindFirstChildWhichIsA("BasePart")
                     if h then add(h.Position, (e.armed and S.NPC.ShowArmed) and S.NPC.ArmedColor or S.NPC.Color) end
-                elseif e.ref and e.ref.Parent then add(e.ref.Position, S.Car.Color) end
+                elseif e.ref and e.ref.Parent then add(e.ref.Position, e.sub == "Police" and S.Car.PoliceColor or S.Car.Color) end
             end
         end
     end
@@ -1183,17 +1394,18 @@ local function frame(dt)
             local hum = e.hum
             if hum and not hum:IsDescendantOf(m) then hum = m:FindFirstChildOfClass("Humanoid") e.hum = hum end
             local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChild("Torso")
-                or m:FindFirstChild("UpperTorso") or m:FindFirstChild("Head") or m:FindFirstChildWhichIsA("BasePart")
+                or m:FindFirstChild("UpperTorso") or m:FindFirstChild("Body") or m:FindFirstChild("Head") or m:FindFirstChildWhichIsA("BasePart")
             if not root then hide(d) continue end
             if cfg.HideDead and isDead(hum) then hide(d) continue end
             local dist = (camPos - root.Position).Magnitude
             if dist > G.MaxDistance then hide(d) continue end
             if not e.nextArm or now > e.nextArm then
                 e.nextArm = now + 0.4
+                pcall(X.readAnim, e, m)
                 pcall(refreshArmed, m, e)
                 pcall(refreshTags, m, e, hum)
             end
-            local nm = (hum and hum.DisplayName ~= "" and hum.DisplayName) or m.Name
+            local nm = (hum and hum.DisplayName ~= "" and hum.DisplayName) or (e.group and e.group ~= "NPC" and e.group) or m.Name
             local col = rainbow or cfg.Color
             local t = e.tags or {}
             local parts = {}
@@ -1205,15 +1417,24 @@ local function frame(dt)
             end
             if HLP.Tags then
                 if t.Arrest then parts[#parts + 1] = "BORGOL" end
+                if t.Surrender then parts[#parts + 1] = "MENYERAH" end
                 if t.Detain then parts[#parts + 1] = "TAHAN" end
+                if t.Fight then parts[#parts + 1] = "BERKELAHI" end
+                if t.Shot then parts[#parts + 1] = "KENA TEMBAK"
+                elseif t.Down then parts[#parts + 1] = "ROBOH"
+                elseif t.Injured then parts[#parts + 1] = "LUKA" end
+                if t.Hit then parts[#parts + 1] = "DITABRAK" end
+                if t.Panic then parts[#parts + 1] = "PANIK" end
                 if t.Bolo then parts[#parts + 1] = "BOLO" end
             end
             if #parts > 0 then nm = nm .. " [" .. table.concat(parts, "|") .. "]" end
             if HLP.ShowRaw and e.raw and e.raw[1] then nm = nm .. " {" .. e.raw[1] .. "}" end
             if cfg.ShowArmed and shooting then col = Color3.fromRGB(255, 0, 0)
             elseif cfg.ShowArmed and (t.Attack or e.armed) then col = cfg.ArmedColor
+            elseif HLP.Tags and (t.Fight or t.Stab) then col = cfg.ArmedColor
             elseif HLP.Tags and t.Arrest then col = Color3.fromRGB(80, 200, 255)
-            elseif HLP.Tags and t.Detain then col = Color3.fromRGB(255, 230, 60)
+            elseif HLP.Tags and (t.Detain or t.Surrender) then col = Color3.fromRGB(255, 230, 60)
+            elseif HLP.Tags and (t.Shot or t.Down) then col = Color3.fromRGB(255, 120, 120)
             elseif HLP.Tags and t.Bolo then col = Color3.fromRGB(200, 90, 255) end
             local cf, sz = npcBox(m, root)
             render(d, cfg, m, cf, sz, hum, col, dist, nm, true)
@@ -1222,8 +1443,12 @@ local function frame(dt)
             if not ok then hide(d) continue end
             local dist = (camPos - cf.Position).Magnitude
             if dist > G.MaxDistance then hide(d) continue end
+            if e.sub == "Police" and not cfg.ShowPolice then hide(d) continue end
             if not e.nextArm or now > e.nextArm then e.nextArm = now + 0.8 pcall(refreshTags, m, e, nil) end
             local nm, col = m.Name, rainbow or cfg.Color
+            if e.sub == "Police" then col = rainbow or cfg.PoliceColor nm = m.Name .. " [POLISI]"
+            elseif e.plate then nm = e.plate .. (e.plateState and (" " .. e.plateState) or "") end
+            if e.driver then nm = nm .. " (" .. e.driver .. ")" end
             local t = e.tags or {}
             if HLP.Tags then
                 local parts = {}
@@ -1486,15 +1711,44 @@ end
 
 local function debugNPC()
     local lines = {}
-    local tracked, drawn = 0, 0
-    for _, e in pairs(Ents) do if e.kind == "NPC" then tracked = tracked + 1 if e.d.shown then drawn = drawn + 1 end end end
-    table.insert(lines, "NPC tracked: " .. tracked .. " | drawn: " .. drawn .. " | StreamingEnabled: " .. tostring(Workspace.StreamingEnabled))
+    local tracked, drawn, groups, states = 0, 0, {}, {}
+    for _, e in pairs(Ents) do
+        if e.kind == "NPC" then
+            tracked = tracked + 1
+            if e.d.shown then drawn = drawn + 1 end
+            groups[e.group or "?"] = (groups[e.group or "?"] or 0) + 1
+            for k in pairs(e.anim or {}) do states[k] = (states[k] or 0) + 1 end
+        end
+    end
+    local function tbl(t) local o = {} for k, v in pairs(t) do o[#o + 1] = k .. "=" .. v end table.sort(o) return table.concat(o, ", ") end
+    table.insert(lines, "STRICT=" .. tostring(X.STRICT) .. " | StreamingEnabled: " .. tostring(Workspace.StreamingEnabled))
+    table.insert(lines, "NPC tracked: " .. tracked .. " | drawn: " .. drawn .. " | grup: " .. tbl(groups))
+    table.insert(lines, "State animasi aktif: " .. (next(states) and tbl(states) or "(belum ada)"))
+    local cars, police = 0, 0
+    for _, e in pairs(Ents) do if e.kind == "Car" then cars = cars + 1 if e.sub == "Police" then police = police + 1 end end end
+    table.insert(lines, "Car tracked: " .. cars .. " (polisi " .. police .. ")")
+    -- kandidat yang TIDAK ke-track: model dgn AnimationController / Humanoid di Workspace
     local n = 0
     for _, v in ipairs(Workspace:GetDescendants()) do
-        if (v:IsA("Humanoid") or v:IsA("Animator") or v.Name:lower():find("npc") or v.Name:lower():find("civilian")) and n < 40 then
-            n = n + 1
-            local m = v:IsA("Model") and v or v:FindFirstAncestorOfClass("Model") or v.Parent
-            table.insert(lines, v:GetFullName() .. " [" .. v.ClassName .. "] tracked=" .. tostring(m and Ents[m] ~= nil))
+        if (v:IsA("AnimationController") or v:IsA("Humanoid")) and n < 40 then
+            local m = v.Parent
+            if v:IsA("AnimationController") and m and m.Parent == nil then continue end
+            if m and not Ents[m] and not Players:GetPlayerFromCharacter(m) then
+                n = n + 1
+                table.insert(lines, "TIDAK TRACK: " .. m:GetFullName() .. " [" .. v.ClassName .. "] townsperson=" .. tostring(X.isTownsperson(m)))
+            end
+        end
+    end
+    -- sample animasi yg sedang jalan (buat nyocokin nama animasi asli)
+    local sn = 0
+    for m, e in pairs(Ents) do
+        if e.kind == "NPC" and e.animator and sn < 8 then
+            local ok, tracks = pcall(e.animator.GetPlayingAnimationTracks, e.animator)
+            if ok then
+                local names = {}
+                for _, tr in ipairs(tracks) do names[#names + 1] = tr.Name .. "/" .. (tr.Animation and tr.Animation.Name or "?") end
+                if #names > 0 then sn = sn + 1 table.insert(lines, "ANIM " .. m:GetFullName() .. ": " .. table.concat(names, ", ")) end
+            end
         end
     end
     local out = table.concat(lines, "\n")
@@ -1611,6 +1865,24 @@ local function dumpPrompts()
     end
     copy(#out > 0 and table.concat(out, "\n") or "tidak ada prompt dalam 80 studs")
 end
+--// Scan database cuma isi Workspace/ReplicatedStorage/Lighting, PlayerGui gak ikut. Tombol ini dump daftar GUI biar panel BOLO/MDT ketemu persis.
+function X.dumpGui()
+    local out = {}
+    for _, g in ipairs(LP.PlayerGui:GetChildren()) do
+        if g:IsA("ScreenGui") and g ~= gui then
+            local labels, sample = 0, {}
+            for _, o in ipairs(g:GetDescendants()) do
+                if o:IsA("TextLabel") or o:IsA("TextButton") then
+                    labels = labels + 1
+                    if o.Text ~= "" and #sample < 4 then sample[#sample + 1] = o:GetFullName():sub(#g:GetFullName() + 2) .. "=" .. o.Text:sub(1, 24) end
+                end
+            end
+            out[#out + 1] = g.Name .. " | enabled=" .. tostring(g.Enabled) .. " | text=" .. labels .. " | " .. table.concat(sample, " ; ")
+        end
+    end
+    copy(#out > 0 and table.concat(out, "\n") or "(PlayerGui kosong)")
+    notify("PlayerGui di-copy (" .. #out .. " gui)")
+end
 local function buildHelper()
     local token = modToken
     local T = Win.AddTab("Helper", "helper", 5, "game")
@@ -1649,7 +1921,8 @@ local function buildHelper()
     T:Input("Nama panel BOLO", HLP, "BoloKw")
     local iB = T:Info("Baris BOLO terbaca")
     T:Button("COPY TEKS BOLO", function() copy(boloBlob ~= "" and boloBlob or "(kosong)") end)
-    T:Note("Label dibaca dari atribut/value/nama objek di game. Kalau belum muncul, tekan DUMP saat dekat NPC/mobil lalu kirim hasilnya, nanti keyword disesuaikan.", 58)
+    T:Button("DUMP DAFTAR PLAYERGUI (copy)", X.dumpGui)
+    T:Note("Status NPC dibaca dari animasi (CuffedIdle, HandsUp, ShotTorso dll), plat mobil dari SurfaceGui Plate. Panel BOLO belum ada di scan map: kalau BOLO=0 baris, buka MDT lalu tekan DUMP DAFTAR PLAYERGUI dan kirim hasilnya.", 70)
     task.spawn(function()
         while running and token == modToken do
             iB.Text = tostring(boloCount)
@@ -1659,18 +1932,21 @@ local function buildHelper()
 end
 
 --// ---- PROFIL: Patrol Sim ----
-PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {}, build = function()
+PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {99890824883215}, build = function()
+    X.STRICT = true
+    for m, e in pairs(Ents) do removeEnt(m) end -- buang entity hasil deteksi profil lain, scan ulang pakai aturan persis
     G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = true S.Car.Enabled = true
     buildCharTab(Win.AddTab("Player", "player", 1, "game"), S.Player, "Player ESP")
     local tn = Win.AddTab("NPC", "npc", 2, "game")
     buildCharTab(tn, S.NPC, "NPC ESP", true)
     tn:Button("RESCAN NPC + CAR", function() task.spawn(scan) notify("Scanning...") end)
     tn:Button("DEBUG NPC (copy hasil)", debugNPC)
-    tn:Note("NPC jalan masih gak kedetek? Tekan DEBUG, tempel hasilnya ke chat. Kalau StreamingEnabled=true, NPC yang jauh memang belum ada di client.", 54)
+    tn:Note("NPC di map ini model 'Townsperson' tanpa Humanoid (jadi gak ada health bar). Status (BORGOL/MENYERAH/KENA TEMBAK dll) dibaca dari animasi yang lagi main. Kalau StreamingEnabled=true, NPC jauh belum ada di client.", 66)
     local tc = Win.AddTab("Car", "car", 3, "game")
     tc:Section("Car ESP")
-    for _, k in ipairs({"Enabled", "Box3D", "Box2D", "Fill", "Name", "Distance", "Tracer", "Chams"}) do tc:Toggle(k, S.Car, k) end
+    for _, k in ipairs({"Enabled", "Box3D", "Box2D", "Fill", "Name", "Distance", "Tracer", "Chams", "ShowPolice"}) do tc:Toggle(k, S.Car, k) end
     tc:Colors("Color", S.Car, "Color")
+    tc:Colors("Polisi", S.Car, "PoliceColor")
     tc:Button("RESCAN NPC + CAR", function() task.spawn(scan) notify("Scanning...") end)
     buildHelper()
     buildTeleport(Win.AddTab("Teleport", "teleport", 4, "game"))
@@ -1679,6 +1955,7 @@ end}
 
 --// ---- PROFIL: Universal ----
 PROFILES.universal = {name = "Universal", match = {}, ids = {}, build = function()
+    X.STRICT = false
     G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = false S.Car.Enabled = false
     buildCharTab(Win.AddTab("Player", "player", 1, "game"), S.Player, "Player ESP")
     local tn = Win.AddTab("NPC", "npc", 2, "game")
@@ -2344,5 +2621,5 @@ end)
 task.spawn(function()
     local p = detectProfile()
     loadProfile(p)
-    notify("DRAXX v5.2 | " .. p.name)
+    notify("DRAXX v5.3 | " .. p.name)
 end)
