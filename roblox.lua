@@ -2,20 +2,20 @@
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Rhythm System V3, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
+local X = {STRICT = false, boloNorm = ""} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
-local VirtualUser = game:GetService("VirtualUser")
+X.VirtualUser = game:GetService("VirtualUser")
 local Workspace = game:GetService("Workspace")
-local TeleportService = game:GetService("TeleportService")
-local MarketplaceService = game:GetService("MarketplaceService")
+X.TeleportService = game:GetService("TeleportService")
+X.MarketplaceService = game:GetService("MarketplaceService")
 local TweenService = game:GetService("TweenService")
-local HttpService = game:GetService("HttpService")
-local GuiService = game:GetService("GuiService")
-local Stats = game:GetService("Stats")
-local VIM
-pcall(function() VIM = game:GetService("VirtualInputManager") end)
+X.HttpService = game:GetService("HttpService")
+X.GuiService = game:GetService("GuiService")
+X.Stats = game:GetService("Stats")
+pcall(function() X.VIM = game:GetService("VirtualInputManager") end)
 local LP = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
@@ -71,7 +71,6 @@ local M = {Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Full
     JumpOn = false, JumpValue = 80, GravityOn = false, GravityValue = 60, AntiAFK = true,
     UnlimitedZoom = false, JoinNotify = true, ClickTP = false, UIScale = 1}
 
-local X = {STRICT = false, boloNorm = ""} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
 local Conn = {}
 local running = true
 local function conn(sig, fn) local c = sig:Connect(fn) table.insert(Conn, c) return c end
@@ -106,16 +105,16 @@ local function kwMatch(name, list)
     return false
 end
 
---// ICONS (gambar PNG di-download sekali, disimpan, dipakai getcustomasset)
+--// X.ICONS (gambar PNG di-download sekali, disimpan, dipakai getcustomasset)
 --// Kalau executor tidak support / download gagal -> otomatis pakai huruf sebagai cadangan.
-local ICON_URL = "https://img.icons8.com/ios-filled/50/FFFFFF/%s.png"
-local ICONS = {
+X.ICON_URL = "https://img.icons8.com/ios-filled/50/FFFFFF/%s.png"
+X.ICONS = {
     player = "user", npc = "bot", car = "car", visual = "visible", fly = "paper-plane", teleport = "marker",
     game = "controller", config = "settings", misc = "toolbox", theme = "paint-palette", info = "info",
     rhythm = "musical-notes", logo = "lightning-bolt", scan = "search", helper = "shield",
 }
-local LOGO_B64 = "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"
-local function b64dec(s)
+X.LOGO_B64 = "iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAYAAADnRuK4AAAQbElEQVR42u1daVfbSBa9sgw4EIgTAiEQMnO65///nDlnprd0p5PQISzNEhyDpfmg+6aeC622bEvKe+dw8CKE7Lq6dd9Sr4I4jmFmNqv17CswMwCZGYDM2mn9hlxHoB6bKDMAVTYDjU1hC2MkM2OgQrAIkCOykTGSAag0eAb8CQGMAVwrAAUGJgNQnoUANgHsAtgBMAJwAuACwMTAYwDKYp1YabAtAPsAXgG45zVNAFyq40K+ZmYAesRA6wA2+DgE8BzAN4LrmtOagccAlOkF9gmYUz6PAbwgmNb4+sSYyACUZw8A7gikGMATAM8IoAjAOY8x8BiAMnXRGoC/AZxxSnsDYKh00JkxkQEobyoTcX3F1wYE0o465tw0kQHIt4i/hWnWlDsfATiisA4JslNOZ8ZEBqBHQArVNY0AfCagDhQTyXRmTGQA+v/UJAwUYTp4OALwEUl86JiaSMyYyACUO6WJJrpTTLQPYBvAoTFRc8RrU7wwP+/lM9EHAO/5WEC0S/aBYqKmfB5joIYMRI8MI5qoTyZ6AmCPQGuCdxYo4McGoNW58r5pUIzpnY0Ioi0Ar/k5TlaoiSQlE/LaHlJAZQBasYWKiU75mmiiPQ7aqphondeww/9/CRc9NwZa8nSVZRPv8RcluDfp6ocA/loSE+lzbyCJVx3x+Z9876zrTNRv4TXLwD1wgHoAXgJ4ShaIkNQTjZbIRCGZcJsMtEVAB2SjzjJRE7wwif1MFKOgIhOdICn9eELvbJ/TyiK9syjl+QWAXzl97QH4F6ZjV0HXPLR+i69dM9EFb4aQOmRPTSHLYqIHJMngD2ShDcVE6CoTNSUSXaR/yjDROVkgQlIKcoQk+PiRA7poTSSfIVLXcsTpdRPAO4Yh9PGxAaiZTNQjE+3z9S9LYqKQ/3tMsPQ8JooUE8XGQMv1wmZhoiGSuqI1NbUsM050rsINQ+qyPxiG6MTKky4wUBETvUBSsD/hwN0tATwilMcMK0QEsaRgQuUpxsZA9Vhc0gurykQ93v3HHMT3S2AiP6d3zv9zhCR/t0VN9LHtTNQlBspioj4H5wWnkvslM1EMF7MKkVRabitNJBUFsTHQ8jRQXjePrIh1vAImStNEEyT5uz1qohhJHKuV3llbGSiuyEQ6pTAkE33j68vURPpapN77Nd9vpSbqSoOpoiy+aKL3HMA1MtEhpxQNukUA3S/xuEQSsT6lJvoBj2ubAmOgxWmcUDFMkX5Iy531FBOJJtJxokVNI4ECtHiKmx4TfWkTE/Vbwi56jfwAySqNZwC+AvjELzxLy0xSPCKJE+2QhSRONFLMPJmBbSIPKHHB1HsJ4Cd6Zwf8bKKJFg3m75aBBhSgx2rAJUg4qchEEb2z3QzvrMrg6VRGXJGJQCbabhsTtQ1AAT2XZ5x+ehx4KXedzMBEscdE2jubhYl6KUApYqIrAL8QPK94k/QYJ3poMhO1VQOJR9NHEpST2uhLFOe8/DhR7DGReGdVNNE9knKSZzzPCNNLscsw0RmvY6BukKjpTNQ2APXJEt+oEwIAt/zSjwimDxU0kfQh8uNEm2Siu5JMJCtp+0rL3KvpqSoTHZCJjvm6rvc2ANVg90hqb0a88zcorAcoH2kWcPnNrA7IaJLHKpPFv4drCvFUAVFAUYWJhBUlTvSK713QaYgNQPPHVnpkomu4wFyoxPVaRSaKea6Axw6pR9Y9JtLn8XNYwkLg3x6TEf+L4tpo//k140SHSOqJjjlWf6lraYQuaisDCYDAL3TEO3adnkyVnJcMgjCRiODdHCYKMkBwS+BK89AXHPxoBia6UmM0JMPq2iZjoJqAJKL6i2KI7QpM5GfOL1U8J4uJeilMpPXQJ75/yClxndqmKhPdIsnaHxLMr3j+UcbxBqA5mOgBrh1ezDt2n8//qpGJss4TeEz0nsf96Gmiv0sIYs1EN3Apjy0yW2Nc+i6Uc+jBGJOJHhSDvOHn/LMGJgpzGC1OuS6pgT7k3z8hE30u0DAxpnNhIvZD5YmODUD1Bxl17Y0U60tF4kNNTJSWO8tiImkKATLHEG7xYdmVq4Hy9HpeLMwANAdY5Hcvg0Ek0jwhiI5qYqIjgqHIO9PsIVHyY2qiLQA/Y7oOKM/rBKZ7B8QGoMUBSwSurr3pURO9IvWXyXnNoon882gX/yOfSwfa15juQNtKa3tBWVod9SSFQQCXrjhCuex7FhNFOYzWS/n/AqKY+qxPXXaEJOL9b0xHrOMMZ0H/NgAtwcrWAVVlIrE9xUR5mkhPuSMCbovT2QYDhjAGap7l1QEN52CiK/VczrPO8xRFrMU7G8H1FOp5TDMxALWLiWaNE8HTRCKWv5bQRBN0ZDeirgJIx1CiAiZ6A7ditIp3dqUeP1fe2R9IAolZmmhWtmlkZ4+uAiiuwEQSsS6b8/KZSITyHlwt0EmBJgq78kV/D1OYDHoRE71V8Z3bCproWmmuIVyntE/qPEHGNYVoeb+gfkfBIltF+as2suJEIAvJerGTGbyzB4JRmGjM52PMt2TbALRg870YKemQhpcnmK5xjjLiRCKspfmB9qqKmAhkm89wlY1SmfhBMZHWZXEXgNVFBtqAC/R942sCokkGE12ogd2F6+ZxUkETyXQmnTjeEsxnKQAyBmrw9LUOV1YaKn2i11r5TOS75lIItgHg9wpMJKUcX+E2FF4rEPtlXXkR/UGTmKvfwRtinb/v+domPS0ByaiAiWSgdj1NVMREoYrtyCqKHjpuXQNQqMAjy2QmcKs2BkhSCQ85TJQVsS5apREVxKOydJt5YQ2cxiacSm7IBk9VvOeeIMljojMlciXndV+SiTRAJiUAbwxUk9XhlUTewMi0dAUX7DtW3tGowDsTdqjCRHmM5IMnqvjZoqZNjV0OJK5xkL4RSGsUxUPFRJ9zmEiv0UIKEy2jr5AxUMWpp447K1Z3q3xGaQIud/0O4zSy/nxc0jvTTOTnzqqyZ5kmDOaFrdAiftnSI1FHnkUg7xIE5zlxorQ6IJ07+66ZqN8g5olqBE6c8uN7WTGS8tKXvIbPFeNEaVn8TnSfNwZKF7N61YZomz24XX5kX/q7AiYKVJxoD27/stH3Bp6mAKjunFDWzoe6PnlCTSQgGSIJOEo2vqwm2sH0nhx3XmwnMgB1z3Rd0CVc5l76SH/D47018nJnL+AqEkUT3fN5YABqpgXe76Lj4LEIUjSReFl6TX0RE4m+Eu8soCaS0o61mpnVVmUsEVySxohzjtOaqKcEctbeGj4T6elsl0C6hkui2hTWYou9gU97v4iJxMsqYiKJOw0Ivh0+vkZ9iwajJgKy30HQSBb+KVxSNc4BUhoT6ZWs0u+wyDsT9tpBsvJ0Ex2uA+pqHOgBSQL1BQdRunrdegwSl2AiiVi/QZICKcqdXSlAbRPAdYcjLBe2YJsgKea65mAPkKQsxgTRPH2khYnycmdSYL8OVxHwYAzUvinslAN7wJ81AL+pqSbIYB99nnP12jO41Ra6d3MaE0mbO9mV8MabKucZK0nLWC5swSC6UYP/Fm69VlSRiS7VwA/hejenaSIt3G+/B/3TFADNEonO6s6hB/IOrv/OPtzOPFWYyF88KN7ZBubvaG8AaoHJdAIO/DxMJOWyurIxq7tH3oZ4BqAWTGHaRvTE5mUiv1Y6bedDYaLYGKi5ppsMRAXHaU0k6YVjuKaZoOdUpitHWsezKn2GDEANAQ9SwBOUZCJZOSreWRkmSutU1sP0qo20iPWkIKZjK1NXFOeROMwGkmhvH+UizVC6J5hTE5XtvWgM1DCTbZVukZRQSOPtLMBkMdEpHx/kaKKi3aB17uw5wwVld4OWmqWeAWj5AvmOgzfkwL8ksC5LaBlfE8HTRLMwke5HnbUbdGAMtDzvqVegZWS5zTsO2B5cs8qLklrG10T7OZooj4n8ftRDuNxZXmWjaaAFCeNJSf2gXfMBXGlpCNerp8irgsc2b+DasszCRHLOF6i2W5ABqCbmiXKAlWYycBHcrsfbSHZB/lKRiU557Cu43XXewfVBLJM7+1vpmiFcexftnQl4Z9E+Vg+U4VVdIyl92OYXLxnvuASLSD9C2X/9GZkEJZlIBv8WLu1xBNdoChWZ6AIu4bmb4p3FKbEsY6AZGQdKcG5RDO9SU2iRWyY2c6YG/wDJei+fiYr25rqD20VHFg+mMVGRd+bvFqR7L97ZFFY/mEbKq5I9QmPetbd4nFvKYqKPShPVwUSHFZkobbcgwPUZukfSeHOE6b6NBqAa7BLJ3qJvOGBPFEM9eCCqykS/IX9XnCwmEu/sNUH5DtUi1mk11uB5ZNlP2HYgNcUL0xnvp5jOVZVlInhMtAm3f+o3FO9Z6jORRKw34faTnzVOFHOK3uPfD+H6GEUGoPo00SWA/5BBDhlPKctEgXf3/0oW2uUg/lqgZbLiRMB0xPoXdZ4Qj2usJzlM9ASuwG2A6e3Gi8zWhZW4+3VPHtn1OI2Jis5zRyaSFafPUX6Rn89En/j8H0oTRSi/L71moj24NfVDnsNa3NXMQqBr/wtZII2J0nRI1q44DxXv3DwmelVBE2XVWAf8TGs8T2gAWh0TFd29ZSPbZZjog2KiWTXROc+7rW6UspvnRqjelOq7A1AaE/1M7+wNBW0At249SxP5A1gGbEXXMs7QRFVzZ+JxntAbu8o4NgtAkQGoGhNdet6QxGU+l9BEdV5LmiaSeiIBe5U40ZnFgZbHRFe8a98SQD/wmDRNlHaueag/SxP1UK3Gel6g95roiTW9HiiNiebRRHUy0ayrPYICgJa9DgNQDUw0yNFE+gvv1fDFF632OICrS6oSb6rKQDaF1cxERZqo7kV/Was9qmbxO2FtAVAaE/1EIXugNNE9pmtvgiVcS1Zl47sC78wA1IA4kWwwN+TAAUk5xQ1c+7logdeSVtn4NidO1DkgtW1VgL+/1iWZ6COSJOxbJGmCUMVO5vXCqjDRKZK6n6+cyn5EUuvU1u+7cwyUxUQSsRYNIvtgYAk6JKueqGruzAC0Qk0kubMjJBHrf3rvLzKCm1fZKLmzMjXWBqAGMBE4lW1x8KS+6GaJ15KWO9O7OHeKidoOoCzvTGqadzm13azgWsYeE2Wt9ijLQrYqY0lMdEYNNCAT3WO6Y9mymUhyZ0eKiXoozp0ZA61YE/1OL21Ar2icc/yivTPdFeQ1XK32ZQVNZJHoJd/9FwpAPbj+0au4Fl1jrbP4EcHeWjHdxS6t/vM7rCaAV9QVRLrHtto763KPRA2aeMXXIdfgdwXZVczYytxZ1/fKaOJ1+Ks9ZD97rYlC5RSYF2b2iBHFOwvhKi3HygFoDRMZgFbLRJL20BHrtBrrwLwwsyxN9IGPq3bUNwAZEwHI7qj/Di49U0dFpQGow0ykc2fCRGO4XYbu+bNhADLL00S6xlo2dvkNrpuH7RdmVqiJBChSY/2S7280URMZgJrJRBInkn3KBnBVBY3awK5n49dYTXSCpL47RlLT9FTd8I0BkTFQs5lI2geHcH2OdMOIlRfpG4Cay0aSCJYErAjpERqUbA3iOLbhar6tUwNFcD2PDEBm7TcT0Wamgb4jDw2wDmVmNXhoNoWZmQYyMzMAmRmAzAxAZgYgMwOQmVlV+x+ZQGY2Sc61qAAAAABJRU5ErkJggg=="
+function X.b64dec(s)
     local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
     local t = {}
     for i = 1, 64 do t[chars:sub(i, i)] = i - 1 end
@@ -130,37 +129,36 @@ local function b64dec(s)
     end
     return table.concat(out)
 end
-local logoAsset
-local function loadLogo()
-    if logoAsset ~= nil then return logoAsset end
-    logoAsset = false
+function X.loadLogo()
+    if X.logoAsset ~= nil then return X.logoAsset end
+    X.logoAsset = false
     pcall(function()
         if writefile and getcustomasset then
-            writefile("DRAXX_logo.png", b64dec(LOGO_B64))
-            logoAsset = getcustomasset("DRAXX_logo.png")
+            writefile("DRAXX_logo.png", X.b64dec(X.LOGO_B64))
+            X.logoAsset = getcustomasset("DRAXX_logo.png")
         end
     end)
-    return logoAsset
+    return X.logoAsset
 end
-local iconCache = {}
-local function applyIcon(img, fallback, key, color)
+X.iconCache = {}
+function X.applyIcon(img, fallback, key, color)
     img.ImageColor3 = color or C.Dim
     task.spawn(function()
-        local id = iconCache[key]
+        local id = X.iconCache[key]
         if id == nil then
             id = false
-            if key == "logo" then id = loadLogo() or false end
-            if not id and getcustomasset and writefile and isfile and readfile and ICONS[key] then
+            if key == "logo" then id = X.loadLogo() or false end
+            if not id and getcustomasset and writefile and isfile and readfile and X.ICONS[key] then
                 pcall(function()
                     local fn = "DRAXX_ico_" .. key .. ".png"
                     if not isfile(fn) or #readfile(fn) < 200 then
-                        local data = game:HttpGet(ICON_URL:format(ICONS[key]))
+                        local data = game:HttpGet(X.ICON_URL:format(X.ICONS[key]))
                         if #data > 200 then writefile(fn, data) end
                     end
                     if isfile(fn) and #readfile(fn) > 200 then id = getcustomasset(fn) end
                 end)
             end
-            iconCache[key] = id
+            X.iconCache[key] = id
         end
         if id and img.Parent then img.Image = id img.Visible = true fallback.Visible = false end
     end)
@@ -252,7 +250,7 @@ do
     local logoFb = make("TextLabel", {Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(10, 8), BackgroundTransparency = 1,
         Text = "D", Font = Enum.Font.GothamBlack, TextSize = 16, TextColor3 = C.Accent}, titleBar)
     reg(function(c) logoFb.TextColor3 = c logo.ImageColor3 = c end)
-    applyIcon(logo, logoFb, "logo", C.Accent)
+    X.applyIcon(logo, logoFb, "logo", C.Accent)
     make("TextLabel", {Size = UDim2.new(1, -120, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, RichText = true,
         Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text,
         Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v5.3</font>'}, titleBar)
@@ -353,7 +351,7 @@ do
     local ffb = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "D", Font = Enum.Font.GothamBlack,
         TextSize = 18, TextColor3 = C.Accent, ZIndex = 21}, float)
     reg(function(c) ffb.TextColor3 = c fl.ImageColor3 = c end)
-    applyIcon(fl, ffb, "logo", C.Accent)
+    X.applyIcon(fl, ffb, "logo", C.Accent)
     float.MouseEnter:Connect(function() tw(float, {Size = UDim2.fromOffset(44, 44)}, 0.12, Enum.EasingStyle.Back) end)
     float.MouseLeave:Connect(function() tw(float, {Size = UDim2.fromOffset(40, 40)}, 0.12) end)
     float.InputBegan:Connect(function(i)
@@ -421,7 +419,7 @@ do
         local icon = make("ImageLabel", {Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 9, 0.5, -8), BackgroundTransparency = 1, Visible = false}, btn)
         local fb = make("TextLabel", {Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 9, 0.5, -8), BackgroundTransparency = 1,
             Text = name:sub(1, 1):upper(), Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Dim}, btn)
-        applyIcon(icon, fb, iconKey)
+        X.applyIcon(icon, fb, iconKey)
         local label = make("TextLabel", {Size = UDim2.new(1, -36, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, Text = name,
             Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Visible = not compact}, btn)
         local bar = make("Frame", {Size = UDim2.fromOffset(3, 16), Position = UDim2.new(0, -6, 0.5, -8), BackgroundColor3 = C.Accent, BorderSizePixel = 0, Visible = false}, btn)
@@ -1638,32 +1636,32 @@ local function npcBox(m, root)
 end
 
 --// RADAR
-local radarBG = draw("Circle", {Filled = true, NumSides = 40, Transparency = 0.5, Color = Color3.fromRGB(10, 10, 14), Visible = false})
-local radarOut = draw("Circle", {Filled = false, NumSides = 40, Thickness = 1.5, Color = C.Accent, Visible = false})
-local radarH = draw("Line", {Thickness = 1, Color = C.Border, Visible = false})
-local radarV = draw("Line", {Thickness = 1, Color = C.Border, Visible = false})
-local radarSelf = draw("Circle", {Filled = true, NumSides = 10, Radius = 3, Color = Color3.new(1, 1, 1), Visible = false})
-local radarDots = {}
-for i = 1, 80 do radarDots[i] = draw("Circle", {Filled = true, NumSides = 10, Radius = 3, Visible = false}) end
-reg(function(c) radarOut.Color = c end)
+X.radarBG = draw("Circle", {Filled = true, NumSides = 40, Transparency = 0.5, Color = Color3.fromRGB(10, 10, 14), Visible = false})
+X.radarOut = draw("Circle", {Filled = false, NumSides = 40, Thickness = 1.5, Color = C.Accent, Visible = false})
+X.radarH = draw("Line", {Thickness = 1, Color = C.Border, Visible = false})
+X.radarV = draw("Line", {Thickness = 1, Color = C.Border, Visible = false})
+X.radarSelf = draw("Circle", {Filled = true, NumSides = 10, Radius = 3, Color = Color3.new(1, 1, 1), Visible = false})
+X.radarDots = {}
+for i = 1, 80 do X.radarDots[i] = draw("Circle", {Filled = true, NumSides = 10, Radius = 3, Visible = false}) end
+reg(function(c) X.radarOut.Color = c end)
 local function updateRadar()
     local on = M.Radar and G.Enabled
-    radarBG.Visible = on radarOut.Visible = on radarSelf.Visible = on radarH.Visible = on radarV.Visible = on
+    X.radarBG.Visible = on X.radarOut.Visible = on X.radarSelf.Visible = on X.radarH.Visible = on X.radarV.Visible = on
     local used = 0
     if on then
         local r = M.RadarSize / 2
         local c = Vector2.new(20 + r, 80 + r)
-        radarBG.Position = c radarBG.Radius = r radarOut.Position = c radarOut.Radius = r radarSelf.Position = c
-        radarH.From = Vector2.new(c.X - r, c.Y) radarH.To = Vector2.new(c.X + r, c.Y)
-        radarV.From = Vector2.new(c.X, c.Y - r) radarV.To = Vector2.new(c.X, c.Y + r)
+        X.radarBG.Position = c X.radarBG.Radius = r X.radarOut.Position = c X.radarOut.Radius = r X.radarSelf.Position = c
+        X.radarH.From = Vector2.new(c.X - r, c.Y) X.radarH.To = Vector2.new(c.X + r, c.Y)
+        X.radarV.From = Vector2.new(c.X, c.Y - r) X.radarV.To = Vector2.new(c.X, c.Y + r)
         local cf = Camera.CFrame
         local function add(pos, col)
-            if used >= #radarDots then return end
+            if used >= #X.radarDots then return end
             local rel = cf:PointToObjectSpace(pos)
             local v = Vector2.new(rel.X, rel.Z) / M.RadarRange * r
             if v.Magnitude > r - 3 then v = v.Unit * (r - 3) end
             used = used + 1
-            local dd = radarDots[used]
+            local dd = X.radarDots[used]
             dd.Position = c + v dd.Color = col dd.Visible = true
         end
         if S.Player.Enabled then
@@ -1681,7 +1679,7 @@ local function updateRadar()
             end
         end
     end
-    for i = used + 1, #radarDots do radarDots[i].Visible = false end
+    for i = used + 1, #X.radarDots do X.radarDots[i].Visible = false end
 end
 
 --// VISUAL EXTRAS
@@ -1692,9 +1690,9 @@ reg(function(c) wm.Color = c end)
 local fps = 60
 local orig = {Brightness = Lighting.Brightness, ClockTime = Lighting.ClockTime, GlobalShadows = Lighting.GlobalShadows,
     Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, FogEnd = Lighting.FogEnd}
-local origGravity = Workspace.Gravity
-local origZoom = LP.CameraMaxZoomDistance
-local function restoreLighting() for k, v in pairs(orig) do pcall(function() Lighting[k] = v end) end end
+X.origGravity = Workspace.Gravity
+X.origZoom = LP.CameraMaxZoomDistance
+function X.restoreLighting() for k, v in pairs(orig) do pcall(function() Lighting[k] = v end) end end
 
 X.COL = {red = Color3.fromRGB(255, 55, 55), orange = Color3.fromRGB(255, 150, 45), blue = Color3.fromRGB(80, 200, 255),
     yellow = Color3.fromRGB(255, 230, 60), purple = Color3.fromRGB(200, 90, 255), green = Color3.fromRGB(80, 255, 140),
@@ -1921,10 +1919,8 @@ local function frame(dt)
 end
 
 --// TELEPORT / MOVEMENT HELPERS
-local specTarget, followTarget
-local waypoints = {}
-local flyBV
-local flyUp, flyDown = false, false
+X.waypoints = {}
+X.flyUp, X.flyDown = false, false
 local function myRoot() local c = LP.Character return c and c:FindFirstChild("HumanoidRootPart") end
 local function tpPos(pos)
     local r = myRoot()
@@ -1969,19 +1965,19 @@ local function rayFrom(x, y)
 end
 local function spectate(p)
     local own = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-    if not p or specTarget == p then
-        specTarget = nil
+    if not p or X.specTarget == p then
+        X.specTarget = nil
         if own then Camera.CameraSubject = own end
         notify("Spectate off")
         return
     end
     local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-    if h then specTarget = p Camera.CameraSubject = h notify("Spectate " .. p.DisplayName) end
+    if h then X.specTarget = p Camera.CameraSubject = h notify("Spectate " .. p.DisplayName) end
 end
 local function follow(p)
-    if followTarget == p then followTarget = nil notify("Follow off") else followTarget = p notify("Follow " .. p.DisplayName) end
+    if X.followTarget == p then X.followTarget = nil notify("Follow off") else X.followTarget = p notify("Follow " .. p.DisplayName) end
 end
-local function flyBtn(txt, y, setter)
+function X.flyBtn(txt, y, setter)
     local b = make("TextButton", {Size = UDim2.fromOffset(48, 48), Position = UDim2.new(1, -66, 0.5, y), BackgroundColor3 = C.Panel,
         BackgroundTransparency = 0.1, Text = txt, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Accent, Visible = false, AutoButtonColor = false}, gui)
     corner(b, 24)
@@ -1991,37 +1987,37 @@ local function flyBtn(txt, y, setter)
     b.InputEnded:Connect(function(i) if isPress(i) then setter(false) tw(b, {BackgroundTransparency = 0.1}, 0.1) end end)
     return b
 end
-local upBtn = flyBtn("UP", -54, function(v) flyUp = v end)
-local dnBtn = flyBtn("DN", 4, function(v) flyDown = v end)
-local function stopFly()
-    if flyBV then flyBV:Destroy() flyBV = nil end
-    upBtn.Visible = false dnBtn.Visible = false
-    flyUp, flyDown = false, false
+X.upBtn = X.flyBtn("UP", -54, function(v) X.flyUp = v end)
+X.dnBtn = X.flyBtn("DN", 4, function(v) X.flyDown = v end)
+function X.stopFly()
+    if X.flyBV then X.flyBV:Destroy() X.flyBV = nil end
+    X.upBtn.Visible = false X.dnBtn.Visible = false
+    X.flyUp, X.flyDown = false, false
 end
 
 conn(RunService.Heartbeat, function()
-    if specTarget then
-        local h = specTarget.Character and specTarget.Character:FindFirstChildOfClass("Humanoid")
+    if X.specTarget then
+        local h = X.specTarget.Character and X.specTarget.Character:FindFirstChildOfClass("Humanoid")
         if h and Camera.CameraSubject ~= h then Camera.CameraSubject = h end
     end
-    if followTarget and not followTarget.Parent then followTarget = nil end
+    if X.followTarget and not X.followTarget.Parent then X.followTarget = nil end
     local ch = LP.Character
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
     local root = ch and ch:FindFirstChild("HumanoidRootPart")
     if not (hum and root) then return end
-    if followTarget then
-        local h = followTarget.Character and followTarget.Character:FindFirstChild("HumanoidRootPart")
+    if X.followTarget then
+        local h = X.followTarget.Character and X.followTarget.Character:FindFirstChild("HumanoidRootPart")
         if h then root.CFrame = h.CFrame * CFrame.new(0, 0, 4) end
     end
     if M.Speed then hum.WalkSpeed = M.SpeedValue end
     if M.JumpOn then hum.UseJumpPower = true hum.JumpPower = M.JumpValue end
     if M.GravityOn then Workspace.Gravity = M.GravityValue end
     if M.Fly then
-        if not flyBV or flyBV.Parent ~= root then
-            if flyBV then flyBV:Destroy() end
-            flyBV = make("BodyVelocity", {Name = "DRAXXFly", MaxForce = Vector3.new(1e9, 1e9, 1e9), Velocity = Vector3.zero}, root)
+        if not X.flyBV or X.flyBV.Parent ~= root then
+            if X.flyBV then X.flyBV:Destroy() end
+            X.flyBV = make("BodyVelocity", {Name = "DRAXXFly", MaxForce = Vector3.new(1e9, 1e9, 1e9), Velocity = Vector3.zero}, root)
         end
-        upBtn.Visible = true dnBtn.Visible = true
+        X.upBtn.Visible = true X.dnBtn.Visible = true
         local md = hum.MoveDirection
         local look = Camera.CFrame.LookVector
         local vel = Vector3.zero
@@ -2030,11 +2026,11 @@ conn(RunService.Heartbeat, function()
             local fwd = flat.Magnitude > 0 and md:Dot(flat.Unit) or 0
             vel = md * M.FlySpeed + Vector3.new(0, look.Y * M.FlySpeed * fwd, 0)
         end
-        local up = flyUp or UIS:IsKeyDown(Enum.KeyCode.E) or UIS:IsKeyDown(Enum.KeyCode.Space)
-        local dn = flyDown or UIS:IsKeyDown(Enum.KeyCode.Q) or UIS:IsKeyDown(Enum.KeyCode.LeftShift)
+        local up = X.flyUp or UIS:IsKeyDown(Enum.KeyCode.E) or UIS:IsKeyDown(Enum.KeyCode.Space)
+        local dn = X.flyDown or UIS:IsKeyDown(Enum.KeyCode.Q) or UIS:IsKeyDown(Enum.KeyCode.LeftShift)
         vel = vel + Vector3.new(0, ((up and 1 or 0) - (dn and 1 or 0)) * M.FlySpeed, 0)
-        flyBV.Velocity = vel
-    elseif flyBV then stopFly() end
+        X.flyBV.Velocity = vel
+    elseif X.flyBV then X.stopFly() end
 end)
 conn(RunService.Stepped, function()
     if M.Noclip and LP.Character then
@@ -2047,7 +2043,7 @@ conn(UIS.JumpRequest, function()
         if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
     end
 end)
-conn(LP.Idled, function() if M.AntiAFK then VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.new()) end end)
+conn(LP.Idled, function() if M.AntiAFK then X.VirtualUser:CaptureController() X.VirtualUser:ClickButton2(Vector2.new()) end end)
 conn(UIS.InputBegan, function(i, gp)
     if gp or not M.ClickTP then return end
     if i.UserInputType == Enum.UserInputType.MouseButton1 and UIS:IsKeyDown(Enum.KeyCode.LeftControl) then
@@ -2059,7 +2055,7 @@ end)
 --// GAME INFO
 local GI = {Name = "loading...", Creator = "-", Ready = false}
 task.spawn(function()
-    local ok, info = pcall(function() return MarketplaceService:GetProductInfo(game.PlaceId) end)
+    local ok, info = pcall(function() return X.MarketplaceService:GetProductInfo(game.PlaceId) end)
     if ok and info then
         GI.Name = info.Name or game.Name
         GI.Creator = (info.Creator and info.Creator.Name) or "-"
@@ -2076,7 +2072,7 @@ local function detectMap()
     return GI.Name
 end
 local function getPing()
-    local ok, v = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+    local ok, v = pcall(function() return X.Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
     return ok and (math.floor(v) .. " ms") or "-"
 end
 local function fmtTime(s)
@@ -2095,12 +2091,12 @@ local R -- state rhythm (di-define di bawah)
 local function saveCfg()
     if not writefile then notify("writefile tidak support") return end
     local data = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), R = R and flat(R) or nil, H = flat(HLP), K = flat(HK)}
-    local ok = pcall(function() writefile(CFG_FILE, HttpService:JSONEncode(data)) end)
+    local ok = pcall(function() writefile(CFG_FILE, X.HttpService:JSONEncode(data)) end)
     notify(ok and "Config disimpan" or "Gagal simpan")
 end
 local function loadCfg()
     if not (readfile and isfile and isfile(CFG_FILE)) then notify("Config belum ada") return end
-    local ok, data = pcall(function() return HttpService:JSONDecode(readfile(CFG_FILE)) end)
+    local ok, data = pcall(function() return X.HttpService:JSONDecode(readfile(CFG_FILE)) end)
     if not ok then notify("Config rusak") return end
     local function apply(dst, src) if src and dst then for k, v in pairs(src) do if dst[k] ~= nil then dst[k] = v end end end end
     apply(G, data.G) apply(M, data.M) apply(S.Player, data.Player) apply(S.NPC, data.NPC) apply(S.Car, data.Car) apply(R, data.R) apply(HLP, data.H) apply(HK, data.K)
@@ -2196,22 +2192,22 @@ local function buildTeleport(T)
         if res then tpPos(res.Position) notify("TP ke crosshair") else notify("Tidak ada target") end
     end)
     T:Toggle("Ctrl + Click TP (PC)", M, "ClickTP")
-    T:Button("STOP SPECTATE / FOLLOW", function() followTarget = nil if specTarget then spectate(nil) else notify("Stopped") end end)
+    T:Button("STOP SPECTATE / FOLLOW", function() X.followTarget = nil if X.specTarget then spectate(nil) else notify("Stopped") end end)
     T:Section("Waypoints")
     local wlist = T:List()
     local function rebuildWP()
         for _, c in ipairs(wlist:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
-        for idx, wp in ipairs(waypoints) do
+        for idx, wp in ipairs(X.waypoints) do
             local r = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item, BorderSizePixel = 0, LayoutOrder = idx}, wlist)
             corner(r, 6)
             T:Lbl(r, wp.name .. string.format("  (%d, %d, %d)", wp.pos.X, wp.pos.Y, wp.pos.Z), UDim2.new(1, -90, 1, 0), UDim2.fromOffset(8, 0))
             T:Small(r, "TP", -78, function() tpPos(wp.pos) notify("TP " .. wp.name) end)
-            T:Small(r, "DEL", -40, function() table.remove(waypoints, idx) rebuildWP() end)
+            T:Small(r, "DEL", -40, function() table.remove(X.waypoints, idx) rebuildWP() end)
         end
     end
     T:Button("ADD WAYPOINT (posisi sekarang)", function()
         local r = myRoot()
-        if r then table.insert(waypoints, {name = "WP" .. (#waypoints + 1), pos = r.Position}) rebuildWP() notify("Waypoint ditambah") end
+        if r then table.insert(X.waypoints, {name = "WP" .. (#X.waypoints + 1), pos = r.Position}) rebuildWP() notify("Waypoint ditambah") end
     end)
     rebuildWP()
     T:Section("Player List")
@@ -2237,8 +2233,8 @@ local function buildTeleport(T)
     rebuild()
     mconn(Players.PlayerAdded, function() task.delay(0.5, rebuild) end)
     mconn(Players.PlayerRemoving, function(p)
-        if specTarget == p then spectate(nil) end
-        if followTarget == p then followTarget = nil end
+        if X.specTarget == p then spectate(nil) end
+        if X.followTarget == p then X.followTarget = nil end
         task.delay(0.3, rebuild)
     end)
 end
@@ -2423,7 +2419,7 @@ PROFILES.rhythm = {name = "Rhythm System V3", match = {"rhythm system", "rhythm"
     local function screenPos(o)
         local p = o.AbsolutePosition + o.AbsoluteSize / 2
         local sg = o:FindFirstAncestorOfClass("ScreenGui")
-        if sg and not sg.IgnoreGuiInset then p = p + GuiService:GetGuiInset() end
+        if sg and not sg.IgnoreGuiInset then p = p + X.GuiService:GetGuiInset() end
         return p, o.AbsoluteSize
     end
     local function isVertical() return dir and math.abs(dir.Y) >= math.abs(dir.X) end
@@ -2604,7 +2600,7 @@ PROFILES.rhythm = {name = "Rhythm System V3", match = {"rhythm system", "rhythm"
     end
     local touchId = 0
     local function press(lane, pos, hold)
-        if not VIM then return end
+        if not X.VIM then return end
         hold = math.max(hold, 0.035)
         local mode, rc = R.Input, recv[lane]
         if mode == "Auto" then
@@ -2616,8 +2612,8 @@ PROFILES.rhythm = {name = "Rhythm System V3", match = {"rhythm system", "rhythm"
         if mode == "Key" then
             local k = keyFor(lane)
             if not k then return end
-            VIM:SendKeyEvent(true, k, false, game)
-            task.delay(hold, function() VIM:SendKeyEvent(false, k, false, game) end)
+            X.VIM:SendKeyEvent(true, k, false, game)
+            task.delay(hold, function() X.VIM:SendKeyEvent(false, k, false, game) end)
         elseif mode == "Signal" and rc and rc.o:IsA("GuiButton") and firesignal then
             local b = rc.o
             pcall(firesignal, b.MouseButton1Down)
@@ -2625,11 +2621,11 @@ PROFILES.rhythm = {name = "Rhythm System V3", match = {"rhythm system", "rhythm"
         elseif UIS.TouchEnabled and not UIS.MouseEnabled then
             touchId = touchId % 5 + 1
             local id = touchId
-            VIM:SendTouchEvent(id, 0, pos.X, pos.Y)
-            task.delay(hold, function() VIM:SendTouchEvent(id, 2, pos.X, pos.Y) end)
+            X.VIM:SendTouchEvent(id, 0, pos.X, pos.Y)
+            task.delay(hold, function() X.VIM:SendTouchEvent(id, 2, pos.X, pos.Y) end)
         else
-            VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 0)
-            task.delay(hold, function() VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 0) end)
+            X.VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 0)
+            task.delay(hold, function() X.VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 0) end)
         end
     end
 
@@ -2844,11 +2840,11 @@ do
     pVis:Section("World")
     pVis:Toggle("Custom FOV", M, "FOV", function(on) if not on then Camera.FieldOfView = 70 end end)
     pVis:Slider("FOV Value", M, "FOVValue", 40, 120, 1)
-    pVis:Toggle("Fullbright", M, "Fullbright", function(on) if not on then restoreLighting() end end)
-    pVis:Toggle("No Fog", M, "NoFog", function(on) if not on then restoreLighting() end end)
-    pVis:Toggle("Custom Time", M, "TimeOn", function(on) if not on then restoreLighting() end end)
+    pVis:Toggle("Fullbright", M, "Fullbright", function(on) if not on then X.restoreLighting() end end)
+    pVis:Toggle("No Fog", M, "NoFog", function(on) if not on then X.restoreLighting() end end)
+    pVis:Toggle("Custom Time", M, "TimeOn", function(on) if not on then X.restoreLighting() end end)
     pVis:Slider("Time of Day", M, "TimeValue", 0, 24, 0.5)
-    pVis:Toggle("Unlimited Zoom", M, "UnlimitedZoom", function(on) if not on then LP.CameraMaxZoomDistance = origZoom end end)
+    pVis:Toggle("Unlimited Zoom", M, "UnlimitedZoom", function(on) if not on then LP.CameraMaxZoomDistance = X.origZoom end end)
 
     local pFly = Win.AddTab("Fly", "fly", 21)
     pFly:Section("Fly Hack")
@@ -2940,13 +2936,13 @@ do
         if not on then local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h then h.JumpPower = 50 end end
     end)
     pMisc:Slider("Jump Value", M, "JumpValue", 50, 300, 1)
-    pMisc:Toggle("Custom Gravity", M, "GravityOn", function(on) if not on then Workspace.Gravity = origGravity end end)
+    pMisc:Toggle("Custom Gravity", M, "GravityOn", function(on) if not on then Workspace.Gravity = X.origGravity end end)
     pMisc:Slider("Gravity", M, "GravityValue", 0, 196, 1)
     pMisc:Toggle("Infinite Jump", M, "InfJump")
     pMisc:Section("Other")
     pMisc:Toggle("Anti AFK", M, "AntiAFK")
     pMisc:Toggle("Join / Leave Notif", M, "JoinNotify")
-    pMisc:Button("SERVER HOP", function() notify("Mencari server...") pcall(function() TeleportService:Teleport(game.PlaceId, LP) end) end)
+    pMisc:Button("SERVER HOP", function() notify("Mencari server...") pcall(function() X.TeleportService:Teleport(game.PlaceId, LP) end) end)
 
     local pTheme = Win.AddTab("Theme", "theme", 25)
     pTheme:Section("Accent Color")
@@ -2973,7 +2969,7 @@ do
         local r = myRoot()
         if r then copy(string.format("%d, %d, %d", r.Position.X, r.Position.Y, r.Position.Z)) end
     end)
-    pInfo:Button("REJOIN SERVER", function() TeleportService:Teleport(game.PlaceId, LP) end)
+    pInfo:Button("REJOIN SERVER", function() X.TeleportService:Teleport(game.PlaceId, LP) end)
     pInfo:Button("UNLOAD DRAXX", function() unload() end)
 
     task.spawn(function()
@@ -3002,19 +2998,19 @@ unload = function()
     for _, c in ipairs(modConns) do pcall(function() c:Disconnect() end) end
     modToken = modToken + 1
     R.Enabled = false
-    stopFly()
+    X.stopFly()
     for p in pairs(PEnts) do removePlayer(p) end
     for m in pairs(Ents) do removeEnt(m) end
     for _, l in ipairs(cross) do l:Remove() end
-    for _, o in ipairs(radarDots) do o:Remove() end
-    radarBG:Remove() radarOut:Remove() radarH:Remove() radarV:Remove() radarSelf:Remove()
+    for _, o in ipairs(X.radarDots) do o:Remove() end
+    X.radarBG:Remove() X.radarOut:Remove() X.radarH:Remove() X.radarV:Remove() X.radarSelf:Remove()
     wm:Remove()
     if X.hud then X.killDraw(X.hud) end
     for _, t in ipairs(evText) do t:Remove() end
     evLine:Remove()
-    restoreLighting()
-    Workspace.Gravity = origGravity
-    LP.CameraMaxZoomDistance = origZoom
+    X.restoreLighting()
+    Workspace.Gravity = X.origGravity
+    LP.CameraMaxZoomDistance = X.origZoom
     local own = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
     if own then Camera.CameraSubject = own end
     gui:Destroy()
@@ -3044,7 +3040,7 @@ task.spawn(function()
     end
 end)
 task.spawn(function()
-    local id = loadLogo()
+    local id = X.loadLogo()
     if not id then return end
     local s = make("ImageLabel", {Size = UDim2.fromOffset(100, 100), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4),
         BackgroundTransparency = 1, Image = id, ImageColor3 = C.Accent, ImageTransparency = 1, ZIndex = 60}, gui)
