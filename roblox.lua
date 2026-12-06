@@ -2,7 +2,7 @@
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Rhythm System V3, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
-local X = {STRICT = false, boloNorm = ""} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
+local X = {STRICT = false, boloNorm = "", t0 = os.clock()} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -19,16 +19,17 @@ pcall(function() X.VIM = game:GetService("VirtualInputManager") end)
 local LP = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
---// THEME
+X.RS = game:GetService("ReplicatedStorage")
+--// THEME (kotak, gelap, aksen hijau ala Phantom)
 local C = {
-    BG = Color3.fromRGB(13, 13, 18), Panel = Color3.fromRGB(19, 19, 26),
-    Item = Color3.fromRGB(26, 26, 35), Item2 = Color3.fromRGB(42, 42, 56),
-    Border = Color3.fromRGB(46, 46, 62), Accent = Color3.fromRGB(235, 60, 90),
-    Text = Color3.fromRGB(230, 230, 240), Dim = Color3.fromRGB(128, 128, 150),
+    BG = Color3.fromRGB(14, 14, 14), Panel = Color3.fromRGB(20, 20, 20),
+    Item = Color3.fromRGB(27, 27, 27), Item2 = Color3.fromRGB(42, 42, 42),
+    Border = Color3.fromRGB(52, 52, 52), Accent = Color3.fromRGB(40, 235, 70),
+    Text = Color3.fromRGB(226, 226, 226), Dim = Color3.fromRGB(130, 130, 130),
 }
 local THEMES = {
-    {"Crimson", Color3.fromRGB(235, 60, 90)}, {"Violet", Color3.fromRGB(150, 100, 255)},
-    {"Ocean", Color3.fromRGB(60, 150, 255)}, {"Mint", Color3.fromRGB(60, 220, 150)},
+    {"Phantom", Color3.fromRGB(40, 235, 70)}, {"Crimson", Color3.fromRGB(235, 60, 90)},
+    {"Violet", Color3.fromRGB(150, 100, 255)}, {"Ocean", Color3.fromRGB(60, 150, 255)},
     {"Cyan", Color3.fromRGB(40, 210, 230)}, {"Sunset", Color3.fromRGB(255, 140, 50)},
     {"Gold", Color3.fromRGB(255, 205, 50)}, {"Pink", Color3.fromRGB(255, 100, 200)},
 }
@@ -64,8 +65,8 @@ S.NPC.Health = false
 S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
-    TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+    TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT = true, Tf_K9 = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
+local M = {AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -119,64 +120,6 @@ local function kwMatch(name, list)
     return false
 end
 
---// X.ICONS (gambar PNG di-download sekali, disimpan, dipakai getcustomasset)
---// Kalau executor tidak support / download gagal -> otomatis pakai huruf sebagai cadangan.
-X.ICON_URL = "https://img.icons8.com/ios-filled/50/FFFFFF/%s.png"
-X.ICONS = {
-    player = "user", npc = "bot", car = "car", visual = "visible", fly = "paper-plane", teleport = "marker",
-    game = "controller", config = "settings", misc = "toolbox", theme = "paint-palette", info = "info",
-    rhythm = "musical-notes", logo = "lightning-bolt", scan = "search", helper = "shield",
-}
-X.LOGO_B64 = "iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAYAAADnRuK4AAAQbElEQVR42u1daVfbSBa9sgw4EIgTAiEQMnO65///nDlnprd0p5PQISzNEhyDpfmg+6aeC622bEvKe+dw8CKE7Lq6dd9Sr4I4jmFmNqv17CswMwCZGYDM2mn9hlxHoB6bKDMAVTYDjU1hC2MkM2OgQrAIkCOykTGSAag0eAb8CQGMAVwrAAUGJgNQnoUANgHsAtgBMAJwAuACwMTAYwDKYp1YabAtAPsAXgG45zVNAFyq40K+ZmYAesRA6wA2+DgE8BzAN4LrmtOagccAlOkF9gmYUz6PAbwgmNb4+sSYyACUZw8A7gikGMATAM8IoAjAOY8x8BiAMnXRGoC/AZxxSnsDYKh00JkxkQEobyoTcX3F1wYE0o465tw0kQHIt4i/hWnWlDsfATiisA4JslNOZ8ZEBqBHQArVNY0AfCagDhQTyXRmTGQA+v/UJAwUYTp4OALwEUl86JiaSMyYyACUO6WJJrpTTLQPYBvAoTFRc8RrU7wwP+/lM9EHAO/5WEC0S/aBYqKmfB5joIYMRI8MI5qoTyZ6AmCPQGuCdxYo4McGoNW58r5pUIzpnY0Ioi0Ar/k5TlaoiSQlE/LaHlJAZQBasYWKiU75mmiiPQ7aqphondeww/9/CRc9NwZa8nSVZRPv8RcluDfp6ocA/loSE+lzbyCJVx3x+Z9876zrTNRv4TXLwD1wgHoAXgJ4ShaIkNQTjZbIRCGZcJsMtEVAB2SjzjJRE7wwif1MFKOgIhOdICn9eELvbJ/TyiK9syjl+QWAXzl97QH4F6ZjV0HXPLR+i69dM9EFb4aQOmRPTSHLYqIHJMngD2ShDcVE6CoTNSUSXaR/yjDROVkgQlIKcoQk+PiRA7poTSSfIVLXcsTpdRPAO4Yh9PGxAaiZTNQjE+3z9S9LYqKQ/3tMsPQ8JooUE8XGQMv1wmZhoiGSuqI1NbUsM050rsINQ+qyPxiG6MTKky4wUBETvUBSsD/hwN0tATwilMcMK0QEsaRgQuUpxsZA9Vhc0gurykQ93v3HHMT3S2AiP6d3zv9zhCR/t0VN9LHtTNQlBspioj4H5wWnkvslM1EMF7MKkVRabitNJBUFsTHQ8jRQXjePrIh1vAImStNEEyT5uz1qohhJHKuV3llbGSiuyEQ6pTAkE33j68vURPpapN77Nd9vpSbqSoOpoiy+aKL3HMA1MtEhpxQNukUA3S/xuEQSsT6lJvoBj2ubAmOgxWmcUDFMkX5Iy531FBOJJtJxokVNI4ECtHiKmx4TfWkTE/Vbwi56jfwAySqNZwC+AvjELzxLy0xSPCKJE+2QhSRONFLMPJmBbSIPKHHB1HsJ4Cd6Zwf8bKKJFg3m75aBBhSgx2rAJUg4qchEEb2z3QzvrMrg6VRGXJGJQCbabhsTtQ1AAT2XZ5x+ehx4KXedzMBEscdE2jubhYl6KUApYqIrAL8QPK94k/QYJ3poMhO1VQOJR9NHEpST2uhLFOe8/DhR7DGReGdVNNE9knKSZzzPCNNLscsw0RmvY6BukKjpTNQ2APXJEt+oEwIAt/zSjwimDxU0kfQh8uNEm2Siu5JMJCtp+0rL3KvpqSoTHZCJjvm6rvc2ANVg90hqb0a88zcorAcoH2kWcPnNrA7IaJLHKpPFv4drCvFUAVFAUYWJhBUlTvSK713QaYgNQPPHVnpkomu4wFyoxPVaRSaKea6Axw6pR9Y9JtLn8XNYwkLg3x6TEf+L4tpo//k140SHSOqJjjlWf6lraYQuaisDCYDAL3TEO3adnkyVnJcMgjCRiODdHCYKMkBwS+BK89AXHPxoBia6UmM0JMPq2iZjoJqAJKL6i2KI7QpM5GfOL1U8J4uJeilMpPXQJ75/yClxndqmKhPdIsnaHxLMr3j+UcbxBqA5mOgBrh1ezDt2n8//qpGJss4TeEz0nsf96Gmiv0sIYs1EN3Apjy0yW2Nc+i6Uc+jBGJOJHhSDvOHn/LMGJgpzGC1OuS6pgT7k3z8hE30u0DAxpnNhIvZD5YmODUD1Bxl17Y0U60tF4kNNTJSWO8tiImkKATLHEG7xYdmVq4Hy9HpeLMwANAdY5Hcvg0Ek0jwhiI5qYqIjgqHIO9PsIVHyY2qiLQA/Y7oOKM/rBKZ7B8QGoMUBSwSurr3pURO9IvWXyXnNoon882gX/yOfSwfa15juQNtKa3tBWVod9SSFQQCXrjhCuex7FhNFOYzWS/n/AqKY+qxPXXaEJOL9b0xHrOMMZ0H/NgAtwcrWAVVlIrE9xUR5mkhPuSMCbovT2QYDhjAGap7l1QEN52CiK/VczrPO8xRFrMU7G8H1FOp5TDMxALWLiWaNE8HTRCKWv5bQRBN0ZDeirgJIx1CiAiZ6A7ditIp3dqUeP1fe2R9IAolZmmhWtmlkZ4+uAiiuwEQSsS6b8/KZSITyHlwt0EmBJgq78kV/D1OYDHoRE71V8Z3bCproWmmuIVyntE/qPEHGNYVoeb+gfkfBIltF+as2suJEIAvJerGTGbyzB4JRmGjM52PMt2TbALRg870YKemQhpcnmK5xjjLiRCKspfmB9qqKmAhkm89wlY1SmfhBMZHWZXEXgNVFBtqAC/R942sCokkGE12ogd2F6+ZxUkETyXQmnTjeEsxnKQAyBmrw9LUOV1YaKn2i11r5TOS75lIItgHg9wpMJKUcX+E2FF4rEPtlXXkR/UGTmKvfwRtinb/v+domPS0ByaiAiWSgdj1NVMREoYrtyCqKHjpuXQNQqMAjy2QmcKs2BkhSCQ85TJQVsS5apREVxKOydJt5YQ2cxiacSm7IBk9VvOeeIMljojMlciXndV+SiTRAJiUAbwxUk9XhlUTewMi0dAUX7DtW3tGowDsTdqjCRHmM5IMnqvjZoqZNjV0OJK5xkL4RSGsUxUPFRJ9zmEiv0UIKEy2jr5AxUMWpp447K1Z3q3xGaQIud/0O4zSy/nxc0jvTTOTnzqqyZ5kmDOaFrdAiftnSI1FHnkUg7xIE5zlxorQ6IJ07+66ZqN8g5olqBE6c8uN7WTGS8tKXvIbPFeNEaVn8TnSfNwZKF7N61YZomz24XX5kX/q7AiYKVJxoD27/stH3Bp6mAKjunFDWzoe6PnlCTSQgGSIJOEo2vqwm2sH0nhx3XmwnMgB1z3Rd0CVc5l76SH/D47018nJnL+AqEkUT3fN5YABqpgXe76Lj4LEIUjSReFl6TX0RE4m+Eu8soCaS0o61mpnVVmUsEVySxohzjtOaqKcEctbeGj4T6elsl0C6hkui2hTWYou9gU97v4iJxMsqYiKJOw0Ivh0+vkZ9iwajJgKy30HQSBb+KVxSNc4BUhoT6ZWs0u+wyDsT9tpBsvJ0Ex2uA+pqHOgBSQL1BQdRunrdegwSl2AiiVi/QZICKcqdXSlAbRPAdYcjLBe2YJsgKea65mAPkKQsxgTRPH2khYnycmdSYL8OVxHwYAzUvinslAN7wJ81AL+pqSbIYB99nnP12jO41Ra6d3MaE0mbO9mV8MabKucZK0nLWC5swSC6UYP/Fm69VlSRiS7VwA/hejenaSIt3G+/B/3TFADNEonO6s6hB/IOrv/OPtzOPFWYyF88KN7ZBubvaG8AaoHJdAIO/DxMJOWyurIxq7tH3oZ4BqAWTGHaRvTE5mUiv1Y6bedDYaLYGKi5ppsMRAXHaU0k6YVjuKaZoOdUpitHWsezKn2GDEANAQ9SwBOUZCJZOSreWRkmSutU1sP0qo20iPWkIKZjK1NXFOeROMwGkmhvH+UizVC6J5hTE5XtvWgM1DCTbZVukZRQSOPtLMBkMdEpHx/kaKKi3aB17uw5wwVld4OWmqWeAWj5AvmOgzfkwL8ksC5LaBlfE8HTRLMwke5HnbUbdGAMtDzvqVegZWS5zTsO2B5cs8qLklrG10T7OZooj4n8ftRDuNxZXmWjaaAFCeNJSf2gXfMBXGlpCNerp8irgsc2b+DasszCRHLOF6i2W5ABqCbmiXKAlWYycBHcrsfbSHZB/lKRiU557Cu43XXewfVBLJM7+1vpmiFcexftnQl4Z9E+Vg+U4VVdIyl92OYXLxnvuASLSD9C2X/9GZkEJZlIBv8WLu1xBNdoChWZ6AIu4bmb4p3FKbEsY6AZGQdKcG5RDO9SU2iRWyY2c6YG/wDJei+fiYr25rqD20VHFg+mMVGRd+bvFqR7L97ZFFY/mEbKq5I9QmPetbd4nFvKYqKPShPVwUSHFZkobbcgwPUZukfSeHOE6b6NBqAa7BLJ3qJvOGBPFEM9eCCqykS/IX9XnCwmEu/sNUH5DtUi1mk11uB5ZNlP2HYgNcUL0xnvp5jOVZVlInhMtAm3f+o3FO9Z6jORRKw34faTnzVOFHOK3uPfD+H6GEUGoPo00SWA/5BBDhlPKctEgXf3/0oW2uUg/lqgZbLiRMB0xPoXdZ4Qj2usJzlM9ASuwG2A6e3Gi8zWhZW4+3VPHtn1OI2Jis5zRyaSFafPUX6Rn89En/j8H0oTRSi/L71moj24NfVDnsNa3NXMQqBr/wtZII2J0nRI1q44DxXv3DwmelVBE2XVWAf8TGs8T2gAWh0TFd29ZSPbZZjog2KiWTXROc+7rW6UspvnRqjelOq7A1AaE/1M7+wNBW0At249SxP5A1gGbEXXMs7QRFVzZ+JxntAbu8o4NgtAkQGoGhNdet6QxGU+l9BEdV5LmiaSeiIBe5U40ZnFgZbHRFe8a98SQD/wmDRNlHaueag/SxP1UK3Gel6g95roiTW9HiiNiebRRHUy0ayrPYICgJa9DgNQDUw0yNFE+gvv1fDFF632OICrS6oSb6rKQDaF1cxERZqo7kV/Was9qmbxO2FtAVAaE/1EIXugNNE9pmtvgiVcS1Zl47sC78wA1IA4kWwwN+TAAUk5xQ1c+7logdeSVtn4NidO1DkgtW1VgL+/1iWZ6COSJOxbJGmCUMVO5vXCqjDRKZK6n6+cyn5EUuvU1u+7cwyUxUQSsRYNIvtgYAk6JKueqGruzAC0Qk0kubMjJBHrf3rvLzKCm1fZKLmzMjXWBqAGMBE4lW1x8KS+6GaJ15KWO9O7OHeKidoOoCzvTGqadzm13azgWsYeE2Wt9ijLQrYqY0lMdEYNNCAT3WO6Y9mymUhyZ0eKiXoozp0ZA61YE/1OL21Ar2icc/yivTPdFeQ1XK32ZQVNZJHoJd/9FwpAPbj+0au4Fl1jrbP4EcHeWjHdxS6t/vM7rCaAV9QVRLrHtto763KPRA2aeMXXIdfgdwXZVczYytxZ1/fKaOJ1+Ks9ZD97rYlC5RSYF2b2iBHFOwvhKi3HygFoDRMZgFbLRJL20BHrtBrrwLwwsyxN9IGPq3bUNwAZEwHI7qj/Di49U0dFpQGow0ykc2fCRGO4XYbu+bNhADLL00S6xlo2dvkNrpuH7RdmVqiJBChSY/2S7280URMZgJrJRBInkn3KBnBVBY3awK5n49dYTXSCpL47RlLT9FTd8I0BkTFQs5lI2geHcH2OdMOIlRfpG4Cay0aSCJYErAjpERqUbA3iOLbhar6tUwNFcD2PDEBm7TcT0Wamgb4jDw2wDmVmNXhoNoWZmQYyMzMAmRmAzAxAZgYgMwOQmVlV+x+ZQGY2Sc61qAAAAABJRU5ErkJggg=="
-function X.b64dec(s)
-    local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-    local t = {}
-    for i = 1, 64 do t[chars:sub(i, i)] = i - 1 end
-    s = s:gsub("[^%w%+/=]", "")
-    local out = {}
-    for i = 1, #s, 4 do
-        local a, b, c, d = t[s:sub(i, i)], t[s:sub(i + 1, i + 1)], t[s:sub(i + 2, i + 2)], t[s:sub(i + 3, i + 3)]
-        local n = a * 262144 + b * 4096 + (c or 0) * 64 + (d or 0)
-        out[#out + 1] = string.char(math.floor(n / 65536) % 256)
-        if c then out[#out + 1] = string.char(math.floor(n / 256) % 256) end
-        if d then out[#out + 1] = string.char(n % 256) end
-    end
-    return table.concat(out)
-end
-function X.loadLogo()
-    if X.logoAsset ~= nil then return X.logoAsset end
-    X.logoAsset = false
-    pcall(function()
-        if writefile and getcustomasset then
-            writefile("DRAXX_logo.png", X.b64dec(X.LOGO_B64))
-            X.logoAsset = getcustomasset("DRAXX_logo.png")
-        end
-    end)
-    return X.logoAsset
-end
-X.iconCache = {}
-function X.applyIcon(img, fallback, key, color)
-    img.ImageColor3 = color or C.Dim
-    task.spawn(function()
-        local id = X.iconCache[key]
-        if id == nil then
-            id = false
-            if key == "logo" then id = X.loadLogo() or false end
-            if not id and getcustomasset and writefile and isfile and readfile and X.ICONS[key] then
-                pcall(function()
-                    local fn = "DRAXX_ico_" .. key .. ".png"
-                    if not isfile(fn) or #readfile(fn) < 200 then
-                        local data = game:HttpGet(X.ICON_URL:format(X.ICONS[key]))
-                        if #data > 200 then writefile(fn, data) end
-                    end
-                    if isfile(fn) and #readfile(fn) > 200 then id = getcustomasset(fn) end
-                end)
-            end
-            X.iconCache[key] = id
-        end
-        if id and img.Parent then img.Image = id img.Visible = true fallback.Visible = false end
-    end)
-end
 
 --// ROOT GUI
 local gui = make("ScreenGui", {Name = "DRAXX", ResetOnSpawn = false, IgnoreGuiInset = true,
@@ -226,114 +169,112 @@ conn(UIS.InputEnded, function(i)
 end)
 local function startDrag(move, stop) activeDrag = {move = move, stop = stop} end
 
---// ================= WINDOW =================
+--// ================= WINDOW (gaya Phantom: sidebar ikon, header, kartu 2 kolom, footer + Dynamic Island) =================
 local Win = {tabs = {}, current = nil}
-local main, mscale, body, sidebar, content, tabList, titleBar, subLabel, profCard, profText
-local W, H, userSized, compact, minimized = 560, 350, false, false, false
+local main, mscale, content, subLabel
+local W, H, userSized, compact, minimized = 600, 380, false, false, false
+X.SW, X.HH, X.FH = 48, 50, 22 -- lebar sidebar, tinggi header, tinggi footer
+X.CODE = {home = "HM", player = "PL", npc = "NP", car = "CR", helper = "HP", teleport = "TP", loc = "LC", visual = "VS", fly = "FL",
+    misc = "MS", game = "SV", profile = "PF", config = "ST", rhythm = "RH"}
 local function calcSize()
     local vp = Camera.ViewportSize
-    return math.clamp(vp.X * 0.88, 380, 640), math.clamp(vp.Y * 0.8, 270, 400)
+    return math.clamp(vp.X * 0.9, 380, 680), math.clamp(vp.Y * 0.82, 280, 430)
 end
-
 local function layout(animate)
-    compact = W < 500
-    local sw = compact and 48 or 134
-    local h = minimized and 34 or H
+    compact = W < 470
+    local h = minimized and X.HH or H
     if animate then tw(main, {Size = UDim2.fromOffset(W, h)}, 0.18) else main.Size = UDim2.fromOffset(W, h) end
-    sidebar.Size = UDim2.new(0, sw, 1, 0)
-    content.Size = UDim2.new(1, -sw, 1, 0)
-    content.Position = UDim2.fromOffset(sw, 0)
-    profText.Visible = not compact
-    for _, t in pairs(Win.tabs) do t.label.Visible = not compact end
+    if X.chip then X.chip.Visible = W >= 500 end
+    if content then content.Visible = not minimized end
+    if Win.reflowAll then Win.reflowAll() end
 end
 
 do
+    local SW, HH, FH = X.SW, X.HH, X.FH
+    local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
     W, H = calcSize()
     main = make("CanvasGroup", {Name = "Main", Size = UDim2.fromOffset(W, H), AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = C.BG, BorderSizePixel = 0, GroupTransparency = 1}, gui)
-    corner(main, 12)
-    local mstroke = make("UIStroke", {Color = C.Border, Thickness = 1.2}, main)
-    local mbg = make("Frame", {Name = "BG", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.BG, BorderSizePixel = 0, ZIndex = 0}, main)
-    local mgrad = make("UIGradient", {Rotation = 125}, mbg) -- gradient di Frame anak (di CanvasGroup langsung bikin SEMUA isi gelap)
-    main.BackgroundTransparency = 1
-    reg(function(c)
-        mstroke.Color = C.Border:Lerp(c, 0.4)
-        mgrad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, C.BG:Lerp(c, 0.07)), ColorSequenceKeypoint.new(0.55, C.BG), ColorSequenceKeypoint.new(1, C.BG:Lerp(c, 0.04))})
-    end)
-    mscale = make("UIScale", {Scale = M.UIScale * 0.92}, main)
+    local mstroke = make("UIStroke", {Color = C.Border, Thickness = 1}, main)
+    reg(function(c) mstroke.Color = C.Border:Lerp(c, 0.25) end)
+    mscale = make("UIScale", {Scale = M.UIScale * 0.94}, main)
 
-    titleBar = make("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = C.Panel, BorderSizePixel = 0, Active = true}, main)
-    local grad = make("UIGradient", {Rotation = 0}, titleBar)
-    reg(function(c) grad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, C.Panel:Lerp(c, 0.3)), ColorSequenceKeypoint.new(1, C.Panel)}) end)
-    local tline = make("Frame", {Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BorderSizePixel = 0, BackgroundColor3 = C.Accent}, titleBar)
-    reg(function(c) tline.BackgroundColor3 = c end)
-    local logo = make("ImageLabel", {Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(10, 8), BackgroundTransparency = 1, Visible = false}, titleBar)
-    local logoFb = make("TextLabel", {Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(10, 8), BackgroundTransparency = 1,
-        Text = "D", Font = Enum.Font.GothamBlack, TextSize = 16, TextColor3 = C.Accent}, titleBar)
-    reg(function(c) logoFb.TextColor3 = c logo.ImageColor3 = c end)
-    X.applyIcon(logo, logoFb, "logo", C.Accent)
-    X.titleLbl = make("TextLabel", {Size = UDim2.new(1, -120, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, RichText = true,
-        Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text,
-        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v6.1</font>'}, titleBar)
-    subLabel = make("TextLabel", {Size = UDim2.fromOffset(120, 18), Position = UDim2.new(1, -176, 0, 8), BackgroundColor3 = C.Item,
-        Text = "detecting...", Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Accent, BorderSizePixel = 0}, titleBar)
-    corner(subLabel, 9)
-    reg(function(c) subLabel.TextColor3 = c end)
+    ---------------------------------------------------------------- sidebar (logo + tab ikon)
+    local sidebar = make("Frame", {Size = UDim2.new(0, SW, 1, 0), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, main)
+    make("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = C.Border, BorderSizePixel = 0}, sidebar)
+    local logo = make("Frame", {Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(10, 11), BackgroundTransparency = 1}, sidebar)
+    local lst = make("UIStroke", {Color = C.Accent, Thickness = 1.5}, logo)
+    local ltx = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "D", Font = Enum.Font.GothamBlack,
+        TextSize = 16, TextColor3 = C.Accent}, logo)
+    reg(function(c) lst.Color = c ltx.TextColor3 = c end)
+    local tabList = make("ScrollingFrame", {Size = UDim2.new(1, -1, 1, -(HH + 24)), Position = UDim2.fromOffset(0, HH), BackgroundTransparency = 1,
+        BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
+    make("UIListLayout", {Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder}, tabList)
+    local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -16), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
+    reg(function(c) sdot.BackgroundColor3 = c end)
 
-    body = make("Frame", {Size = UDim2.new(1, 0, 1, -34), Position = UDim2.fromOffset(0, 34), BackgroundTransparency = 1, ClipsDescendants = true}, main)
-
+    ---------------------------------------------------------------- header
+    local header = make("Frame", {Size = UDim2.new(1, -SW, 0, HH), Position = UDim2.fromOffset(SW, 0), BackgroundColor3 = C.BG, BorderSizePixel = 0, Active = true}, main)
+    make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
+    make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
+        Font = Enum.Font.GothamBlack, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
+    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v6.2",
+        Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
+    reg(function(c) ver.TextColor3 = c end)
+    subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
+        Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, header)
+    do -- chip user (kanan atas)
+        local nm = LP.DisplayName
+        local cw = math.clamp(#nm * 6 + 44, 90, 170)
+        local chip = make("Frame", {Size = UDim2.fromOffset(cw, 20), Position = UDim2.new(1, -(cw + 66), 0, 15), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
+        make("UIStroke", {Color = C.Border, Thickness = 1}, chip)
+        local cd = make("Frame", {Size = UDim2.fromOffset(5, 5), Position = UDim2.fromOffset(8, 7), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, chip)
+        reg(function(c) cd.BackgroundColor3 = c end)
+        make("TextLabel", {Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(18, 0), BackgroundTransparency = 1, Text = "User: " .. nm,
+            Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, chip)
+        X.chip = chip
+    end
     local function titleBtn(txt, xoff, cb)
-        local b = make("TextButton", {Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, xoff, 0, 4), BackgroundColor3 = C.Accent,
-            BackgroundTransparency = 1, Text = txt, Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = C.Dim, AutoButtonColor = false}, titleBar)
-        corner(b, 6)
-        b.MouseEnter:Connect(function() b.TextColor3 = C.Text tw(b, {BackgroundTransparency = 0.7}, 0.1) end)
+        local b = make("TextButton", {Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, xoff, 0, 12), BackgroundColor3 = C.Item2,
+            BackgroundTransparency = 1, Text = txt, Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = C.Dim, AutoButtonColor = false}, header)
+        corner(b, 2)
+        b.MouseEnter:Connect(function() b.TextColor3 = C.Text tw(b, {BackgroundTransparency = 0}, 0.1) end)
         b.MouseLeave:Connect(function() b.TextColor3 = C.Dim tw(b, {BackgroundTransparency = 1}, 0.1) end)
         b.MouseButton1Click:Connect(cb)
     end
-    titleBtn("-", -56, function() minimized = not minimized body.Visible = not minimized layout(true) end)
+    titleBtn("-", -58, function() minimized = not minimized layout(true) end)
 
-    -- open/close animasi
     local function setOpen(v)
         if v then
-            if X.lastWinPos then main.Position = X.lastWinPos end -- buka lagi di posisi terakhir
             main.Visible = true
             tw(main, {GroupTransparency = 0}, 0.2)
             tw(mscale, {Scale = M.UIScale}, 0.25, Enum.EasingStyle.Back)
         else
-            X.lastWinPos = main.Position
             tw(main, {GroupTransparency = 1}, 0.15)
-            tw(mscale, {Scale = M.UIScale * 0.92}, 0.15)
+            tw(mscale, {Scale = M.UIScale * 0.94}, 0.15)
             task.delay(0.16, function() if main.GroupTransparency >= 0.99 then main.Visible = false end end)
         end
     end
     local function isOpen() return main.Visible and main.GroupTransparency < 0.9 end
-    local function toggleMenu() setOpen(not isOpen()) end
-    titleBtn("x", -28, function() setOpen(false) end)
+    X.setOpen, X.isOpen = setOpen, isOpen
+    function X.toggleMenu() setOpen(not isOpen()) end
+    titleBtn("x", -30, function() setOpen(false) end)
 
-    -- sidebar
-    sidebar = make("Frame", {Size = UDim2.new(0, 134, 1, 0), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, body)
-    make("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = C.Border, BorderSizePixel = 0}, sidebar)
-    profCard = make("Frame", {Size = UDim2.new(1, -12, 0, 44), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.Item, BorderSizePixel = 0}, sidebar)
-    corner(profCard, 8)
-    local av = make("ImageLabel", {Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(5, 6), BackgroundColor3 = C.Item2,
-        Image = headshot(LP.UserId), BorderSizePixel = 0}, profCard)
-    corner(av, 16)
-    local avs = make("UIStroke", {Color = C.Accent, Thickness = 1.5}, av)
-    reg(function(c) avs.Color = c end)
-    profText = make("Frame", {Size = UDim2.new(1, -44, 1, 0), Position = UDim2.fromOffset(42, 0), BackgroundTransparency = 1}, profCard)
-    make("TextLabel", {Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 6), BackgroundTransparency = 1, Text = LP.DisplayName,
-        Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, profText)
-    make("TextLabel", {Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 22), BackgroundTransparency = 1, Text = "@" .. LP.Name,
-        Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, profText)
+    ---------------------------------------------------------------- content + footer
+    content = make("Frame", {Size = UDim2.new(1, -SW, 1, -(HH + FH)), Position = UDim2.fromOffset(SW, HH), BackgroundTransparency = 1, ClipsDescendants = true}, main)
+    local footer = make("Frame", {Size = UDim2.new(1, -SW, 0, FH), Position = UDim2.new(0, SW, 1, -FH), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, main)
+    make("Frame", {Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, footer)
+    local fdot = make("Frame", {Size = UDim2.fromOffset(5, 5), Position = UDim2.fromOffset(10, 9), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, footer)
+    local frun = make("TextLabel", {Size = UDim2.fromOffset(60, FH), Position = UDim2.fromOffset(20, 0), BackgroundTransparency = 1, Text = "RUNNING",
+        Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, footer)
+    reg(function(c) fdot.BackgroundColor3 = c frun.TextColor3 = c end)
+    local footL = make("TextLabel", {Size = UDim2.new(0.5, -80, 1, 0), Position = UDim2.fromOffset(82, 0), BackgroundTransparency = 1, Text = "",
+        Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, footer)
+    local footR = make("TextLabel", {Size = UDim2.new(0.5, -26, 1, 0), Position = UDim2.new(0.5, 0, 0, 0), BackgroundTransparency = 1, Text = "",
+        Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim, TextXAlignment = RIGHT, TextTruncate = Enum.TextTruncate.AtEnd}, footer)
 
-    tabList = make("ScrollingFrame", {Size = UDim2.new(1, -1, 1, -56), Position = UDim2.fromOffset(0, 56), BackgroundTransparency = 1, BorderSizePixel = 0,
-        ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
-    make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder}, tabList)
-    make("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6)}, tabList)
-    content = make("Frame", {Size = UDim2.new(1, -134, 1, 0), Position = UDim2.fromOffset(134, 0), BackgroundTransparency = 1}, body)
-
-    -- resize handle (kanan bawah)
-    local grip = make("TextButton", {Size = UDim2.fromOffset(20, 20), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -2, 1, -2),
+    ---------------------------------------------------------------- resize + drag
+    local grip = make("TextButton", {Size = UDim2.fromOffset(18, 18), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -2, 1, -2),
         BackgroundTransparency = 1, Text = "◢", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.Dim, ZIndex = 10}, main)
     grip.InputBegan:Connect(function(i)
         if isPress(i) then
@@ -341,17 +282,15 @@ do
             userSized = true
             startDrag(function(p)
                 local s = mscale.Scale
-                W = math.clamp(sw0 + (p.X - sx) / s, 360, 760)
-                H = math.clamp(sh0 + (p.Y - sy) / s, 240, 520)
+                W = math.clamp(sw0 + (p.X - sx) / s, 380, 760)
+                H = math.clamp(sh0 + (p.Y - sy) / s, 260, 520)
                 layout(false)
             end)
         end
     end)
     grip.MouseEnter:Connect(function() grip.TextColor3 = C.Accent end)
     grip.MouseLeave:Connect(function() grip.TextColor3 = C.Dim end)
-
-    -- drag window
-    titleBar.InputBegan:Connect(function(i)
+    header.InputBegan:Connect(function(i)
         if isPress(i) then
             local start, sp = i.Position, main.Position
             startDrag(function(p)
@@ -363,169 +302,159 @@ do
         end
     end)
 
-    -- launcher mengambang: drag bebas, nempel ke tepi layar, redup kalau didiamkan, badge ancaman,
-    -- tap = buka/tutup menu, TAHAN 0.45 detik = quick menu (ESP / Radar / Speed / Fly)
-    local FS = 46
-    local float = make("TextButton", {Size = UDim2.fromOffset(FS, FS), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 40),
-        BackgroundColor3 = C.Panel, Text = "", AutoButtonColor = false, ZIndex = 20}, gui)
-    corner(float, FS / 2)
-    local fst = make("UIStroke", {Color = C.Accent, Thickness = 2}, float)
-    local fgr = make("UIGradient", {Rotation = 90}, float)
-    reg(function(c) fst.Color = c fgr.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, C.Panel:Lerp(c, 0.35)), ColorSequenceKeypoint.new(1, C.Panel)}) end)
-    local ring = make("Frame", {Size = UDim2.fromOffset(FS, FS), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-        BackgroundTransparency = 1, ZIndex = 19}, float)
-    corner(ring, 40)
-    local rst = make("UIStroke", {Color = C.Accent, Thickness = 2, Transparency = 0.3}, ring)
-    reg(function(c) rst.Color = c end)
-    task.spawn(function()
-        while running do
-            ring.Size = UDim2.fromOffset(FS, FS) rst.Transparency = 0.35
-            tw(ring, {Size = UDim2.fromOffset(FS + 22, FS + 22)}, 1.3, Enum.EasingStyle.Quad)
-            tw(rst, {Transparency = 1}, 1.3)
-            task.wait(2.2)
-        end
-    end)
-    local fl = make("ImageLabel", {Size = UDim2.fromOffset(22, 22), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-        BackgroundTransparency = 1, Visible = false, ZIndex = 21}, float)
-    local ffb = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "D", Font = Enum.Font.GothamBlack,
-        TextSize = 20, TextColor3 = C.Accent, ZIndex = 21}, float)
-    reg(function(c) ffb.TextColor3 = c fl.ImageColor3 = c end)
-    X.applyIcon(fl, ffb, "logo", C.Accent)
-    -- badge jumlah ancaman (NPC bersenjata / tembakan / mobil curian / BOLO)
-    local badge = make("TextLabel", {Size = UDim2.fromOffset(18, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4),
-        BackgroundColor3 = Color3.fromRGB(255, 55, 55), Text = "0", Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0, Visible = false, ZIndex = 23}, float)
-    corner(badge, 9)
-
-    -- quick menu
-    local quick = make("Frame", {Size = UDim2.fromOffset(150, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = C.Panel, BorderSizePixel = 0,
-        Visible = false, ZIndex = 30}, gui)
-    corner(quick, 10)
-    local qst = make("UIStroke", {Color = C.Accent, Thickness = 1.2}, quick)
-    reg(function(c) qst.Color = c end)
-    make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, quick)
-    make("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, quick)
-    local qrefresh = {}
-    local function qbtn(text, tbl, key, order)
-        local b = make("TextButton", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item, Text = "", AutoButtonColor = false,
-            LayoutOrder = order, ZIndex = 31}, quick)
-        corner(b, 7)
-        local dot = make("Frame", {Size = UDim2.fromOffset(8, 8), Position = UDim2.new(0, 9, 0.5, -4), BorderSizePixel = 0, ZIndex = 32}, b)
-        corner(dot, 4)
-        make("TextLabel", {Size = UDim2.new(1, -28, 1, 0), Position = UDim2.fromOffset(24, 0), BackgroundTransparency = 1, Text = text,
-            Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 32}, b)
-        local function paint() dot.BackgroundColor3 = tbl[key] and C.Accent or C.Item2 end
-        paint()
-        table.insert(qrefresh, paint)
-        b.MouseButton1Click:Connect(function() tbl[key] = not tbl[key] paint() end)
+    ---------------------------------------------------------------- DYNAMIC ISLAND (bisa digeser, tap = buka/tutup info)
+    local IW, IH, EW, EH = 176, 30, 304, 148
+    local isl = make("Frame", {Name = "Island", Size = UDim2.fromOffset(IW, IH), AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.fromOffset(Camera.ViewportSize.X / 2, 10), BackgroundColor3 = Color3.fromRGB(6, 6, 8), BorderSizePixel = 0,
+        ClipsDescendants = true, ZIndex = 40}, gui)
+    local icorner = make("UICorner", {CornerRadius = UDim.new(0, 15)}, isl)
+    local ist = make("UIStroke", {Color = C.Border, Thickness = 1, Transparency = 0.1}, isl)
+    reg(function(c) ist.Color = C.Border:Lerp(c, 0.35) end)
+    local ihit = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 1}, isl)
+    local cL = make("Frame", {Size = UDim2.new(1, 0, 0, IH), BackgroundTransparency = 1, ZIndex = 2}, isl)
+    local idot = make("Frame", {Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(13, 11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, cL)
+    make("UICorner", {CornerRadius = UDim.new(0, 4)}, idot)
+    local nameL = make("TextLabel", {Size = UDim2.new(1, -92, 1, 0), Position = UDim2.fromOffset(28, 0), BackgroundTransparency = 1, Text = "DRAXX",
+        Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, cL)
+    local rightL = make("TextLabel", {Size = UDim2.fromOffset(62, IH), Position = UDim2.new(1, -70, 0, 0), BackgroundTransparency = 1, Text = "",
+        Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Dim, TextXAlignment = RIGHT}, cL)
+    local eL = make("Frame", {Size = UDim2.new(1, 0, 1, -IH), Position = UDim2.fromOffset(0, IH + 2), BackgroundTransparency = 1, Visible = false, ZIndex = 2}, isl)
+    make("TextLabel", {Size = UDim2.fromOffset(30, 14), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Text = "MAP", Font = Enum.Font.Code,
+        TextSize = 8, TextColor3 = C.Dim, TextXAlignment = LEFT}, eL)
+    local mapV = make("TextLabel", {Size = UDim2.new(1, -62, 0, 14), Position = UDim2.fromOffset(44, 0), BackgroundTransparency = 1, Text = "-",
+        Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, eL)
+    local cellV = {}
+    for i, cap in ipairs({"FPS", "PING", "PLAYER", "SESI"}) do
+        local x0 = 14 + (i - 1) * 69
+        make("TextLabel", {Size = UDim2.fromOffset(66, 10), Position = UDim2.fromOffset(x0, 20), BackgroundTransparency = 1, Text = cap, Font = Enum.Font.Code,
+            TextSize = 8, TextColor3 = C.Dim, TextXAlignment = LEFT}, eL)
+        cellV[i] = make("TextLabel", {Size = UDim2.fromOffset(66, 16), Position = UDim2.fromOffset(x0, 29), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Code,
+            TextSize = 13, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = LEFT}, eL)
     end
-    qbtn("ESP", G, "Enabled", 1) qbtn("Radar", M, "Radar", 2) qbtn("Speed Hack", M, "Speed", 3) qbtn("Fly", M, "Fly", 4) qbtn("Noclip", M, "Noclip", 5)
-    local function hideQuick() quick.Visible = false end
-
-    local idleAt, dimmed = tick(), false
-    local function wake()
+    local thrL = make("TextLabel", {Size = UDim2.new(1, -28, 0, 12), Position = UDim2.fromOffset(14, 53), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Code,
+        TextSize = 9, TextColor3 = C.Dim, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, eL)
+    local callL = make("TextLabel", {Size = UDim2.new(1, -28, 0, 12), Position = UDim2.fromOffset(14, 67), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Code,
+        TextSize = 9, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, eL)
+    local expanded, idleAt = false, tick()
+    local ibtn = {}
+    local defs = {
+        {"MENU", function() X.toggleMenu() end, function() return X.isOpen() end},
+        {"ESP", function() G.Enabled = not G.Enabled end, function() return G.Enabled end},
+        {"RADAR", function() M.Radar = not M.Radar end, function() return M.Radar end},
+        {"TP CALL", function() task.spawn(X.tpNearestIncident) end, nil},
+    }
+    for i, df in ipairs(defs) do
+        local b = make("TextButton", {Size = UDim2.fromOffset(65, 22), Position = UDim2.fromOffset(14 + (i - 1) * 70, 86), BackgroundColor3 = Color3.fromRGB(30, 30, 33),
+            Text = df[1], Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 5}, eL)
+        corner(b, 2)
+        local bs = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
+        b.MouseButton1Click:Connect(function() idleAt = tick() df[2]() if X.uiTick then X.uiTick() end end)
+        ibtn[i] = {b = b, st = bs, get = df[3]}
+    end
+    local function setExpanded(v)
+        if v == expanded then return end
+        expanded, idleAt = v, tick()
+        local w, h = v and EW or IW, v and EH or IH
+        local vp = Camera.ViewportSize
+        local nx = math.clamp(isl.Position.X.Offset, w / 2 + 6, vp.X - w / 2 - 6)
+        local ny = math.clamp(isl.Position.Y.Offset, 4, math.max(4, vp.Y - h - 4))
+        tw(isl, {Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(nx, ny)}, 0.34, Enum.EasingStyle.Back)
+        tw(icorner, {CornerRadius = UDim.new(0, v and 20 or 15)}, 0.25)
+        if v then
+            task.delay(0.1, function() if expanded then eL.Visible = true end end)
+            if X.uiTick then X.uiTick() end
+        else
+            eL.Visible = false
+        end
+    end
+    ihit.InputBegan:Connect(function(i)
+        if not isPress(i) then return end
         idleAt = tick()
-        if dimmed then dimmed = false tw(float, {BackgroundTransparency = 0}, 0.15) tw(fst, {Transparency = 0}, 0.15) end
+        local start = i.Position
+        local sx, sy = isl.Position.X.Offset, isl.Position.Y.Offset
+        local moved = false
+        startDrag(function(p)
+            local d = p - start
+            if d.Magnitude > 7 then moved = true end
+            if moved then
+                local vp = Camera.ViewportSize
+                local w, h = expanded and EW or IW, expanded and EH or IH
+                isl.Position = UDim2.fromOffset(math.clamp(sx + d.X, w / 2 + 4, vp.X - w / 2 - 4), math.clamp(sy + d.Y, 4, math.max(4, vp.Y - h - 4)))
+            end
+        end, function()
+            if not moved then setExpanded(not expanded) end
+            idleAt = tick()
+        end)
+    end)
+    function X.islandSet(on) isl.Visible = on and true or false end
+    function X.islandReset()
+        local vp = Camera.ViewportSize
+        isl.Position = UDim2.fromOffset(vp.X / 2, 10)
+        notify("Posisi island direset")
     end
-    task.spawn(function()
-        while running do
-            task.wait(0.5)
-            local n = X.threatN or 0
-            badge.Visible = n > 0 and G.Enabled
-            badge.Text = n > 9 and "9+" or tostring(n)
-            if not dimmed and tick() - idleAt > 3.5 and not quick.Visible then
-                dimmed = true
-                tw(float, {BackgroundTransparency = 0.5}, 0.4) tw(fst, {Transparency = 0.55}, 0.4)
+    function X.uiTick()
+        local fpsv = math.floor((X.fps or 0) + 0.5)
+        local ping = X.getPing and X.getPing() or "-"
+        footL.Text = "Build: 6.2    Profil: " .. (X.profileName or "-")
+        footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
+        local n = X.threatN or 0
+        local gi = X.GI
+        nameL.Text = X.cut((gi and gi.Name) or "DRAXX", 20)
+        if n > 0 then
+            rightL.Text = n .. " ALERT" rightL.TextColor3 = Color3.fromRGB(255, 70, 70) idot.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
+        else
+            rightL.Text = fpsv .. " FPS" rightL.TextColor3 = C.Dim idot.BackgroundColor3 = C.Accent
+        end
+        if expanded then
+            if M.IslandAuto and tick() - idleAt > 7 then setExpanded(false) return end
+            mapV.Text = X.cut(((gi and gi.Name) or "-") .. "  |  " .. (X.profileName or "-"), 34)
+            cellV[1].Text = tostring(fpsv) cellV[2].Text = ping
+            cellV[3].Text = #Players:GetPlayers() .. "/" .. Players.MaxPlayers
+            local s = math.floor(os.clock() - (X.t0 or os.clock()))
+            cellV[4].Text = string.format("%02d:%02d", math.floor(s / 60) % 100, s % 60)
+            local c = X.cnt
+            thrL.Text = c and string.format("ARMED %d  SHOOT %d  CURIAN %d  BOLO %d", c.armed, c.shooting, c.stolen, c.bolo) or "-"
+            thrL.TextColor3 = n > 0 and Color3.fromRGB(255, 110, 90) or C.Dim
+            local e, d
+            if X.nearestInc then e, d = X.nearestInc() end
+            callL.Text = e and ("CALL  " .. X.cut(e.label, 30) .. "  " .. math.floor(d) .. "m") or "CALL  belum ada kejadian terdeteksi"
+            for _, ib in ipairs(ibtn) do
+                local on = ib.get and ib.get()
+                ib.b.TextColor3 = on and C.Accent or C.Dim
+                ib.st.Color = on and C.Accent or C.Border
             end
         end
-    end)
-    local function snap()
-        local vp = Camera.ViewportSize
-        local c = float.AbsolutePosition + float.AbsoluteSize / 2
-        local tx = (c.X < vp.X / 2) and (FS / 2 + 6) or (vp.X - FS / 2 - 6)
-        local ty = math.clamp(c.Y, FS / 2 + 6, vp.Y - FS / 2 - 6)
-        float.Position = UDim2.fromOffset(c.X, c.Y)
-        tw(float, {Position = UDim2.fromOffset(tx, ty)}, 0.28, Enum.EasingStyle.Quint)
     end
-    local function showQuick()
-        for _, f in ipairs(qrefresh) do f() end
-        local vp = Camera.ViewportSize
-        local c = float.AbsolutePosition + float.AbsoluteSize / 2
-        local qx = math.clamp(c.X - 75, 6, vp.X - 156)
-        local qy = (c.Y < vp.Y / 2) and (c.Y + FS / 2 + 8) or (c.Y - FS / 2 - 8 - 170)
-        quick.Position = UDim2.fromOffset(qx, math.max(6, qy))
-        quick.Visible = true
-    end
-    float.MouseEnter:Connect(function() wake() tw(float, {Size = UDim2.fromOffset(FS + 4, FS + 4)}, 0.12, Enum.EasingStyle.Back) end)
-    float.MouseLeave:Connect(function() tw(float, {Size = UDim2.fromOffset(FS, FS)}, 0.12) end)
-    float.InputBegan:Connect(function(i)
-        if isPress(i) then
-            wake() hideQuick()
-            local start = i.Position
-            local sp = float.AbsolutePosition + float.AbsoluteSize / 2
-            local moved, long = false, false
-            task.delay(0.45, function()
-                if activeDrag and not moved and not long then long = true showQuick() end
-            end)
-            startDrag(function(p)
-                local d = p - start
-                if d.Magnitude > 8 then moved = true end
-                if moved then
-                    local vp = Camera.ViewportSize
-                    float.Position = UDim2.fromOffset(math.clamp(sp.X + d.X, FS / 2, vp.X - FS / 2), math.clamp(sp.Y + d.Y, FS / 2, vp.Y - FS / 2))
-                end
-            end, function()
-                if moved then snap() elseif not long then toggleMenu() end
-                wake()
-            end)
-        end
-    end)
-    -- klik di luar quick menu = tutup
-    conn(UIS.InputBegan, function(i)
-        if quick.Visible and isPress(i) then
-            local pos = i.Position
-            local ap, as = quick.AbsolutePosition, quick.AbsoluteSize
-            if pos.X < ap.X or pos.X > ap.X + as.X or pos.Y < ap.Y or pos.Y > ap.Y + as.Y then
-                local fp, fs = float.AbsolutePosition, float.AbsoluteSize
-                if not (pos.X >= fp.X and pos.X <= fp.X + fs.X and pos.Y >= fp.Y and pos.Y <= fp.Y + fs.Y) then hideQuick() end
-            end
-        end
-    end)
-    conn(UIS.InputBegan, function(i, gp) if not gp and i.KeyCode == Enum.KeyCode.RightShift then toggleMenu() end end)
 
-    -- responsif: ikut ukuran layar
-    local function refit()
-        if not userSized then W, H = calcSize() layout(true) end
-    end
+    ---------------------------------------------------------------- keybind + responsif
+    conn(UIS.InputBegan, function(i, gp) if not gp and i.KeyCode == Enum.KeyCode.RightShift then X.toggleMenu() end end)
+    local function refit() if not userSized then W, H = calcSize() layout(true) end end
     local function hookCam()
         Camera = Workspace.CurrentCamera
         if Camera then conn(Camera:GetPropertyChangedSignal("ViewportSize"), refit) end
     end
     hookCam()
     conn(Workspace:GetPropertyChangedSignal("CurrentCamera"), function() hookCam() refit() end)
-    layout(false)
-    --// state UI utk auto-save/auto-load: posisi window, posisi tombol mengambang, ukuran
+
     function X.getUI()
-        local mp = X.lastWinPos or main.Position
-        local fp = float.AbsolutePosition + float.AbsoluteSize / 2
-        return {wx = mp.X.Offset, wy = mp.Y.Offset, fx = fp.X, fy = fp.Y, W = W, H = H, us = userSized}
+        local mp = main.Position
+        return {wx = mp.X.Offset, wy = mp.Y.Offset, ix = isl.Position.X.Offset, iy = isl.Position.Y.Offset, W = W, H = H, us = userSized}
     end
     function X.setUI(u)
         if type(u) ~= "table" then return end
         local vp = Camera.ViewportSize
         if u.wx and u.wy then
-            X.lastWinPos = UDim2.new(0.5, math.clamp(u.wx, -vp.X / 2 + 70, vp.X / 2 - 70), 0.5, math.clamp(u.wy, -vp.Y / 2 + 20, vp.Y / 2 - 40))
-            main.Position = X.lastWinPos
+            main.Position = UDim2.new(0.5, math.clamp(u.wx, -vp.X / 2 + 70, vp.X / 2 - 70), 0.5, math.clamp(u.wy, -vp.Y / 2 + 20, vp.Y / 2 - 40))
         end
-        if u.fx and u.fy then
-            float.Position = UDim2.fromOffset(math.clamp(u.fx, FS / 2, vp.X - FS / 2), math.clamp(u.fy, FS / 2, vp.Y - FS / 2))
-            pcall(snap)
+        if u.ix and u.iy then
+            isl.Position = UDim2.fromOffset(math.clamp(u.ix, IW / 2 + 4, vp.X - IW / 2 - 4), math.clamp(u.iy, 4, math.max(4, vp.Y - IH - 4)))
         end
-        if u.us and u.W and u.H then userSized = true W, H = math.clamp(u.W, 360, 760), math.clamp(u.H, 240, 520) layout(false) end
+        if u.us and u.W and u.H then userSized = true W, H = math.clamp(u.W, 380, 760), math.clamp(u.H, 260, 520) layout(false) end
     end
+    layout(false)
     task.defer(function() setOpen(true) end)
 
-    ----------------------------------------------------------------- TABS
+    ---------------------------------------------------------------- TABS
     function Win.Select(name)
         local nt = Win.tabs[name]
         if not nt then return end
@@ -534,112 +463,157 @@ do
             t.on = on
             if on then
                 t.page.Visible = true
-                t.page.Position = UDim2.fromOffset(5, 18)
-                tw(t.page, {Position = UDim2.fromOffset(5, 5)}, 0.22, Enum.EasingStyle.Quint)
+                t.page.Position = UDim2.fromOffset(4, 16)
+                tw(t.page, {Position = UDim2.fromOffset(4, 4)}, 0.22, Enum.EasingStyle.Quint)
+                if t.flow then t.flow() end
+                if t.sync then t.sync() end
             else
                 t.page.Visible = false
             end
-            tw(t.btn, {BackgroundTransparency = on and 0.82 or 1}, 0.15)
+            tw(t.btn, {BackgroundTransparency = on and 0.9 or 1}, 0.15)
+            t.code.TextColor3 = on and C.Accent or C.Dim
             t.label.TextColor3 = on and C.Text or C.Dim
-            t.icon.ImageColor3 = on and C.Accent or C.Dim
-            t.fb.TextColor3 = on and C.Accent or C.Dim
             t.bar.Visible = on
         end
         Win.current = name
     end
-
     function Win.RemoveGroup(group)
         for n, t in pairs(Win.tabs) do
             if t.group == group then t.btn:Destroy() t.page:Destroy() Win.tabs[n] = nil end
         end
     end
+    function Win.reflowAll()
+        for _, t in pairs(Win.tabs) do if t.flow then t.flow() end end
+    end
 
     function Win.AddTab(name, iconKey, order, group)
-        local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = C.Accent, BackgroundTransparency = 1,
+        local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = C.Accent, BackgroundTransparency = 1,
             Text = "", AutoButtonColor = false, LayoutOrder = order or 50}, tabList)
-        corner(btn, 7)
-        local icon = make("ImageLabel", {Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 9, 0.5, -8), BackgroundTransparency = 1, Visible = false}, btn)
-        local fb = make("TextLabel", {Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 9, 0.5, -8), BackgroundTransparency = 1,
-            Text = name:sub(1, 1):upper(), Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Dim}, btn)
-        X.applyIcon(icon, fb, iconKey)
-        local label = make("TextLabel", {Size = UDim2.new(1, -36, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, Text = name,
-            Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Visible = not compact}, btn)
-        local bar = make("Frame", {Size = UDim2.fromOffset(3, 16), Position = UDim2.new(0, -6, 0.5, -8), BackgroundColor3 = C.Accent, BorderSizePixel = 0, Visible = false}, btn)
-        corner(bar, 2)
+        local code = make("TextLabel", {Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 5), BackgroundTransparency = 1,
+            Text = X.CODE[iconKey] or name:sub(1, 2):upper(), Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Dim}, btn)
+        local label = make("TextLabel", {Size = UDim2.new(1, 0, 0, 10), Position = UDim2.fromOffset(0, 24), BackgroundTransparency = 1,
+            Text = name:upper():sub(1, 7), Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Dim}, btn)
+        local bar = make("Frame", {Size = UDim2.fromOffset(3, 24), Position = UDim2.fromOffset(0, 8), BackgroundColor3 = C.Accent, BorderSizePixel = 0, Visible = false}, btn)
         reg(function(c) bar.BackgroundColor3 = c btn.BackgroundColor3 = c end)
-        local page = make("ScrollingFrame", {Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), BackgroundTransparency = 1,
+        local page = make("ScrollingFrame", {Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundTransparency = 1,
             BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new(),
             AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false}, content)
-        make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, page)
-        make("UIPadding", {PaddingRight = UDim.new(0, 5), PaddingBottom = UDim.new(0, 22)}, page)
-        local t = {btn = btn, page = page, bar = bar, label = label, icon = icon, fb = fb, on = false, group = group}
+        make("UIPadding", {PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 14), PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4)}, page)
+        local holder = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, page)
+        local cols = {}
+        for i = 1, 2 do
+            cols[i] = make("Frame", {Size = UDim2.new(0.5, -4, 0, 0), Position = UDim2.new((i - 1) * 0.5, (i - 1) * 4, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, holder)
+            make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, cols[i])
+        end
+        local t = {btn = btn, page = page, bar = bar, label = label, code = code, on = false, group = group}
         Win.tabs[name] = t
-        btn.MouseEnter:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 0.92}, 0.1) end end)
+        btn.MouseEnter:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 0.94}, 0.1) end end)
         btn.MouseLeave:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 1}, 0.1) end end)
         btn.MouseButton1Click:Connect(function() Win.Select(name) end)
 
-        ------------------------------------------------------------- components
+        ------------------------------------------------------------- kartu (Section = kartu baru) + alur 2 kolom
+        local cards, cur, nOrd, syncs = {}, nil, 0, {}
+        local lastTwo, flowedN, pending = nil, 0, false
+        local function flow(force)
+            local two = (W - X.SW) >= 440
+            if not force and two == lastTwo and flowedN == #cards then return end
+            lastTwo, flowedN = two, #cards
+            cols[2].Visible = two
+            cols[1].Size = two and UDim2.new(0.5, -4, 0, 0) or UDim2.new(1, 0, 0, 0)
+            local hts = {0, 0}
+            for _, c in ipairs(cards) do
+                local k = (two and hts[2] < hts[1]) and 2 or 1
+                c.frame.Parent = cols[k]
+                hts[k] = hts[k] + (c.open and c.est or 30) + 8
+            end
+        end
+        t.flow = flow
+        t.sync = function() for _, f in ipairs(syncs) do pcall(f) end end
+        local function schedule()
+            if pending then return end
+            pending = true
+            task.defer(function() pending = false flow(true) end)
+        end
+        local function newCard(title, collapsed)
+            nOrd = nOrd + 1
+            local f = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = C.Item, BorderSizePixel = 0, LayoutOrder = nOrd}, nil)
+            make("UIStroke", {Color = C.Border, Thickness = 1}, f)
+            make("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder}, f)
+            local c = {frame = f, open = not collapsed}
+            if title ~= "" then
+                local hd = make("TextButton", {Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 0}, f)
+                local hb = make("Frame", {Size = UDim2.fromOffset(3, 12), Position = UDim2.fromOffset(10, 8), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, hd)
+                reg(function(cc) hb.BackgroundColor3 = cc end)
+                make("TextLabel", {Size = UDim2.new(1, -46, 1, 0), Position = UDim2.fromOffset(20, 0), BackgroundTransparency = 1, Text = string.upper(title),
+                    Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, hd)
+                local arrow = make("TextLabel", {Size = UDim2.fromOffset(24, 28), Position = UDim2.new(1, -28, 0, 0), BackgroundTransparency = 1,
+                    Text = c.open and "-" or "+", Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = C.Dim}, hd)
+                hd.MouseButton1Click:Connect(function()
+                    c.open = not c.open
+                    arrow.Text = c.open and "-" or "+"
+                    c.body.Visible = c.open
+                end)
+            end
+            c.body = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1, Visible = c.open}, f)
+            make("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, c.body)
+            make("UIPadding", {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 9),
+                PaddingTop = UDim.new(0, title == "" and 9 or 0)}, c.body)
+            c.est = (title ~= "" and 28 or 9) + 9
+            table.insert(cards, c)
+            cur = c
+            schedule()
+            return c
+        end
+
+        ------------------------------------------------------------- komponen
         local T = {page = page}
         local n = 0
         local function nextOrder() n = n + 1 return n end
-        local curSec
-        local function track(i)
-            if curSec then table.insert(curSec.items, i) i.Visible = curSec.open end
-            return i
-        end
         local function row(h)
-            local r = make("Frame", {Size = UDim2.new(1, 0, 0, h or 30), BackgroundColor3 = C.Item, BorderSizePixel = 0, LayoutOrder = nextOrder()}, page)
-            corner(r, 7)
-            return track(r)
+            local c = cur or newCard("", false)
+            c.est = c.est + h + 3
+            return make("Frame", {Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = C.Item2, BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = nextOrder()}, c.body)
         end
         local function lbl(parent, text, size, pos)
-            return make("TextLabel", {Size = size or UDim2.new(1, -60, 1, 0), Position = pos or UDim2.fromOffset(10, 0), BackgroundTransparency = 1,
-                Text = text, Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left,
+            return make("TextLabel", {Size = size or UDim2.new(1, -60, 1, 0), Position = pos or UDim2.fromOffset(0, 0), BackgroundTransparency = 1,
+                Text = text, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.Text, TextXAlignment = LEFT,
                 TextTruncate = Enum.TextTruncate.AtEnd}, parent)
         end
         local function hover(r, hit)
-            hit.MouseEnter:Connect(function() tw(r, {BackgroundColor3 = C.Item2:Lerp(C.Item, 0.45)}, 0.1) end)
-            hit.MouseLeave:Connect(function() tw(r, {BackgroundColor3 = C.Item}, 0.12) end)
+            hit.MouseEnter:Connect(function() tw(r, {BackgroundTransparency = 0.75}, 0.1) end)
+            hit.MouseLeave:Connect(function() tw(r, {BackgroundTransparency = 1}, 0.12) end)
         end
 
-        function T:Section(text, collapsed)
-            local sec = {items = {}, open = not collapsed}
-            curSec = sec
-            local r = make("TextButton", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = nextOrder()}, page)
-            local tl = make("TextLabel", {Size = UDim2.new(1, -20, 1, 0), BackgroundTransparency = 1, Text = string.upper(text), Font = Enum.Font.GothamBold,
-                TextSize = 11, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Left}, r)
-            local arrow = make("TextLabel", {Size = UDim2.fromOffset(18, 22), Position = UDim2.new(1, -18, 0, 0), BackgroundTransparency = 1, Text = collapsed and "+" or "-",
-                Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = C.Dim}, r)
-            local ln = make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = C.Accent, BackgroundTransparency = 0.7, BorderSizePixel = 0}, r)
-            reg(function(c) tl.TextColor3 = c ln.BackgroundColor3 = c end)
-            r.MouseButton1Click:Connect(function()
-                sec.open = not sec.open
-                arrow.Text = sec.open and "-" or "+"
-                for _, i in ipairs(sec.items) do if i.Parent then i.Visible = sec.open end end
-            end)
-        end
+        function T:Section(text, collapsed) newCard(text, collapsed) end
 
         function T:Toggle(text, tbl, key, cb)
-            local r = row()
-            lbl(r, text)
-            local track = make("Frame", {Size = UDim2.fromOffset(36, 18), Position = UDim2.new(1, -46, 0.5, -9), BorderSizePixel = 0,
+            local r = row(26)
+            lbl(r, text, UDim2.new(1, -44, 1, 0))
+            local OFFK = Color3.fromRGB(140, 140, 140)
+            local track = make("Frame", {Size = UDim2.fromOffset(34, 16), Position = UDim2.new(1, -34, 0.5, -8), BorderSizePixel = 0,
                 BackgroundColor3 = tbl[key] and C.Accent or C.Item2}, r)
-            corner(track, 9)
-            local knob = make("Frame", {Size = UDim2.fromOffset(14, 14), Position = tbl[key] and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2),
-                BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0}, track)
-            corner(knob, 7)
+            corner(track, 2)
+            local knob = make("Frame", {Size = UDim2.fromOffset(12, 12), Position = tbl[key] and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2),
+                BackgroundColor3 = tbl[key] and Color3.new(1, 1, 1) or OFFK, BorderSizePixel = 0}, track)
+            corner(knob, 2)
             reg(function(c) if tbl[key] then track.BackgroundColor3 = c end end)
             local hit = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3}, r)
             hover(r, hit)
-            local function visual()
-                tw(track, {BackgroundColor3 = tbl[key] and C.Accent or C.Item2}, 0.18)
-                tw(knob, {Position = tbl[key] and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2)}, 0.22, Enum.EasingStyle.Back)
+            local function paint(anim)
+                local on = tbl[key] and true or false
+                local pos = on and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2)
+                if anim then
+                    tw(track, {BackgroundColor3 = on and C.Accent or C.Item2}, 0.15)
+                    tw(knob, {Position = pos, BackgroundColor3 = on and Color3.new(1, 1, 1) or OFFK}, 0.18, Enum.EasingStyle.Back)
+                else
+                    track.BackgroundColor3 = on and C.Accent or C.Item2 knob.Position = pos knob.BackgroundColor3 = on and Color3.new(1, 1, 1) or OFFK
+                end
             end
-            hit.MouseButton1Down:Connect(function() tw(knob, {Size = UDim2.fromOffset(18, 14)}, 0.08) end)
-            hit.MouseButton1Up:Connect(function() tw(knob, {Size = UDim2.fromOffset(14, 14)}, 0.1) end)
+            table.insert(syncs, function() paint(false) end)
             hit.MouseButton1Click:Connect(function()
                 tbl[key] = not tbl[key]
-                visual()
+                paint(true)
                 if cb then cb(tbl[key]) end
             end)
         end
@@ -647,37 +621,36 @@ do
         function T:Slider(text, tbl, key, min, max, step, cb)
             step = step or 1
             local function fmt(v) return step < 0.1 and string.format("%.2f", v) or (step < 1 and string.format("%.1f", v) or tostring(math.floor(v + 0.5))) end
-            local r = row(42)
-            lbl(r, text, UDim2.new(1, -74, 0, 18), UDim2.fromOffset(10, 3))
-            local val = make("TextLabel", {Size = UDim2.fromOffset(60, 18), Position = UDim2.new(1, -68, 0, 3), BackgroundTransparency = 1,
-                Text = fmt(tbl[key]), Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Right}, r)
-            local bar = make("Frame", {Size = UDim2.new(1, -20, 0, 6), Position = UDim2.new(0, 10, 0, 29), BackgroundColor3 = C.Item2, BorderSizePixel = 0}, r)
-            corner(bar, 3)
-            local fill = make("Frame", {Size = UDim2.new((tbl[key] - min) / (max - min), 0, 1, 0), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, bar)
-            corner(fill, 3)
-            local knob = make("Frame", {Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
-                BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0}, fill)
-            corner(knob, 6)
-            reg(function(c) fill.BackgroundColor3 = c val.TextColor3 = c end)
+            local function rel(v) return math.clamp((v - min) / (max - min), 0, 1) end
+            local r = row(36)
+            lbl(r, text, UDim2.new(1, -64, 0, 16), UDim2.fromOffset(0, 2))
+            local val = make("TextLabel", {Size = UDim2.fromOffset(60, 16), Position = UDim2.new(1, -60, 0, 2), BackgroundTransparency = 1,
+                Text = fmt(tbl[key]), Font = Enum.Font.Code, TextSize = 11, TextColor3 = C.Accent, TextXAlignment = RIGHT}, r)
+            local bar = make("Frame", {Size = UDim2.new(1, 0, 0, 3), Position = UDim2.fromOffset(0, 27), BackgroundColor3 = C.Item2, BorderSizePixel = 0}, r)
+            local fill = make("Frame", {Size = UDim2.new(rel(tbl[key]), 0, 1, 0), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, bar)
+            local knob = make("Frame", {Size = UDim2.fromOffset(9, 9), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
+                BackgroundColor3 = C.Accent, BorderSizePixel = 0}, fill)
+            make("UICorner", {CornerRadius = UDim.new(0, 5)}, knob)
+            reg(function(c) fill.BackgroundColor3 = c val.TextColor3 = c knob.BackgroundColor3 = c end)
             local function apply(v, fire)
                 v = math.clamp(v, min, max)
                 tbl[key] = v
-                tw(fill, {Size = UDim2.new((v - min) / (max - min), 0, 1, 0)}, 0.06)
+                tw(fill, {Size = UDim2.new(rel(v), 0, 1, 0)}, 0.06)
                 val.Text = fmt(v)
                 if fire and cb then cb(v) end
             end
             local function fromX(x)
-                local rel = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
-                apply(math.floor((min + (max - min) * rel) / step + 0.5) * step, true)
+                local rl = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+                apply(math.floor((min + (max - min) * rl) / step + 0.5) * step, true)
             end
             r.InputBegan:Connect(function(i)
                 if isPress(i) then
                     page.ScrollingEnabled = false
-                    tw(knob, {Size = UDim2.fromOffset(16, 16)}, 0.1)
+                    tw(knob, {Size = UDim2.fromOffset(13, 13)}, 0.1)
                     fromX(i.Position.X)
                     startDrag(function(p) fromX(p.X) end, function()
                         page.ScrollingEnabled = true
-                        tw(knob, {Size = UDim2.fromOffset(12, 12)}, 0.1)
+                        tw(knob, {Size = UDim2.fromOffset(9, 9)}, 0.1)
                     end)
                 end
             end)
@@ -685,58 +658,67 @@ do
         end
 
         function T:Segment(text, tbl, key, options, cb)
-            local r = row(56)
-            lbl(r, text, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 3))
-            local holder = make("Frame", {Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 25), BackgroundColor3 = C.Item2, BorderSizePixel = 0}, r)
-            corner(holder, 8)
-            local n = #options
-            local idx = table.find(options, tbl[key]) or 1
-            local pill = make("Frame", {Size = UDim2.new(1 / n, -4, 1, -4), Position = UDim2.new((idx - 1) / n, 2, 0, 2), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, holder)
-            corner(pill, 6)
-            reg(function(c) pill.BackgroundColor3 = c end)
-            local btns = {}
-            local function paint(sel) for i, b in ipairs(btns) do b.TextColor3 = (i == sel) and Color3.new(1, 1, 1) or C.Dim end end
+            local nopt = #options
+            local ncol = (nopt == 2 or nopt == 3) and nopt or (nopt == 1 and 1 or 2)
+            local nrow = math.ceil(nopt / ncol)
+            local r = row(20 + nrow * 26)
+            lbl(r, text, UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 0))
+            local btns, sel = {}, table.find(options, tbl[key]) or 1
+            local function paint()
+                for i, b in ipairs(btns) do
+                    local on = i == sel
+                    b.btn.TextColor3 = on and C.Accent or C.Dim
+                    b.st.Color = on and C.Accent or C.Border
+                end
+            end
             for i, opt in ipairs(options) do
-                local b = make("TextButton", {Size = UDim2.new(1 / n, 0, 1, 0), Position = UDim2.new((i - 1) / n, 0, 0, 0), BackgroundTransparency = 1,
-                    Text = opt, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Dim, AutoButtonColor = false, ZIndex = 2}, holder)
-                btns[i] = b
+                local b = make("TextButton", {Size = UDim2.new(1 / ncol, -4, 0, 22), Position = UDim2.new(((i - 1) % ncol) / ncol, 0, 0, 20 + math.floor((i - 1) / ncol) * 26),
+                    BackgroundColor3 = C.Item2, Text = opt, Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0}, r)
+                corner(b, 2)
+                local st = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
+                btns[i] = {btn = b, st = st}
                 b.MouseButton1Click:Connect(function()
+                    sel = i
                     tbl[key] = opt
-                    tw(pill, {Position = UDim2.new((i - 1) / n, 2, 0, 2)}, 0.22, Enum.EasingStyle.Back)
-                    paint(i)
+                    paint()
                     if cb then cb(opt) end
                 end)
             end
-            paint(idx)
+            reg(function() paint() end)
         end
 
         function T:Cycle(text, tbl, key, options, cb)
-            local r = row()
-            lbl(r, text)
-            local b = make("TextButton", {Size = UDim2.fromOffset(86, 21), Position = UDim2.new(1, -94, 0.5, -10), BackgroundColor3 = C.Item2,
-                Text = tostring(tbl[key]), Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = C.Text, AutoButtonColor = false}, r)
-            corner(b, 5)
-            b.MouseEnter:Connect(function() tw(b, {BackgroundColor3 = C.Item2:Lerp(C.Accent, 0.3)}, 0.1) end)
-            b.MouseLeave:Connect(function() tw(b, {BackgroundColor3 = C.Item2}, 0.1) end)
+            local r = row(26)
+            lbl(r, text, UDim2.new(1, -108, 1, 0))
+            local b = make("TextButton", {Size = UDim2.fromOffset(104, 20), Position = UDim2.new(1, -104, 0.5, -10), BackgroundColor3 = C.Item2,
+                Text = "", AutoButtonColor = false, BorderSizePixel = 0}, r)
+            corner(b, 2)
+            local bst = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
+            local vl = make("TextLabel", {Size = UDim2.new(1, -18, 1, 0), Position = UDim2.fromOffset(7, 0), BackgroundTransparency = 1, Text = tostring(tbl[key]),
+                Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, b)
+            make("TextLabel", {Size = UDim2.fromOffset(14, 20), Position = UDim2.new(1, -15, 0, 0), BackgroundTransparency = 1, Text = "v",
+                Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Dim}, b)
+            b.MouseEnter:Connect(function() bst.Color = C.Accent end)
+            b.MouseLeave:Connect(function() bst.Color = C.Border end)
             b.MouseButton1Click:Connect(function()
                 local idx = table.find(options, tbl[key]) or 0
                 tbl[key] = options[idx % #options + 1]
-                b.Text = tostring(tbl[key])
+                vl.Text = tostring(tbl[key])
                 if cb then cb(tbl[key]) end
             end)
         end
 
         function T:Input(text, tbl, key, cb)
-            local r = row()
+            local r = row(26)
             lbl(r, text, UDim2.new(0.4, 0, 1, 0))
-            local box = make("TextBox", {Size = UDim2.new(0.6, -16, 0, 21), Position = UDim2.new(0.4, 6, 0.5, -10), BackgroundColor3 = C.Item2,
-                Text = tostring(tbl[key]), PlaceholderText = "...", Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.Text,
+            local box = make("TextBox", {Size = UDim2.new(0.6, -4, 0, 20), Position = UDim2.new(0.4, 4, 0.5, -10), BackgroundColor3 = C.Item2,
+                Text = tostring(tbl[key]), PlaceholderText = "...", Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Text,
                 ClearTextOnFocus = false, BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd}, r)
-            corner(box, 5)
-            local st = make("UIStroke", {Color = C.Accent, Thickness = 1, Transparency = 1}, box)
-            box.Focused:Connect(function() tw(st, {Transparency = 0}, 0.12) end)
+            corner(box, 2)
+            local st = make("UIStroke", {Color = C.Border, Thickness = 1}, box)
+            box.Focused:Connect(function() st.Color = C.Accent end)
             box.FocusLost:Connect(function()
-                tw(st, {Transparency = 1}, 0.12)
+                st.Color = C.Border
                 tbl[key] = box.Text
                 if cb then cb(box.Text) end
             end)
@@ -745,17 +727,14 @@ do
         local PALETTE = {Color3.fromRGB(255, 70, 70), Color3.fromRGB(80, 255, 120), Color3.fromRGB(80, 170, 255),
             Color3.fromRGB(255, 220, 60), Color3.fromRGB(200, 90, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 150, 40)}
         function T:Colors(text, tbl, key)
-            local r = row()
-            lbl(r, text, UDim2.fromOffset(50, 30))
+            local r = row(26)
+            lbl(r, text, UDim2.fromOffset(52, 26))
             local sw = {}
-            local function refresh() for c, s in pairs(sw) do tw(s, {Thickness = (tbl[key] == c) and 2 or 0}, 0.1) end end
+            local function refresh() for c, s in pairs(sw) do s.Thickness = (tbl[key] == c) and 2 or 0 end end
             for i, c in ipairs(PALETTE) do
-                local b = make("TextButton", {Size = UDim2.fromOffset(18, 18), Position = UDim2.new(0, 62 + (i - 1) * 24, 0.5, -9),
+                local b = make("TextButton", {Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 56 + (i - 1) * 21, 0.5, -8),
                     BackgroundColor3 = c, Text = "", AutoButtonColor = false, BorderSizePixel = 0}, r)
-                corner(b, 9)
                 sw[c] = make("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 0}, b)
-                b.MouseEnter:Connect(function() tw(b, {Size = UDim2.fromOffset(21, 21), Position = UDim2.new(0, 60.5 + (i - 1) * 24, 0.5, -10.5)}, 0.08) end)
-                b.MouseLeave:Connect(function() tw(b, {Size = UDim2.fromOffset(18, 18), Position = UDim2.new(0, 62 + (i - 1) * 24, 0.5, -9)}, 0.08) end)
                 b.MouseButton1Click:Connect(function() tbl[key] = c refresh() end)
             end
             refresh()
@@ -763,29 +742,22 @@ do
 
         function T:Button(text, cb, kind)
             local primary = kind == "primary"
-            local b = make("TextButton", {Size = UDim2.new(1, 0, 0, primary and 32 or 28), BackgroundColor3 = primary and C.Accent or C.Item, Text = text, Font = Enum.Font.GothamBold,
-                TextSize = 12, TextColor3 = primary and Color3.new(1, 1, 1) or C.Text, AutoButtonColor = false, BorderSizePixel = 0, LayoutOrder = nextOrder(), ClipsDescendants = true}, page)
-            corner(b, 7)
-            track(b)
-            if primary then
-                reg(function(c) b.BackgroundColor3 = c end)
-            else
-                local stripe = make("Frame", {Size = UDim2.fromOffset(3, 14), Position = UDim2.new(0, 6, 0.5, -7), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, b)
-                corner(stripe, 2)
-                reg(function(c) stripe.BackgroundColor3 = c end)
-            end
-            b.InputBegan:Connect(function(i)
-                if isPress(i) then
-                    local rp = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((i.Position.X - b.AbsolutePosition.X) / mscale.Scale, 15),
-                        Size = UDim2.fromOffset(0, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, BorderSizePixel = 0}, b)
-                    corner(rp, 100)
-                    tw(rp, {Size = UDim2.fromOffset(140, 140), BackgroundTransparency = 1}, 0.4)
-                    task.delay(0.42, function() rp:Destroy() end)
-                end
+            local h = primary and 28 or 26
+            local c = cur or newCard("", false)
+            c.est = c.est + h + 3
+            local b = make("TextButton", {Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = primary and C.Accent or C.Item2, Text = text, Font = Enum.Font.GothamBold,
+                TextSize = 10, TextColor3 = primary and Color3.fromRGB(10, 10, 10) or C.Text, AutoButtonColor = false, BorderSizePixel = 0,
+                LayoutOrder = nextOrder(), ClipsDescendants = true}, c.body)
+            corner(b, 2)
+            local st = make("UIStroke", {Color = primary and C.Accent or C.Border, Thickness = 1}, b)
+            reg(function(cc) if primary then b.BackgroundColor3 = cc st.Color = cc end end)
+            b.MouseEnter:Connect(function()
+                if primary then tw(b, {BackgroundTransparency = 0.2}, 0.1) else st.Color = C.Accent end
             end)
-            b.MouseEnter:Connect(function() if primary then tw(b, {BackgroundTransparency = 0.18}, 0.1) else tw(b, {BackgroundColor3 = C.Item2}, 0.1) end end)
-            b.MouseLeave:Connect(function() if primary then tw(b, {BackgroundTransparency = 0}, 0.1) else tw(b, {BackgroundColor3 = C.Item}, 0.12) end end)
-            b.MouseButton1Down:Connect(function() tw(b, {BackgroundTransparency = 0.45}, 0.05) end)
+            b.MouseLeave:Connect(function()
+                if primary then tw(b, {BackgroundTransparency = 0}, 0.1) else st.Color = C.Border end
+            end)
+            b.MouseButton1Down:Connect(function() tw(b, {BackgroundTransparency = primary and 0.4 or 0.3}, 0.05) end)
             b.MouseButton1Click:Connect(function()
                 tw(b, {BackgroundTransparency = 0}, 0.15)
                 cb()
@@ -794,36 +766,35 @@ do
         end
 
         function T:Info(text)
-            local r = row()
-            lbl(r, text, UDim2.new(0.4, 0, 1, 0))
-            return make("TextLabel", {Size = UDim2.new(0.6, -10, 1, 0), Position = UDim2.new(0.4, 0, 0, 0), BackgroundTransparency = 1,
-                Text = "-", Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Right,
-                TextTruncate = Enum.TextTruncate.AtEnd}, r)
+            local r = row(20)
+            lbl(r, text, UDim2.new(0.5, 0, 1, 0))
+            return make("TextLabel", {Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.new(0.5, 0, 0, 0), BackgroundTransparency = 1,
+                Text = "-", Font = Enum.Font.Code, TextSize = 11, TextColor3 = C.Accent, TextXAlignment = RIGHT, TextTruncate = Enum.TextTruncate.AtEnd}, r)
         end
 
         function T:Note(text, h)
             local r = row(h or 40)
-            make("TextLabel", {Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1, TextWrapped = true,
-                Text = text, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, r)
+            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextWrapped = true, Text = text, Font = Enum.Font.Gotham,
+                TextSize = 10, TextColor3 = C.Dim, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top}, r)
         end
 
-        function T:List(h)
-            local f = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextOrder()}, page)
+        function T:List()
+            local c = cur or newCard("", false)
+            c.est = c.est + 110
+            local f = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextOrder()}, c.body)
             make("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, f)
-            return track(f)
+            return f
         end
 
-        function T:Raw(h)
-            return row(h)
-        end
-
+        function T:Raw(h) return row(h) end
         function T:Lbl(parent, text, size, pos) return lbl(parent, text, size, pos) end
         function T:Small(parent, text, x, cb)
-            local b = make("TextButton", {Size = UDim2.fromOffset(34, 20), Position = UDim2.new(1, x, 0.5, -10), BackgroundColor3 = C.Item2,
-                Text = text, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0}, parent)
-            corner(b, 5)
-            b.MouseEnter:Connect(function() tw(b, {BackgroundColor3 = C.Accent}, 0.1) end)
-            b.MouseLeave:Connect(function() tw(b, {BackgroundColor3 = C.Item2}, 0.1) end)
+            local b = make("TextButton", {Size = UDim2.fromOffset(30, 18), Position = UDim2.new(1, x, 0.5, -9), BackgroundColor3 = C.Item,
+                Text = text, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0}, parent)
+            corner(b, 2)
+            local st = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
+            b.MouseEnter:Connect(function() st.Color = C.Accent b.TextColor3 = C.Accent end)
+            b.MouseLeave:Connect(function() st.Color = C.Border b.TextColor3 = C.Text end)
             b.MouseButton1Click:Connect(cb)
         end
         return T
@@ -859,9 +830,9 @@ local function newObj()
     for i = 1, 14 do d.Skel[i] = draw("Line", {Visible = false}) end
     d.Box = draw("Square", {Filled = false, Visible = false})
     d.Fill = draw("Square", {Filled = true, Transparency = 0.25, Visible = false})
-    d.Name = draw("Text", {Center = true, Outline = true, Visible = false})
-    d.Info = draw("Text", {Center = true, Outline = true, Visible = false})
-    d.Tool = draw("Text", {Center = true, Outline = true, Visible = false})
+    d.Name = draw("Text", {Center = false, Outline = true, Visible = false})
+    d.Info = draw("Text", {Center = false, Outline = true, Visible = false})
+    d.Tool = draw("Text", {Center = false, Outline = true, Visible = false})
     d.HpText = draw("Text", {Outline = true, Visible = false})
     d.HpBg = draw("Line", {Thickness = 4, Color = Color3.new(0, 0, 0), Visible = false})
     d.Hp = draw("Line", {Thickness = 2, Visible = false})
@@ -911,12 +882,12 @@ function X.ensureExt(d)
     x.NameBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.4, Visible = false})
     x.InfoBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.4, Visible = false})
     x.ToolBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.4, Visible = false})
-    for i = 1, 7 do x.Lines[i] = draw("Text", {Center = true, Outline = true, Visible = false}) end
+    for i = 1, 7 do x.Lines[i] = draw("Text", {Center = false, Outline = true, Visible = false}) end
     x.Look = draw("Line", {Visible = false})
     pcall(function() x.Arrow = draw("Triangle", {Filled = true, Visible = false}) end)
-    x.ArrowTxt = draw("Text", {Center = true, Outline = true, Visible = false})
+    x.ArrowTxt = draw("Text", {Center = false, Outline = true, Visible = false})
     pcall(function()
-        x.BoxOut.ZIndex = 1 x.CardBg.ZIndex = 2 x.CardBar.ZIndex = 3 x.CardBorder.ZIndex = 3
+        x.BoxOut.ZIndex = 1 d.Box.ZIndex = 2 x.CardBg.ZIndex = 2 x.CardBar.ZIndex = 3 x.CardBorder.ZIndex = 3
         x.NameBg.ZIndex = 2 x.InfoBg.ZIndex = 2 x.ToolBg.ZIndex = 2
         d.Name.ZIndex = 4 d.Info.ZIndex = 4 d.Tool.ZIndex = 4
         for _, t in ipairs(x.Lines) do t.ZIndex = 4 end
@@ -962,13 +933,46 @@ function X.drawArrow(d, pos, col, dist, pulse)
     x.ArrowTxt.Color = Color3.new(1, 1, 1) x.ArrowTxt.Position = pt - dir * 26 - Vector2.new(0, 6) x.ArrowTxt.Visible = true
 end
 
+--// helper teks Drawing: JANGAN bergantung ke Center (beberapa executor mengabaikannya -> teks geser ke kanan keluar kartu).
+--// Posisi kiri dihitung manual dari lebar teks. txtW mengembalikan (lebar utk kotak, lebar teks utk posisi).
+function X.cut(s, n)
+    s = tostring(s)
+    if #s > n then return s:sub(1, n - 2) .. ".." end
+    return s
+end
+function X.txtW(obj, text, size)
+    obj.Text = text obj.Size = size
+    local okb, bw = pcall(function() return obj.TextBounds.X end)
+    local est = #text * size * 0.56
+    if okb and bw and bw > 0 then return math.max(bw, est * 0.9), bw end
+    return est, est
+end
+function X.putTxt(obj, text, size, col, cx, y)
+    local wb, wt = X.txtW(obj, text, size)
+    obj.Color = col
+    obj.Position = Vector2.new(cx - wt / 2, y)
+    return wb
+end
+
 --// render utama. ex (opsional): {name, sub, subCol, lines = {{teks, warna}}, weapon, weaponCol, threat 0-2, arrow, cham, head, look, speedText, vis}
 local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar, ex)
     ex = ex or {}
     local now = tick()
-    local pulse = (cfg.Pulse ~= false and (ex.threat or 0) > 0) and (0.5 + 0.5 * math.sin(now * ((ex.threat or 0) >= 2 and 14 or 7))) or 0
+    local thr = ex.threat or 0
+    local pulse = (cfg.Pulse ~= false and thr > 0) and (0.5 + 0.5 * math.sin(now * (thr >= 2 and 14 or 7))) or 0
     local pts, x1, y1, x2, y2 = project(cf, size)
     local vp = Camera.ViewportSize
+    -- kotak 2D asli: tegak, lebar tetap dari tinggi kepala-kaki (bukan bounding 3D yang melebar kalau badan berputar)
+    if pts and cfg.Box2D and isChar then
+        local hh = size.Y / 2
+        local tp = Camera:WorldToViewportPoint(cf.Position + Vector3.new(0, hh, 0))
+        local bp = Camera:WorldToViewportPoint(cf.Position - Vector3.new(0, hh, 0))
+        if tp.Z > 0 and bp.Z > 0 then
+            local hgt = math.abs(bp.Y - tp.Y)
+            local mx = (tp.X + bp.X) / 2
+            x1, x2, y1, y2 = mx - hgt * 0.26, mx + hgt * 0.26, math.min(tp.Y, bp.Y), math.max(tp.Y, bp.Y)
+        end
+    end
     local off = (not pts) or x2 < 0 or x1 > vp.X or y2 < 0 or y1 > vp.Y
     if off then
         local wantArrow = cfg.Arrow ~= false and ex.arrow and dist <= G.ArrowRange
@@ -986,6 +990,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     local x = X.ensureExt(d)
     if x.Arrow then x.Arrow.Visible = false end
     x.ArrowTxt.Visible = false
+    local plain = cfg.Plain and true or false
     local th, ts = G.Thickness + (dist < 45 and 1 or 0), G.TextSize
     local w, h = x2 - x1, y2 - y1
     local cx = (x1 + x2) / 2
@@ -998,17 +1003,14 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         l.Visible = vis
         if vis then l.From = a l.To = b l.Color = bcol l.Thickness = th l.Transparency = X.EDGE_ALPHA[i] end
     end
-    -- 2D box (dgn outline hitam) atau corner box
-    local combo = cfg.BoxCombo and cfg.Box2D
-    local cornerOn = cfg.Corner and (combo or not cfg.Box2D)
-    d.Box.Visible = cfg.Box2D
+    -- kotak 2D klasik: outline hitam di bawah, garis warna di atas (ZIndex diatur di ensureExt)
+    d.Box.Visible = cfg.Box2D and true or false
     x.BoxOut.Visible = cfg.Box2D and cfg.Outline ~= false
     if cfg.Box2D then
-        -- gaya Box: kotak tipis redup + sudut tebal terang + outline hitam, isi sangat transparan
-        d.Box.Position = Vector2.new(x1, y1) d.Box.Size = Vector2.new(w, h) d.Box.Color = bcol
-        d.Box.Thickness = combo and 1 or th d.Box.Transparency = combo and 0.55 or 1
-        x.BoxOut.Position = Vector2.new(x1, y1) x.BoxOut.Size = Vector2.new(w, h) x.BoxOut.Thickness = (combo and 1 or th) + 2
+        d.Box.Position = Vector2.new(x1, y1) d.Box.Size = Vector2.new(w, h) d.Box.Color = bcol d.Box.Thickness = th d.Box.Transparency = 1
+        x.BoxOut.Position = Vector2.new(x1, y1) x.BoxOut.Size = Vector2.new(w, h) x.BoxOut.Thickness = th + 2
     end
+    local cornerOn = cfg.Corner and not cfg.Box2D
     local cl = math.clamp(math.min(w, h) * 0.28, 4, 32)
     local cs = {
         {x1, y1, x1 + cl, y1}, {x1, y1, x1, y1 + cl}, {x2, y1, x2 - cl, y1}, {x2, y1, x2, y1 + cl},
@@ -1018,61 +1020,64 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         l.Visible = cornerOn
         if cornerOn then l.From = Vector2.new(cs[i][1], cs[i][2]) l.To = Vector2.new(cs[i][3], cs[i][4]) l.Color = bcol l.Thickness = th + 0.5 end
     end
-    d.Fill.Visible = cfg.Fill or (pulse > 0 and (ex.threat or 0) >= 2)
+    d.Fill.Visible = cfg.Fill or (pulse > 0 and thr >= 2)
     if d.Fill.Visible then d.Fill.Position = Vector2.new(x1, y1) d.Fill.Size = Vector2.new(w, h) d.Fill.Color = col d.Fill.Transparency = cfg.Fill and (cfg.FillAlpha or 0.25) or (0.08 + 0.22 * pulse) end
 
-    -- kartu nama: panel gelap + aksen warna + baris-baris badge
-    local flush = cfg.BoxCombo and cfg.Box2D
-    local useCard = cfg.Name and ex.name and (cfg.Card or flush)
+    -- kartu nama: panel gelap + aksen warna + baris-baris badge (teks dipusatkan manual, lebar kartu = teks terlebar + padding)
+    local useCard = cfg.Name and ex.name and cfg.Card and not plain
     d.Name.Visible = cfg.Name and not useCard
     for _, t in ipairs(x.Lines) do t.Visible = false end
     x.CardBg.Visible = false x.CardBar.Visible = false
     x.CardBorder.Visible = false x.NameBg.Visible = false x.InfoBg.Visible = false x.ToolBg.Visible = false
     if useCard then
-        local rows = {{ex.name, Color3.new(1, 1, 1), ts + 1}}
-        if ex.sub then rows[#rows + 1] = {ex.sub, ex.subCol or Color3.fromRGB(190, 190, 200), ts - 2} end
+        local rows = {{X.cut(ex.name, 30), Color3.new(1, 1, 1), ts + 1}}
+        if ex.sub then rows[#rows + 1] = {X.cut(ex.sub, 38), ex.subCol or Color3.fromRGB(190, 190, 200), ts - 2} end
         local maxLn = dist > 140 and 1 or (dist > 70 and 3 or 4)
-        if flush then maxLn = math.min(maxLn, 1) end
         for li, ln in ipairs(ex.lines or {}) do
             if li > maxLn then break end
-            rows[#rows + 1] = {ln[1], ln[2], ts - 1}
+            rows[#rows + 1] = {X.cut(ln[1], 38), ln[2], ts - 1}
         end
         local nrows = math.min(#rows, #x.Lines)
         local maxW, total = 0, 4
         for i = 1, nrows do
             local r, t = rows[i], x.Lines[i]
-            t.Text = r[1] t.Size = r[3] t.Color = r[2]
-            local okb, bw = pcall(function() return t.TextBounds.X end)
-            r.w = (okb and bw and bw > 0) and bw or (#r[1] * r[3] * 0.52)
-            if r.w > maxW then maxW = r.w end
+            t.Color = r[2]
+            local wb, wt = X.txtW(t, r[1], r[3])
+            r.wt = wt
+            if wb > maxW then maxW = wb end
             total = total + r[3] + 1
         end
-        local cw = flush and math.max(w, maxW + 14) or (maxW + 14)
-        local top = flush and math.max(2, y1 - total - 1) or math.max(2, y1 - 4 - total)
+        local cw = maxW + 20
+        local top = math.max(2, y1 - 4 - total)
         x.CardBg.Position = Vector2.new(cx - cw / 2, top) x.CardBg.Size = Vector2.new(cw, total) x.CardBg.Transparency = 0.3 x.CardBg.Visible = true
         x.CardBorder.Position = Vector2.new(cx - cw / 2, top) x.CardBorder.Size = Vector2.new(cw, total) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.55 x.CardBorder.Visible = true
         x.CardBar.Position = Vector2.new(cx - cw / 2, top) x.CardBar.Size = Vector2.new(3, total) x.CardBar.Color = bcol x.CardBar.Visible = true
         local yy = top + 2
         for i = 1, nrows do
             local t = x.Lines[i]
-            t.Position = Vector2.new(cx + 1, yy) t.Visible = true
+            t.Position = Vector2.new(cx - rows[i].wt / 2 + 1.5, yy) t.Visible = true
             yy = yy + rows[i][3] + 1
         end
     elseif cfg.Name then
-        d.Name.Text = nameText d.Name.Size = ts d.Name.Color = Color3.new(1, 1, 1) d.Name.Position = Vector2.new(cx, y1 - ts - 5)
-        local okn, nw = pcall(function() return d.Name.TextBounds.X end)
-        nw = (okn and nw and nw > 0) and nw or (#nameText * ts * 0.52)
-        x.NameBg.Position = Vector2.new(cx - nw / 2 - 4, y1 - ts - 6) x.NameBg.Size = Vector2.new(nw + 8, ts + 3) x.NameBg.Visible = true
+        local nm = X.cut(nameText, 46)
+        local nw = X.putTxt(d.Name, nm, ts, Color3.new(1, 1, 1), cx, y1 - ts - 5)
+        if plain then
+            x.NameBg.Visible = false
+        else
+            x.NameBg.Position = Vector2.new(cx - nw / 2 - 4, y1 - ts - 6) x.NameBg.Size = Vector2.new(nw + 8, ts + 3) x.NameBg.Visible = true
+        end
     end
 
     -- baris bawah: jarak + kecepatan, lalu senjata
     local below = y2 + 3
     local function pill(bg, obj, text, size, color)
-        obj.Text = text obj.Size = size obj.Color = color
-        local okb, bw = pcall(function() return obj.TextBounds.X end)
-        local pw = (okb and bw and bw > 0) and bw or (#text * size * 0.52)
-        bg.Position = Vector2.new(cx - pw / 2 - 4, below - 1) bg.Size = Vector2.new(pw + 8, size + 3) bg.Visible = true
-        obj.Position = Vector2.new(cx, below)
+        text = X.cut(text, 46)
+        local wb = X.putTxt(obj, text, size, color, cx, below)
+        if plain then
+            bg.Visible = false
+        else
+            bg.Position = Vector2.new(cx - wb / 2 - 4, below - 1) bg.Size = Vector2.new(wb + 8, size + 3) bg.Visible = true
+        end
         below = below + size + 4
     end
     d.Info.Visible = cfg.Distance
@@ -1092,19 +1097,21 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         pill(x.ToolBg, d.Tool, wt, ts - 1, ex.weaponCol or Color3.fromRGB(255, 220, 120))
     end
 
+    -- health bar NEMPEL di sisi kiri kotak (bukan terpisah): latar hitam 5px + isi 3px tepat di samping outline kotak
     local showHp = cfg.Health and hum
     d.HpBg.Visible = showHp and true or false
     d.Hp.Visible = showHp and true or false
     d.HpText.Visible = (showHp and cfg.HealthText) and true or false
     if showHp then
         local pct = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-        local bx = x1 - 6
-        d.HpBg.From = Vector2.new(bx, y2 + 1) d.HpBg.To = Vector2.new(bx, y1 - 1)
+        local bx = x1 - 4
+        d.HpBg.Thickness = 5 d.Hp.Thickness = 3
+        d.HpBg.From = Vector2.new(bx, y2 + 1.5) d.HpBg.To = Vector2.new(bx, y1 - 1.5)
         d.Hp.From = Vector2.new(bx, y2) d.Hp.To = Vector2.new(bx, y2 - h * pct)
         d.Hp.Color = Color3.fromRGB(255, 40, 40):Lerp(Color3.fromRGB(60, 255, 110), pct)
         if cfg.HealthText then
-            d.HpText.Text = tostring(math.floor(hum.Health)) d.HpText.Size = ts - 3
-            d.HpText.Color = Color3.new(1, 1, 1) d.HpText.Position = Vector2.new(bx - 22, y1 + h * (1 - pct) - 4)
+            local _, hw = X.txtW(d.HpText, tostring(math.floor(hum.Health)), ts - 3)
+            d.HpText.Color = Color3.new(1, 1, 1) d.HpText.Position = Vector2.new(bx - 5 - hw, y1 + h * (1 - pct) - 4)
         end
     end
     d.Tracer.Visible = cfg.Tracer
@@ -2114,11 +2121,13 @@ end
 local function frame(dt)
     Camera = Workspace.CurrentCamera
     fps = fps + ((1 / math.max(dt, 0.001)) - fps) * 0.1
+    X.fps = fps
     local camPos = Camera.CFrame.Position
     local rainbow = G.Rainbow and Color3.fromHSV(tick() % 5 / 5, 1, 1) or nil
     local now = tick()
 
     local cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
+    local tcnt = {SWAT = 0, K9 = 0, HWY = 0, SHERIFF = 0, POLICE = 0, OTHER = 0}
     local CL = X.COL
     X.occ, X.occNew = X.occNew or {}, {}
     X.refreshCarCache(now)
@@ -2131,9 +2140,12 @@ local function frame(dt)
         local cfg = S.Player
         if not (G.Enabled and cfg.Enabled and hrp and hum and hum.Health > 0) then hide(d) continue end
         if G.TeamCheck and plr.Team and plr.Team == LP.Team then hide(d) continue end
+        local tm = X.teamOf(plr)
+        tcnt[tm.key] = tcnt[tm.key] + 1
+        if not X.teamShown(tm.key) then hide(d) continue end
         local dist = (camPos - hrp.Position).Magnitude
         if dist > G.MaxDistance then hide(d) continue end
-        local col = rainbow or ((G.TeamColor and plr.Team) and plr.TeamColor.Color or cfg.Color)
+        local col = rainbow or (G.TeamColor and tm.col or cfg.Color)
         local rank = X.rankOf(plr)
         local seatPart = hum.SeatPart
         if seatPart then
@@ -2146,7 +2158,16 @@ local function frame(dt)
         end
         local ex = {head = ch:FindFirstChild("Head"), look = true, name = plr.DisplayName}
         local teamN = plr.Team and plr.Team.Name
-        if rank or teamN then ex.sub = rank and (teamN and (rank .. " · " .. teamN) or rank) or teamN ex.subCol = plr.Team and plr.TeamColor.Color or CL.grey end
+        local unitTxt = plr:GetAttribute("Unit")
+        local sp = {}
+        if G.TeamBadge and tm.key ~= "OTHER" then
+            sp[#sp + 1] = tm.label
+            if tm.key == "SWAT" or tm.key == "K9" then sp[#sp + 1] = tm.baseLabel end
+        elseif teamN then sp[#sp + 1] = teamN end
+        if rank then table.insert(sp, 1, rank) end
+        if unitTxt and unitTxt ~= "" and tm.key ~= "SWAT" and tm.key ~= "K9" then sp[#sp + 1] = tostring(unitTxt) end
+        if plr:GetAttribute("NeedBackup") then sp[#sp + 1] = "BACKUP!" end
+        if #sp > 0 then ex.sub = table.concat(sp, " · ") ex.subCol = tm.col end
         local lines = {}
         if plr.Name ~= plr.DisplayName then lines[#lines + 1] = {"@" .. plr.Name, CL.grey} end
         if seatPart then
@@ -2327,6 +2348,7 @@ local function frame(dt)
         end
     end
     X.threatN = cnt.armed + cnt.shooting + cnt.stolen + cnt.bolo
+    X.cnt, X.tcnt = cnt, tcnt
     X.drawHud(cnt)
     updateRadar()
     drawEvidence(camPos)
@@ -2397,61 +2419,6 @@ local function tpPos(pos)
     r.AssemblyLinearVelocity = Vector3.zero
     r.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
     return true
-end
---// Lokasi kejadian: posisi call hanya ada saat runtime -> dicek dari beberapa sumber, ambil yg terdekat
-function X.incidentPos()
-    local r = myRoot()
-    local origin = r and r.Position or Vector3.zero
-    local best, bd, why
-    local function offer(pos, tag)
-        if not pos or pos.Magnitude < 1 then return end
-        local d = (pos - origin).Magnitude
-        if d < 25 then return end
-        if not bd or d < bd then best, bd, why = pos, d, tag end
-    end
-    local function offerObj(o, tag)
-        local ok, cf = pcall(o.GetPivot, o)
-        if ok then offer(cf.Position, tag) end
-    end
-    local roots = {LP, LP.Character, ReplicatedStorage:FindFirstChild("IncidentState")}
-    for _, s in ipairs(roots) do
-        if s then
-            local objs = {s}
-            if s.Name == "IncidentState" then for _, c in ipairs(s:GetChildren()) do objs[#objs + 1] = c end end
-            for _, o in ipairs(objs) do
-                local ok, at = pcall(o.GetAttributes, o)
-                if ok then
-                    for k, v in pairs(at) do
-                        local nk = tostring(k):lower()
-                        if nk:find("pos") or nk:find("loc") or nk:find("target") or nk:find("scene") or nk:find("call") or nk:find("waypoint") then
-                            offer(X.vecOf(v), "attr:" .. tostring(k))
-                        end
-                    end
-                end
-                for _, c in ipairs(o:GetChildren()) do
-                    if c:IsA("Vector3Value") then offer(c.Value, "val:" .. c.Name)
-                    elseif c:IsA("CFrameValue") then offer(c.Value.Position, "val:" .. c.Name) end
-                end
-            end
-        end
-    end
-    for _, n in ipairs({"CallProps", "TowScenes", "PlungeCallCars", "PlungeCallPeople", "TeeterCallCars", "HighwayEndCars", "K9Units"}) do
-        local f = Workspace:FindFirstChild(n)
-        if f then for _, c in ipairs(f:GetChildren()) do offerObj(c, n) end end
-    end
-    for m in pairs(Evs) do if m.Parent then offerObj(m, "evidence") end end
-    for _, d in ipairs(Workspace:GetDescendants()) do
-        if d:IsA("BillboardGui") or d:IsA("Beam") or d:IsA("Attachment") then
-            local n = d.Name:lower()
-            if n:find("objective") or n:find("incident") or n:find("callmarker") or n:find("waypoint") or n:find("destination") then
-                local par = d.Parent
-                if d:IsA("Attachment") then offer(d.WorldPosition, d.Name)
-                elseif par and par:IsA("BasePart") then offer(par.Position, d.Name)
-                elseif par and par:IsA("Model") then offerObj(par, d.Name) end
-            end
-        end
-    end
-    return best, why
 end
 local function tpPlayer(p)
     local h = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -2633,14 +2600,8 @@ local function getPing()
     local ok, v = pcall(function() return X.Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
     return ok and (math.floor(v) .. " ms") or "-"
 end
-task.spawn(function()
-    while running do
-        task.wait(1)
-        if X.titleLbl and X.titleLbl.Parent then
-            X.titleLbl.Text = string.format('DRAXX  <font size="11" color="rgb(140,140,165)">v5.5  |  %d fps  |  %s</font>', math.floor(fps + 0.5), getPing())
-        end
-    end
-end)
+X.GI, X.getPing = GI, getPing
+
 local function fmtTime(s)
     s = math.floor(s)
     return string.format("%02d:%02d:%02d", math.floor(s / 3600), math.floor(s % 3600 / 60), s % 60)
@@ -2691,7 +2652,7 @@ local function buildCharTab(T, cfg, title, npc)
     T:Section(title)
     T:Toggle("Enable", cfg, "Enabled")
     T:Segment("Gaya ESP (pilih satu)", cfg, "Style", {"Box", "Biasa", "Modern"}, function() X.applyStyle(cfg) end)
-    T:Note("Box = kotak 2D simpel | Biasa = 3D box + teks klasik | Modern = corner box + kartu nama + badge + panah ancaman", 40)
+    T:Note("Box = kotak 2D + health bar nempel | Biasa = 3D box + teks klasik | Modern = corner box + kartu nama + badge + panah ancaman", 40)
     if npc then
         T:Toggle("Hide Dead NPC", cfg, "HideDead")
         T:Toggle("Tandai NPC bersenjata", cfg, "ShowArmed")
@@ -2700,6 +2661,13 @@ local function buildCharTab(T, cfg, title, npc)
         T:Input("Keyword NPC", G, "NpcKeywords", function(v) npcKw = parseKw(v) task.spawn(scan) end)
     else
         T:Toggle("Warna hijau kalau terlihat", cfg, "VisCheck")
+        T:Section("Team (SWAT / K9 / Highway / Police / Sheriff)")
+        T:Toggle("Badge team + rank di kartu", G, "TeamBadge")
+        T:Toggle("Warna sesuai team", G, "TeamColor")
+        T:Toggle("Tampilkan SWAT", G, "Tf_SWAT") T:Toggle("Tampilkan K9", G, "Tf_K9")
+        T:Toggle("Tampilkan Highway Patrol", G, "Tf_HWY") T:Toggle("Tampilkan Sheriff", G, "Tf_SHERIFF")
+        T:Toggle("Tampilkan Police", G, "Tf_POLICE") T:Toggle("Tampilkan Sipil / lain", G, "Tf_OTHER")
+        T:Note("SWAT dibaca dari atribut Unit / part Swat_* di karakter, K9 dari atribut Unit, sisanya dari Team + atribut Agency (MBPD / MDSO / FHP).", 52)
     end
     T:Section("Info")
     T:Toggle("Name", cfg, "Name") T:Toggle("Health Bar", cfg, "Health") T:Toggle("Health Text", cfg, "HealthText")
@@ -2761,86 +2729,57 @@ local function debugNPC()
     print(out)
 end
 
---// Daftar lokasi (nama diambil dari scan DB 2026-12-06: tempat call / HQ / area) + lokasi live dari objek call
---// Call aktif dibaca dari MDT.Terminal.Screen.Content.Work.CALLS.List (Call*, tiap entri: Title / Place / State / Units)
-function X.mdtCalls()
-    local out = {}
-    local l = LP.PlayerGui:FindFirstChild("MDT")
-    for _, nm in ipairs({"Terminal", "Screen", "Content", "Work", "CALLS", "List"}) do l = l and l:FindFirstChild(nm) end
-    if not l then return out end
-    for _, c in ipairs(l:GetChildren()) do
-        if c:IsA("Frame") and c.Name:match("^Call%d*$") then
-            local function tx(n) local o = c:FindFirstChild(n) return o and o:IsA("TextLabel") and o.Text or "" end
-            local place = tx("Place")
-            if place ~= "" then out[#out + 1] = {title = tx("Title"), place = place, state = tx("State"), units = tx("Units")} end
-        end
-    end
-    return out
+--// ===== DETEKSI TEAM / UNIT (dari database game) =====
+--// Team Roblox: "Miami Beach Police" (MBPD), "Miami-Dade Sheriff" (MDSO), "Highway Patrol" (FHP).
+--// Atribut Player: Agency (MBPD/MDSO/FHP), Unit (mis. SWAT/K9), Rank, DutyStatus. Karakter SWAT punya part Swat_* (Swat_Armor, Swat_Rank).
+X.TEAMS = {
+    SWAT = {label = "SWAT", col = Color3.fromRGB(255, 150, 30)},
+    K9 = {label = "K9", col = Color3.fromRGB(190, 120, 255)},
+    HWY = {label = "HIGHWAY", col = Color3.fromRGB(255, 205, 70)},
+    SHERIFF = {label = "SHERIFF", col = Color3.fromRGB(60, 210, 130)},
+    POLICE = {label = "POLICE", col = Color3.fromRGB(80, 160, 255)},
+    OTHER = {label = "SIPIL", col = Color3.fromRGB(190, 190, 190)},
+}
+X.TORDER = {"SWAT", "K9", "HWY", "SHERIFF", "POLICE", "OTHER"}
+X.tcache = setmetatable({}, {__mode = "k"})
+function X.teamOf(plr)
+    local c = X.tcache[plr]
+    local now = tick()
+    if c and now - c.t < 1.5 then return c.v end
+    local base = "OTHER"
+    local tn = plr.Team and plr.Team.Name:lower() or ""
+    local ag = tostring(plr:GetAttribute("Agency") or ""):upper()
+    local unit = tostring(plr:GetAttribute("Unit") or ""):upper()
+    if tn:find("highway") or tn:find("trooper") or ag == "FHP" then base = "HWY"
+    elseif tn:find("sheriff") or ag == "MDSO" then base = "SHERIFF"
+    elseif tn:find("police") or ag == "MBPD" then base = "POLICE" end
+    local key = base
+    local ch = plr.Character
+    if unit:find("SWAT", 1, true) or (ch and (ch:FindFirstChild("Swat_Armor") or ch:FindFirstChild("Swat_Rank", true))) then key = "SWAT"
+    elseif unit:find("K9", 1, true) or unit:find("K-9", 1, true) or unit:find("CANINE", 1, true) then key = "K9" end
+    local info = X.TEAMS[key]
+    local v = {key = key, base = base, label = info.label, col = info.col, baseLabel = X.TEAMS[base].label}
+    X.tcache[plr] = {t = now, v = v}
+    return v
 end
-function X.cleanPlace(t)
-    t = (t or ""):gsub("<[^>]+>", ""):gsub("%s+[%d%.,]+%s*[MmFf][IiTt]%s*$", "")
-    return (t:gsub("^%s+", ""):gsub("%s+$", ""))
+--// filter tampil per team (G.Tf_<KEY>)
+function X.teamShown(key)
+    return G["Tf_" .. key] ~= false
 end
---// Landmark (nama + koordinat x,z) dari ReplicatedStorage.MapPlusLive.Landmarks (JSON)
-function X.landmarks()
-    local out = {}
-    local sv = ReplicatedStorage:FindFirstChild("MapPlusLive")
-    sv = sv and sv:FindFirstChild("Landmarks")
-    if not (sv and sv:IsA("StringValue")) then return out end
-    local ok, arr = pcall(function() return X.HttpService:JSONDecode(sv.Value) end)
-    if ok and type(arr) == "table" then
-        for _, it in ipairs(arr) do
-            if type(it) == "table" and it.n and it.x and it.z then out[#out + 1] = {n = it.n, x = it.x, z = it.z, k = it.k} end
-        end
-    end
-    table.sort(out, function(a, b) return a.n < b.n end)
-    return out
-end
-function X.groundAt(x, z)
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {LP.Character}
-    for _, y0 in ipairs({40, 400}) do
-        local res = Workspace:Raycast(Vector3.new(x, y0, z), Vector3.new(0, -1200, 0), params)
-        if res then return res.Position end
-    end
-    return Vector3.new(x, 10, z)
-end
---// cari posisi sebuah nama tempat: landmark persis -> landmark mengandung -> model Workspace (2 level) tak peduli huruf besar/kecil
-function X.resolvePlace(text)
-    local name = X.cleanPlace(text):lower()
-    if name == "" then return nil end
-    local lms = X.landmarks()
-    for _, l in ipairs(lms) do if l.n:lower() == name then return X.groundAt(l.x, l.z), "landmark" end end
-    for _, l in ipairs(lms) do
-        local ln = l.n:lower()
-        if ln:find(name, 1, true) or name:find(ln, 1, true) then return X.groundAt(l.x, l.z), "landmark~" end
-    end
-    local function scan(par, depth)
-        for _, c in ipairs(par:GetChildren()) do
-            if (c:IsA("Model") or c:IsA("Folder")) then
-                local cn = c.Name:lower()
-                if cn == name or (#name >= 6 and cn:find(name, 1, true)) then return c end
-                if depth < 2 then local r = scan(c, depth + 1) if r then return r end end
-            end
-        end
-    end
-    local inst = scan(Workspace, 0)
-    if inst then return X.placePos(inst), "workspace" end
-end
---// target pursuit: BillboardGui PursuitSuspect di PlayerGui punya Adornee = suspek yg dikejar
-function X.pursuitTarget()
-    for _, g in ipairs(LP.PlayerGui:GetChildren()) do
-        if g:IsA("BillboardGui") and g.Name:find("PursuitSuspect", 1, true) and g.Enabled then
-            local a = g.Adornee
-            if a and a:IsDescendantOf(Workspace) then
-                local m = a:IsA("Model") and a or a:FindFirstAncestorOfClass("Model")
-                local pos = a:IsA("BasePart") and a.Position or (m and select(2, pcall(m.GetPivot, m)) and m:GetPivot().Position)
-                if pos then return m or a, pos end
-            end
-        end
-    end
-end
+
+--// ===== LOKASI KEJADIAN =====
+--// BUG LAMA: 'ReplicatedStorage' tidak pernah dideklarasikan (nil) -> X.landmarks() error di dalam handler tombol TP, jadi klik TP
+--// diam saja (tidak pindah, tidak ada notif). Sekarang pakai X.RS.
+--// Deteksi OTOMATIS (tanpa harus buka MDT), digabung dari beberapa sumber, di-refresh tiap 3 detik:
+--//  CALL  = baris call di MDT (kalau panel ada; di-cache 90 dtk setelah MDT ditutup)
+--//  LIVE  = objek call di Workspace (CallProps, TowScenes, PlungeCall*, TeeterCallCars, HighwayEndCars)
+--//  MARK  = marker BillboardGui di PlayerGui yg punya Adornee (pola yg sama dgn PursuitSuspect)
+--//  STATE = ReplicatedStorage.IncidentState + atribut/value berisi posisi
+--//  FEED  = event RemoteEvent dispatch/call/incident/radio dll yang masuk (cuma didengar, tidak dikirim apa-apa)
+--//  PURS  = suspek pursuit yang lagi ditandai game
+X.Inc = {list = {}, sig = "", seen = {}, feed = {}, placeCache = {}, hookedR = {}, log = {}, busy = false}
+X.LOC = {q = ""}
+X.LIVE = {"CallProps", "TowScenes", "PlungeCallCars", "PlungeCallPeople", "TeeterCallCars", "HighwayEndCars"}
 X.PLACES = {
     {"Sarasota PD HQ", "Sarasota PD Headquarters"}, {"FHP HQ (Highway Patrol)", "FHP HQ Draft B"},
     {"Police Marine Unit", "Police Marine Unit"}, {"Motor Pool", "Motor Pool"},
@@ -2852,7 +2791,49 @@ X.PLACES = {
     {"Dade County Courthouse", "Dade County Courthouse"}, {"Courthouse Square", "Courthouse Square"},
     {"Proa Residences", "Proa Residences"}, {"The Altura", "The Altura"}, {"Torre Nueve", "Torre Nueve"},
 }
-X.LIVE = {"Scenes", "CallProps", "TowScenes", "PlungeCallCars", "PlungeCallPeople", "TeeterCallCars", "HighwayEndCars", "K9Units"}
+
+function X.cleanPlace(t)
+    t = (t or ""):gsub("<[^>]+>", ""):gsub("%s+[%d%.,]+%s*[MmFf][IiTt]%s*$", "")
+    return (t:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+function X.instPos(o)
+    if typeof(o) ~= "Instance" then return nil end
+    if o:IsA("Attachment") then return o.WorldPosition end
+    if o:IsA("BasePart") then return o.Position end
+    if o:IsA("Model") then local ok, cf = pcall(o.GetPivot, o) return ok and cf.Position or nil end
+    if o:IsA("Tool") then local h = o:FindFirstChild("Handle") return h and h.Position end
+end
+--// Landmark (nama + koordinat x,z) dari ReplicatedStorage.MapPlusLive.Landmarks (JSON), di-cache 20 dtk
+function X.landmarks()
+    local I = X.Inc
+    if I.lm and tick() - I.lmT < 20 then return I.lm end
+    local out = {}
+    local sv = X.RS:FindFirstChild("MapPlusLive")
+    sv = sv and sv:FindFirstChild("Landmarks")
+    if sv and sv:IsA("StringValue") then
+        local ok, arr = pcall(function() return X.HttpService:JSONDecode(sv.Value) end)
+        if ok and type(arr) == "table" then
+            for _, it in ipairs(arr) do
+                if type(it) == "table" and it.n and it.x and it.z then out[#out + 1] = {n = it.n, x = it.x, z = it.z, k = it.k} end
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.n < b.n end)
+    I.lm, I.lmT = out, tick()
+    return out
+end
+--// tanah di (x,z): minta streaming dulu (kalau StreamingEnabled) biar raycast ketemu, baru turun dari atas
+function X.groundAt(x, z)
+    if Workspace.StreamingEnabled then pcall(function() LP:RequestStreamAroundAsync(Vector3.new(x, 50, z), 1.5) end) end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {LP.Character}
+    for _, y0 in ipairs({60, 400}) do
+        local res = Workspace:Raycast(Vector3.new(x, y0, z), Vector3.new(0, -1200, 0), params)
+        if res then return res.Position + Vector3.new(0, 1, 0) end
+    end
+    return Vector3.new(x, 12, z)
+end
 function X.placePos(inst)
     local ok, cf, size = pcall(inst.GetBoundingBox, inst)
     if not ok then
@@ -2866,97 +2847,472 @@ function X.placePos(inst)
     local res = Workspace:Raycast(base + Vector3.new(0, 80, 0), Vector3.new(0, -160, 0), params)
     return res and res.Position or (base + Vector3.new(0, 2, 0))
 end
-function X.liveList()
-    local out = {}
-    for _, fn in ipairs(X.LIVE) do
-        local f = Workspace:FindFirstChild(fn)
-        if f then
-            for _, c in ipairs(f:GetChildren()) do
-                if c:IsA("Model") or c:IsA("BasePart") then out[#out + 1] = {fn .. " / " .. c.Name, c} end
+--// indeks nama Model/Folder di Workspace (semua kedalaman), di-cache 30 dtk, dibangun bertahap biar tidak lag
+function X.nameIndex()
+    local I = X.Inc
+    if I.idx and tick() - I.idxT < 30 then return I.idx end
+    local idx, n = {}, 0
+    for _, o in ipairs(Workspace:GetDescendants()) do
+        n = n + 1
+        if n % 2500 == 0 then task.wait() end
+        if o:IsA("Model") or o:IsA("Folder") then
+            local k = o.Name:lower()
+            if #k >= 4 and not idx[k] then idx[k] = o end
+        end
+    end
+    I.idx, I.idxT = idx, tick()
+    return idx
+end
+--// nama tempat -> posisi: landmark persis -> landmark mengandung -> daftar PLACES -> indeks Workspace. Hasil di-cache.
+function X.resolvePlace(text)
+    local name = X.cleanPlace(text):lower()
+    if name == "" then return nil end
+    local I = X.Inc
+    local pc = I.placeCache[name]
+    if pc then
+        if pc.pos then return pc.pos, pc.src end
+        if tick() - pc.t < 20 then return nil end
+    end
+    local pos, src
+    local lms = X.landmarks()
+    for _, l in ipairs(lms) do
+        if l.n:lower() == name then pos, src = X.groundAt(l.x, l.z), "landmark" break end
+    end
+    if not pos then
+        for _, l in ipairs(lms) do
+            local ln = l.n:lower()
+            if #ln >= 4 and (ln:find(name, 1, true) or name:find(ln, 1, true)) then pos, src = X.groundAt(l.x, l.z), "landmark~" break end
+        end
+    end
+    if not pos then
+        for _, pl in ipairs(X.PLACES) do
+            if pl[1]:lower() == name or pl[2]:lower() == name then
+                local inst = Workspace:FindFirstChild(pl[2], true)
+                if inst then pos, src = X.placePos(inst), "place" break end
             end
         end
     end
-    local r = myRoot()
-    if r then
-        table.sort(out, function(a, b)
-            local ok1, p1 = pcall(a[2].GetPivot, a[2]) local ok2, p2 = pcall(b[2].GetPivot, b[2])
-            if not (ok1 and ok2) then return false end
-            return (p1.Position - r.Position).Magnitude < (p2.Position - r.Position).Magnitude
-        end)
+    if not pos then
+        local idx = X.nameIndex()
+        local inst = idx[name]
+        if not inst and #name >= 6 then
+            for k, o in pairs(idx) do if k:find(name, 1, true) then inst = o break end end
+        end
+        if inst then pos, src = X.placePos(inst), "workspace" end
+    end
+    I.placeCache[name] = {pos = pos, src = src, t = tick()}
+    return pos, src
+end
+--// ambil posisi dari nilai apa pun (Vector3/CFrame/Instance/tabel {x,y,z}/JSON string)
+function X.posFrom(v, depth)
+    depth = depth or 0
+    local t = typeof(v)
+    if t == "Vector3" then return v end
+    if t == "CFrame" then return v.Position end
+    if t == "Instance" then return X.instPos(v) end
+    if depth > 3 then return nil end
+    if t == "string" then
+        local c = v:sub(1, 1)
+        local sx, sy, sz = v:match("^%s*(%-?[%d%.]+)%s*,%s*(%-?[%d%.]+)%s*,%s*(%-?[%d%.]+)")
+        if sx and #v < 120 then
+            local nx, ny, nz = tonumber(sx), tonumber(sy), tonumber(sz)
+            if nx and ny and nz then return Vector3.new(nx, ny, nz) end
+        end
+        if (c == "{" or c == "[") and #v < 20000 then
+            local ok, d = pcall(function() return X.HttpService:JSONDecode(v) end)
+            if ok then return X.posFrom(d, depth + 1) end
+        end
+    elseif t == "table" then
+        local x, y, z = v.x or v.X, v.y or v.Y, v.z or v.Z
+        if type(x) == "number" and type(z) == "number" then
+            if type(y) == "number" then return Vector3.new(x, y, z) end
+            return X.groundAt(x, z)
+        end
+        if type(v[1]) == "number" and type(v[3]) == "number" then return Vector3.new(v[1], type(v[2]) == "number" and v[2] or 20, v[3]) end
+        for _, k in ipairs({"pos", "position", "Position", "loc", "location", "cf", "target", "at", "where"}) do
+            if v[k] ~= nil then
+                local p = X.posFrom(v[k], depth + 1)
+                if p then return p end
+            end
+        end
+    end
+    return nil
+end
+--// call aktif dari MDT. Jalur cepat MDT.Terminal.Screen.Content.Work.CALLS.List; kalau kosong cari entri Call* di seluruh MDT
+function X.mdtCalls()
+    local out = {}
+    local pg = LP:FindFirstChild("PlayerGui")
+    local mdt = pg and pg:FindFirstChild("MDT")
+    if not mdt then return out end
+    local l = mdt
+    for _, nm in ipairs({"Terminal", "Screen", "Content", "Work", "CALLS", "List"}) do l = l and l:FindFirstChild(nm) end
+    local frames = {}
+    if l then
+        for _, c in ipairs(l:GetChildren()) do
+            if c:IsA("GuiObject") and c.Name:match("^Call%d*$") then frames[#frames + 1] = c end
+        end
+    end
+    if #frames == 0 then
+        for _, c in ipairs(mdt:GetDescendants()) do
+            if c:IsA("GuiObject") and c.Name:match("^Call%d*$") then frames[#frames + 1] = c end
+        end
+    end
+    for _, c in ipairs(frames) do
+        local function tx(n)
+            local o = c:FindFirstChild(n, true)
+            return (o and (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Text) or ""
+        end
+        local place = tx("Place")
+        if place ~= "" then out[#out + 1] = {title = X.cleanPlace(tx("Title")), place = place, state = X.cleanPlace(tx("State")), units = tx("Units")} end
     end
     return out
 end
-X.LOC = {q = ""}
-function X.buildIncidents(T)
-    T:Section("Lokasi Kejadian & Tempat")
-    T:Note("Mobil yg lo kendarai ikut ke-TP. CALL = call aktif dari MDT (buka MDT sekali biar terisi). LIVE = objek call di map. Sisanya landmark kota.", 44)
-    local list
-    local function rebuild()
-        if not list then return end
-        for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
-        local order, q = 0, (X.LOC.q or ""):lower()
-        local function head(text)
-            order = order + 1
-            local h = make("Frame", {Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, LayoutOrder = order}, list)
-            make("TextLabel", {Size = UDim2.new(1, -6, 1, 0), Position = UDim2.fromOffset(4, 0), BackgroundTransparency = 1, Text = text, Font = Enum.Font.GothamBold,
-                TextSize = 10, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, h)
-        end
-        local shown = 0
-        local function row(label, getPos, tag)
-            if q ~= "" and not label:lower():find(q, 1, true) then return end
-            order, shown = order + 1, shown + 1
-            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item, BorderSizePixel = 0, LayoutOrder = order}, list)
-            corner(r, 6)
-            if tag then
-                local tg = make("TextLabel", {Size = UDim2.fromOffset(38, 16), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.Accent, Text = tag,
-                    Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0}, r)
-                corner(tg, 4)
-                reg(function(c) tg.BackgroundColor3 = c end)
+--// target pursuit: BillboardGui PursuitSuspect di PlayerGui punya Adornee = suspek yg dikejar
+function X.pursuitTarget()
+    for _, g in ipairs(LP.PlayerGui:GetChildren()) do
+        if g:IsA("BillboardGui") and g.Name:find("PursuitSuspect", 1, true) and g.Enabled then
+            local a = g.Adornee
+            if a and a:IsDescendantOf(Workspace) then
+                local m = a:IsA("Model") and a or a:FindFirstAncestorOfClass("Model")
+                local pos = X.instPos(m or a)
+                if pos then return m or a, pos end
             end
-            T:Lbl(r, label, UDim2.new(1, tag and -98 or -58, 1, 0), UDim2.fromOffset(tag and 50 or 8, 0))
-            T:Small(r, "TP", -42, function()
-                local pos = getPos()
-                if pos and tpPos(pos) then notify("TP: " .. label) else notify("Lokasi tidak ada / belum ke-load") end
-            end)
         end
-        local calls = X.mdtCalls()
-        head("CALL AKTIF (" .. #calls .. ")")
-        for _, c in ipairs(calls) do
-            local place = c.place
-            row(c.title .. " - " .. X.cleanPlace(place) .. " [" .. c.state .. "]", function()
-                local pos = X.resolvePlace(place)
-                if not pos then notify("Posisi '" .. X.cleanPlace(place) .. "' tak ketemu; pakai TP KE KEJADIAN TERDEKAT") end
-                return pos
-            end, "CALL")
-        end
-        local live = X.liveList()
-        head("LIVE DI MAP (" .. #live .. ")")
-        for _, it in ipairs(live) do
-            local inst = it[2]
-            row(it[1], function()
-                if not inst.Parent then return nil end
-                local ok, pv = pcall(inst.GetPivot, inst)
-                return ok and pv.Position or nil
-            end, "LIVE")
-        end
-        head("LANDMARK KOTA")
-        for _, l in ipairs(X.landmarks()) do
-            row(l.n, function() return X.groundAt(l.x, l.z) end)
-        end
-        for _, pl in ipairs(X.PLACES) do
-            row(pl[1], function()
-                local inst = Workspace:FindFirstChild(pl[2], true)
-                return inst and X.placePos(inst)
-            end)
-        end
-        if shown == 0 then head("(tidak ada hasil)") end
     end
-    T:Input("Cari lokasi", X.LOC, "q", function() rebuild() end)
-    T:Button("REFRESH LIST", function() rebuild() notify("List lokasi diperbarui") end, "primary")
-    list = T:List()
-    rebuild()
 end
 
+function X.incPosFast(e)
+    if e.inst and e.inst.Parent then
+        local p = X.instPos(e.inst)
+        if p then return p end
+    end
+    if e.pos then return e.pos end
+    if e.place then
+        local pc = X.Inc.placeCache[X.cleanPlace(e.place):lower()]
+        return pc and pc.pos
+    end
+end
+function X.incPos(e) -- boleh yield (resolve nama tempat); panggil dari thread sendiri
+    return X.incPosFast(e) or (e.place and (X.resolvePlace(e.place)))
+end
+function X.nearestInc()
+    local r = myRoot()
+    if not r then return nil end
+    local best, bd
+    for _, e in ipairs(X.Inc.list) do
+        local p = X.incPosFast(e)
+        if p then
+            local d = (p - r.Position).Magnitude
+            if d > 20 and (not bd or d < bd) then best, bd = e, d end
+        end
+    end
+    return best, bd
+end
+function X.tpNearestIncident()
+    local e = X.nearestInc()
+    if not e then notify("Belum ada kejadian terdeteksi (otomatis, tunggu call masuk)") return end
+    local p = X.incPos(e)
+    if p and tpPos(p) then notify("TP kejadian: " .. X.cut(e.label, 28)) else notify("Posisi kejadian belum ke-load") end
+end
+
+--// kumpulkan semua sumber -> X.Inc.list
+function X.scanIncidents()
+    local I = X.Inc
+    if I.busy then return end
+    I.busy = true
+    pcall(function()
+        local out, keys = {}, {}
+        local function add(label, tag, pos, inst, place)
+            if not (pos or inst or place) then return end
+            local key = tag .. ":" .. label
+            if keys[key] then return end
+            keys[key] = true
+            out[#out + 1] = {label = label, tag = tag, pos = pos, inst = inst, place = place}
+        end
+        local now = tick()
+        -- CALL (MDT) + cache
+        for _, c in ipairs(X.mdtCalls()) do
+            local key = c.title .. "|" .. c.place
+            local s = I.seen[key]
+            if not s then s = {} I.seen[key] = s end
+            s.c, s.t = c, now
+        end
+        for key, s in pairs(I.seen) do
+            if now - s.t > 90 then
+                I.seen[key] = nil
+            else
+                local c = s.c
+                local pos = X.resolvePlace(c.place)
+                add((c.title ~= "" and c.title or "Call") .. " - " .. X.cleanPlace(c.place) .. (c.state ~= "" and (" [" .. c.state .. "]") or ""), "CALL", pos, nil, c.place)
+            end
+        end
+        -- LIVE (objek call di Workspace)
+        for _, fn in ipairs(X.LIVE) do
+            local f = Workspace:FindFirstChild(fn)
+            if f then
+                for _, c in ipairs(f:GetChildren()) do
+                    if c:IsA("Model") or c:IsA("BasePart") then add(fn .. " / " .. c.Name, "LIVE", nil, c) end
+                end
+            end
+        end
+        -- MARK (marker BillboardGui bertarget) - khusus Patrol Sim
+        local pg = LP:FindFirstChild("PlayerGui")
+        if pg and X.STRICT then
+            for _, g in ipairs(pg:GetChildren()) do
+                if g:IsA("BillboardGui") and g ~= gui and g.Enabled and not g.Name:find("PursuitSuspect", 1, true) then
+                    local a = g.Adornee
+                    if a and a:IsDescendantOf(Workspace) then
+                        local txt
+                        for _, o in ipairs(g:GetDescendants()) do
+                            if o:IsA("TextLabel") and o.Text ~= "" then txt = (o.Text:gsub("<[^>]+>", "")) break end
+                        end
+                        add("Marker: " .. X.cut(txt or g.Name, 26), "MARK", nil, a)
+                    end
+                end
+            end
+        end
+        -- EVENT (IncidentState: arrest/takedown/stop, Pos berupa "x, y, z"; lewati yg sudah habis Ends)
+        local sn = Workspace:GetServerTimeNow()
+        local st = X.RS:FindFirstChild("IncidentState")
+        if st then
+            for _, c in ipairs(st:GetChildren()) do
+                local ends = c:GetAttribute("Ends")
+                if not (type(ends) == "number" and ends > 0 and ends < sn) then
+                    local p = X.posFrom(c:GetAttribute("Pos"))
+                    if not p then
+                        for _, v in pairs(c:GetAttributes()) do p = X.posFrom(v) if p then break end end
+                    end
+                    if p then
+                        local kind = tostring(c:GetAttribute("Kind") or "event")
+                        add(kind:sub(1, 1):upper() .. kind:sub(2) .. " #" .. c.Name, "EVENT", p)
+                    end
+                end
+            end
+        end
+        -- SCENE (ReplicatedStorage.Calls atribut Scene_<id> = "x, y, z" -> call aktif)
+        local cf = X.RS:FindFirstChild("Calls")
+        if cf then
+            for k, v in pairs(cf:GetAttributes()) do
+                if tostring(k):sub(1, 6) == "Scene_" then
+                    local p = X.posFrom(v)
+                    if p then add("Call scene #" .. tostring(k):sub(7), "SCENE", p) end
+                end
+            end
+        end
+        -- BACKUP (pemain NeedBackup=true; posisi dari karakter, kalau jauh/belum ke-stream pakai atribut MapPos)
+        for _, pl in ipairs(Players:GetPlayers()) do
+            if pl ~= LP and pl:GetAttribute("NeedBackup") then
+                local ch = pl.Character
+                local hr = ch and ch:FindFirstChild("HumanoidRootPart")
+                local p = hr and hr.Position or X.posFrom(pl:GetAttribute("MapPos"))
+                if p then add("BACKUP " .. pl.DisplayName, "BACKUP", p) end
+            end
+        end
+        for _, src in ipairs({LP, LP.Character}) do
+            if src then
+                for k, v in pairs(src:GetAttributes()) do
+                    local nk = tostring(k):lower()
+                    if nk:find("call") or nk:find("incident") or nk:find("waypoint") or nk:find("scene") then
+                        local p = X.posFrom(v)
+                        if p then add("Atribut: " .. tostring(k), "ATTR", p) end
+                    end
+                end
+            end
+        end
+        -- PURS + FEED
+        local pm, pp = X.pursuitTarget()
+        if pp then add("Pursuit suspect", "PURS", pp, pm) end
+        for i = #I.feed, 1, -1 do
+            local f = I.feed[i]
+            if now - f.t > 600 then table.remove(I.feed, i) else add(f.title, "FEED", f.pos, nil, f.place) end
+        end
+        local order = {BACKUP = 0, CALL = 1, SCENE = 2, PURS = 3, EVENT = 4, FEED = 5, LIVE = 6, ATTR = 7, MARK = 8}
+        table.sort(out, function(a, b)
+            if order[a.tag] ~= order[b.tag] then return order[a.tag] < order[b.tag] end
+            return a.label < b.label
+        end)
+        local parts = {}
+        for _, e in ipairs(out) do parts[#parts + 1] = e.tag .. e.label end
+        local sig = table.concat(parts, "|")
+        I.list = out
+        if sig ~= I.sig then
+            I.sig = sig
+            if I.onChange then pcall(I.onChange) end
+        end
+    end)
+    I.busy = false
+end
+
+--// dengar event dispatch (tanpa mengirim apa-apa). Payload dibedah: posisi / nama tempat / judul.
+function X.onDispatch(name, args)
+    local I = X.Inc
+    local strs, pos = {}, nil
+    local function walk(v, depth)
+        if depth > 4 then return end
+        local t = typeof(v)
+        if t == "Vector3" or t == "CFrame" or t == "Instance" then
+            pos = pos or X.posFrom(v)
+        elseif t == "string" then
+            if #v >= 3 and #v <= 80 then strs[#strs + 1] = v end
+        elseif t == "table" then
+            local n = 0
+            for _, x in pairs(v) do
+                n = n + 1
+                if n > 25 then break end
+                walk(x, depth + 1)
+            end
+            if not pos then pos = X.posFrom(v, 2) end
+        end
+    end
+    for i = 1, args.n do walk(args[i], 0) end
+    local parts = {}
+    for i = 1, args.n do parts[#parts + 1] = X.ser(args[i], 0) end
+    table.insert(I.log, 1, os.date("%H:%M:%S") .. " " .. name .. ": " .. table.concat(parts, " | "):sub(1, 500))
+    if #I.log > 30 then table.remove(I.log) end
+    local place, title
+    for _, s in ipairs(strs) do
+        local p = X.resolvePlace(s)
+        if p then place, pos = place or s, pos or p end
+    end
+    for _, s in ipairs(strs) do
+        if s ~= place then title = s break end
+    end
+    if pos or place then
+        table.insert(I.feed, {title = X.cut((title or name) .. (place and (" - " .. place) or ""), 44), place = place, pos = pos, t = tick()})
+        while #I.feed > 15 do table.remove(I.feed, 1) end
+        task.spawn(X.scanIncidents)
+    end
+end
+function X.hookDispatch()
+    local I = X.Inc
+    if I.hooked then return end
+    I.hooked = true
+    local KW = {"call", "dispatch", "incident", "mdt", "radio", "alert", "scene", "crime", "report", "backup", "pursuit", "bolo", "911"}
+    local function hook(r)
+        if not r:IsA("RemoteEvent") or I.hookedR[r] then return end
+        local nl = r.Name:lower()
+        for _, k in ipairs(KW) do
+            if nl:find(k, 1, true) then
+                I.hookedR[r] = true
+                conn(r.OnClientEvent, function(...)
+                    local args = table.pack(...)
+                    task.spawn(function() pcall(X.onDispatch, r.Name, args) end)
+                end)
+                break
+            end
+        end
+    end
+    task.spawn(function()
+        for _, o in ipairs(X.RS:GetDescendants()) do hook(o) end
+        conn(X.RS.DescendantAdded, hook)
+    end)
+end
+function X.dumpIncidents()
+    local I = X.Inc
+    local out = {"MDT ada: " .. tostring(LP.PlayerGui:FindFirstChild("MDT") ~= nil) .. " | call terbaca: " .. #X.mdtCalls()}
+    out[#out + 1] = "IncidentState: " .. tostring(X.RS:FindFirstChild("IncidentState") ~= nil) .. " | landmark: " .. #X.landmarks()
+    out[#out + 1] = "-- terdeteksi (" .. #I.list .. ") --"
+    local r = myRoot()
+    for _, e in ipairs(I.list) do
+        local p = X.incPosFast(e)
+        out[#out + 1] = e.tag .. " | " .. e.label .. " | " .. (p and (math.floor(p.X) .. "," .. math.floor(p.Y) .. "," .. math.floor(p.Z)) or "posisi?")
+            .. ((p and r) and (" | " .. math.floor((p - r.Position).Magnitude) .. "m") or "")
+    end
+    out[#out + 1] = "-- remote yang didengar --"
+    for rm in pairs(I.hookedR) do out[#out + 1] = rm:GetFullName() end
+    out[#out + 1] = "-- log event --"
+    for _, l in ipairs(I.log) do out[#out + 1] = l end
+    out[#out + 1] = "-- semua RemoteEvent --"
+    local n = 0
+    for _, o in ipairs(X.RS:GetDescendants()) do
+        if o:IsA("RemoteEvent") then n = n + 1 if n <= 80 then out[#out + 1] = o:GetFullName() end end
+    end
+    copy(table.concat(out, "\n"))
+    notify("Data kejadian di-copy (" .. #out .. " baris)")
+end
+
+function X.buildIncidents(T)
+    local token = modToken
+    local I = X.Inc
+    T:Section("Kejadian Aktif (otomatis)")
+    T:Note("Terdeteksi sendiri tanpa buka MDT: call di MDT, objek call di map, marker, state, dan event dispatch. Daftar update otomatis.", 44)
+    T:Input("Cari lokasi", X.LOC, "q", function() if I.rebuild then I.rebuild() end end)
+    T:Button("TP KE KEJADIAN TERDEKAT", function() task.spawn(X.tpNearestIncident) end, "primary")
+    local list = T:List()
+    T:Button("DUMP DATA KEJADIAN (copy)", X.dumpIncidents)
+    T:Section("Landmark Kota")
+    local lmList = T:List()
+    local live = {}
+    local function mkRow(parent, order, label, tag, getPos, e)
+        local r = make("Frame", {Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = order}, parent)
+        local x0 = 6
+        if tag then
+            local tg = make("TextLabel", {Size = UDim2.fromOffset(44, 14), Position = UDim2.fromOffset(5, 6), BackgroundColor3 = C.Accent, Text = tag,
+                Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.fromRGB(10, 10, 10), BorderSizePixel = 0}, r)
+            reg(function(c) tg.BackgroundColor3 = c end)
+            x0 = 54
+        end
+        local lb = T:Lbl(r, label, UDim2.new(1, -(x0 + 40), 1, 0), UDim2.fromOffset(x0, 0))
+        lb.TextSize = 10
+        T:Small(r, "TP", -36, function()
+            task.spawn(function()
+                local pos = getPos()
+                if pos and tpPos(pos) then notify("TP: " .. X.cut(label, 28)) else notify("Lokasi belum ketemu / belum ke-load") end
+            end)
+        end)
+        if e then live[#live + 1] = {lb = lb, e = e, base = label} end
+        return lb
+    end
+    local function rebuild()
+        if token ~= modToken then return end
+        live = {}
+        for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        for _, c in ipairs(lmList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        local q = (X.LOC.q or ""):lower()
+        local shown = 0
+        for i, e in ipairs(I.list) do
+            if q == "" or e.label:lower():find(q, 1, true) then
+                shown = shown + 1
+                mkRow(list, i, e.label, e.tag, function() return X.incPos(e) end, e)
+            end
+        end
+        if shown == 0 then
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1}, list)
+            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "(belum ada kejadian - menunggu call masuk)", Font = Enum.Font.Gotham,
+                TextSize = 10, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, r)
+        end
+        local order = 0
+        for _, l in ipairs(X.landmarks()) do
+            if q == "" or l.n:lower():find(q, 1, true) then
+                order = order + 1
+                mkRow(lmList, order, l.n, nil, function() return X.groundAt(l.x, l.z) end)
+            end
+        end
+        for _, pl in ipairs(X.PLACES) do
+            if q == "" or pl[1]:lower():find(q, 1, true) then
+                order = order + 1
+                mkRow(lmList, order, pl[1], nil, function()
+                    local inst = Workspace:FindFirstChild(pl[2], true)
+                    return inst and X.placePos(inst)
+                end)
+            end
+        end
+    end
+    I.rebuild, I.onChange = rebuild, rebuild
+    rebuild()
+    task.spawn(function() -- jarak di tiap baris update sendiri
+        while running and token == modToken do
+            local r = myRoot()
+            for _, it in ipairs(live) do
+                if it.lb.Parent then
+                    local p = X.incPosFast(it.e)
+                    it.lb.Text = (r and p) and (it.base .. "  |  " .. math.floor((p - r.Position).Magnitude) .. "m") or it.base
+                end
+            end
+            task.wait(1)
+        end
+    end)
+end
 --// Auto Aim ke target yg lagi dikejar: mobil dgn pursuit aktif, NPC yg lari (kabur) / panik / lawan
 X.AIM = {On = false, Range = 250, Smooth = 0.4, Part = "Head", Hold = false, Mode = "Pursuit/BOLO", FOV = 180, ShowFOV = true}
 function X.aimPoint(m, e)
@@ -3047,11 +3403,7 @@ function X.buildAim(T)
 end
 local function buildTeleport(T)
     T:Section("Teleport Cepat")
-    T:Button("TP KE KEJADIAN TERDEKAT", function()
-        local pos, why = X.incidentPos()
-        if pos and tpPos(pos) then notify("TP ke kejadian (" .. tostring(why) .. ")")
-        else notify("Lokasi kejadian belum ketemu - terima call dulu, atau pakai TP Evidence/Crosshair") end
-    end, "primary")
+    T:Button("TP KE KEJADIAN TERDEKAT", X.tpNearestIncident, "primary")
     T:Button("TP NEAREST PLAYER", function() tpNearest("Player") end)
     if S.NPC.Enabled then T:Button("TP NEAREST NPC", function() tpNearest("NPC") end) end
     if S.Car.Enabled then T:Button("TP NEAREST CAR", function() tpNearest("Car") end) end
@@ -3081,9 +3433,9 @@ local function buildTeleport(T)
             end
         end
     end
-    T:Button("REFRESH PLAYER LIST", function() rebuild() notify("List diperbarui") end)
     rebuild()
     mconn(Players.PlayerAdded, function() task.delay(0.5, rebuild) end)
+    mconn(Players.PlayerRemoving, function() task.delay(0.5, rebuild) end)
     mconn(Players.PlayerRemoving, function(p)
         if X.specTarget == p then spectate(nil) end
         if X.followTarget == p then X.followTarget = nil end
@@ -3234,9 +3586,8 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     buildCharTab(Win.AddTab("Player", "player", 1, "game"), S.Player, "Player ESP")
     local tn = Win.AddTab("NPC", "npc", 2, "game")
     buildCharTab(tn, S.NPC, "NPC ESP", true)
-    tn:Button("RESCAN NPC + CAR", function() task.spawn(scan) notify("Scanning...") end)
     tn:Button("DEBUG NPC (copy hasil)", debugNPC)
-    tn:Note("NPC di map ini model 'Townsperson' tanpa Humanoid (jadi gak ada health bar). Status (BORGOL/MENYERAH/KENA TEMBAK dll) dibaca dari animasi yang lagi main. Kalau StreamingEnabled=true, NPC jauh belum ada di client.", 66)
+    tn:Note("NPC di map ini model 'Townsperson' tanpa Humanoid (jadi gak ada health bar). Status (BORGOL/MENYERAH/KENA TEMBAK dll) dibaca dari animasi yang lagi main. Scan NPC + mobil jalan OTOMATIS (atur di Settings). Kalau StreamingEnabled=true, NPC jauh belum ada di client.", 76)
     local tc = Win.AddTab("Car", "car", 3, "game")
     tc:Section("Car ESP")
     tc:Toggle("Enabled", S.Car, "Enabled")
@@ -3249,14 +3600,13 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     for _, k in ipairs({"Arrow", "Pulse", "Outline"}) do tc:Toggle(k, S.Car, k) end
     tc:Colors("Color", S.Car, "Color")
     tc:Colors("Polisi", S.Car, "PoliceColor")
-    tc:Button("RESCAN NPC + CAR", function() task.spawn(scan) notify("Scanning...") end)
     tc:Button("DUMP MOBIL TERDEKAT (copy)", X.dumpCar)
     tc:Button("LOG TRAFFIC STOP / PURSUIT (copy)", X.dumpStop)
-    tc:Note("Status mobil (CURIAN / EXPIRED / SUSPEND / WARRANT / TANPA ASURANSI) dibaca dari atribut mobil + event Traffic.StopLive/StopEvent/Pursuit. Nama field aslinya baru kelihatan saat game jalan: pas dekat mobil bermasalah, tekan DUMP lalu kirim hasilnya.", 74)
+    tc:Note("Status mobil (CURIAN / EXPIRED / SUSPEND / WARRANT / TANPA ASURANSI) dibaca dari atribut mobil + event Traffic.StopLive/StopEvent/Pursuit.", 60)
     X.hookRemotes()
     buildHelper()
     buildTeleport(Win.AddTab("Teleport", "teleport", 4, "game"))
-    X.buildIncidents(Win.AddTab("Lokasi", "teleport", 6, "game"))
+    X.buildIncidents(Win.AddTab("Lokasi", "loc", 6, "game"))
     task.spawn(scan)
 end}
 
@@ -3267,11 +3617,9 @@ PROFILES.universal = {name = "Universal", match = {}, ids = {}, build = function
     buildCharTab(Win.AddTab("Player", "player", 1, "game"), S.Player, "Player ESP")
     local tn = Win.AddTab("NPC", "npc", 2, "game")
     buildCharTab(tn, S.NPC, "NPC ESP", true)
-    tn:Button("RESCAN NPC", function() task.spawn(scan) notify("Scanning...") end)
     buildTeleport(Win.AddTab("Teleport", "teleport", 4, "game"))
-    X.buildIncidents(Win.AddTab("Lokasi", "teleport", 6, "game"))
+    X.buildIncidents(Win.AddTab("Lokasi", "loc", 6, "game"))
 end}
-
 --// ---- PROFIL: Rhythm System V3 ----
 R = {Enabled = false, Input = "Auto", Lanes = 0, Keys = "", Preset = "Perfect", PerfectPct = 100, GreatPct = 0, GoodPct = 0,
     Offset = 0, HoldNotes = true, HitLine = 0.85, MinSpeed = 40}
@@ -3695,33 +4043,77 @@ loadProfile = function(p)
     R.Enabled = false
     Win.RemoveGroup("game")
     currentProfile = p
+    X.profileName = p.name
     subLabel.Text = p.name
     p.build()
     for _, n in ipairs({"Visual", "Fly"}) do
         if Win.tabs[n] then Win.tabs[n].btn.Visible = p ~= PROFILES.rhythm end
     end
-    for _, o in ipairs({"Player", "Autoplay"}) do if Win.tabs[o] then Win.Select(o) break end end
+    for _, o in ipairs({"Home"}) do if Win.tabs[o] then Win.Select(o) break end end
     notify("Profil: " .. p.name)
 end
 
 --// ================= TAB UMUM =================
 do
+    local LEFT = Enum.TextXAlignment.Left
+    local function userCard(T, size)
+        local r = T:Raw(size + 8)
+        local av = make("ImageLabel", {Size = UDim2.fromOffset(size, size), Position = UDim2.fromOffset(0, 4), BackgroundColor3 = C.Item2,
+            Image = headshot(LP.UserId), BorderSizePixel = 0}, r)
+        local avs = make("UIStroke", {Color = C.Accent, Thickness = 1}, av)
+        reg(function(c) avs.Color = c end)
+        make("TextLabel", {Size = UDim2.new(1, -(size + 10), 0, 18), Position = UDim2.fromOffset(size + 10, 6), BackgroundTransparency = 1, Text = LP.DisplayName,
+            Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        make("TextLabel", {Size = UDim2.new(1, -(size + 10), 0, 14), Position = UDim2.fromOffset(size + 10, 25), BackgroundTransparency = 1,
+            Text = "@" .. LP.Name .. "  |  ID " .. LP.UserId, Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim, TextXAlignment = LEFT,
+            TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        return r
+    end
+
+    ---------------------------------------------------------------- HOME
+    local pHome = Win.AddTab("Home", "home", 0)
+    pHome:Section("Selamat Datang")
+    userCard(pHome, 40)
+    pHome:Note("Tap island di atas layar buat info cepat. Tab di kiri: Player / NPC / Car = ESP, Helper = bukti + BOLO + aim, Lokasi = TP kejadian.", 52)
+    pHome:Section("Quick Toggle")
+    pHome:Toggle("ESP (master)", G, "Enabled")
+    pHome:Toggle("Radar", M, "Radar")
+    pHome:Toggle("HUD ancaman", G, "ThreatHUD")
+    pHome:Toggle("Speed Hack", M, "Speed")
+    pHome:Toggle("Fly", M, "Fly", function(on) notify(on and "Fly ON (tombol UP/DN muncul)" or "Fly OFF") end)
+    pHome:Toggle("Noclip", M, "Noclip")
+    pHome:Toggle("Anti AFK", M, "AntiAFK")
+    pHome:Toggle("Dynamic Island", M, "Island", function(on) X.islandSet(on) end)
+    pHome:Section("Status")
+    local iFps, iPing, iPl, iPos = pHome:Info("FPS"), pHome:Info("Ping"), pHome:Info("Players"), pHome:Info("Posisi")
+    local iNpc, iCar, iInc, iThr = pHome:Info("NPC track/tampil"), pHome:Info("Mobil track/tampil"), pHome:Info("Kejadian"), pHome:Info("Ancaman")
+    pHome:Button("COPY POSISI", function()
+        local r = myRoot()
+        if r then copy(string.format("%d, %d, %d", r.Position.X, r.Position.Y, r.Position.Z)) end
+    end)
+    pHome:Section("Game")
+    local gTitle, gMap, gPlace, gUp = pHome:Info("Game"), pHome:Info("Map"), pHome:Info("Place ID"), pHome:Info("Server aktif")
+    gPlace.Text = tostring(game.PlaceId)
+    pHome:Button("COPY JOB ID", function() copy(game.JobId) end)
+    pHome:Button("COPY PLACE ID", function() copy(tostring(game.PlaceId)) end)
+
+    ---------------------------------------------------------------- VISUAL / FLY / MISC
     local pVis = Win.AddTab("Visual", "visual", 20)
     pVis:Section("Radar")
     pVis:Toggle("Radar", M, "Radar")
     pVis:Slider("Ukuran radar", M, "RadarSize", 80, 300, 5)
-    pVis:Slider("Jangkauan radar (studs)", M, "RadarRange", 50, 1000, 10)
+    pVis:Slider("Jangkauan (studs)", M, "RadarRange", 50, 1000, 10)
     pVis:Slider("Posisi X (%)", M, "RadarPosX", 0, 100, 1)
     pVis:Slider("Posisi Y (%)", M, "RadarPosY", 0, 100, 1)
     pVis:Slider("Transparansi latar", M, "RadarAlpha", 0.1, 1, 0.05)
     pVis:Slider("Ukuran titik", M, "RadarDot", 3, 10, 1)
-    pVis:Toggle("Putar mengikuti kamera", M, "RadarRotate")
-    pVis:Toggle("Geser radar (drag di layar)", M, "RadarDrag")
+    pVis:Toggle("Putar ikut kamera", M, "RadarRotate")
+    pVis:Toggle("Geser radar (drag)", M, "RadarDrag")
     pVis:Button("RESET POSISI RADAR", function() M.RadarPosX, M.RadarPosY, M.RadarSize, M.RadarRange = 9, 26, 130, 250 notify("Radar direset (ganti tab buat refresh slider)") end)
     pVis:Section("HUD")
     pVis:Toggle("Crosshair", M, "Crosshair")
     pVis:Toggle("Watermark + FPS", M, "Watermark")
-    pVis:Toggle("HUD ancaman (atas layar)", G, "ThreatHUD")
+    pVis:Toggle("HUD ancaman (atas)", G, "ThreatHUD")
     pVis:Slider("Jarak panah ancaman", G, "ArrowRange", 50, 800, 10)
     pVis:Section("World")
     pVis:Toggle("Custom FOV", M, "FOV", function(on) if not on then Camera.FieldOfView = 70 end end)
@@ -3739,47 +4131,61 @@ do
     pFly:Toggle("Noclip", M, "Noclip")
     pFly:Note("Joystick = arah terbang. Tombol UP/DN di kanan layar = naik/turun. PC: E/Space naik, Q/Shift turun.", 44)
 
-    local pGame = Win.AddTab("Game", "game", 22)
-    pGame:Section("Game Info")
-    local card = pGame:Raw(64)
-    local gicon = make("ImageLabel", {Size = UDim2.fromOffset(52, 52), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
+    local pMisc = Win.AddTab("Misc", "misc", 22)
+    pMisc:Section("Movement")
+    pMisc:Toggle("Speed Hack", M, "Speed")
+    pMisc:Segment("Metode Speed", M, "SpeedMode", {"CFrame", "Velocity", "WalkSpeed"})
+    pMisc:Slider("Kecepatan", M, "SpeedValue", 16, 250, 1)
+    pMisc:Note("Kalau speed gak jalan, ganti metode. CFrame paling tahan ditimpa game; WalkSpeed bisa ditimpa script game.", 40)
+    pMisc:Toggle("Jump Power", M, "JumpOn", function(on)
+        if not on then local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h then h.JumpPower = 50 end end
+    end)
+    pMisc:Slider("Jump Value", M, "JumpValue", 50, 300, 1)
+    pMisc:Toggle("Custom Gravity", M, "GravityOn", function(on) if not on then Workspace.Gravity = X.origGravity end end)
+    pMisc:Slider("Gravity", M, "GravityValue", 0, 196, 1)
+    pMisc:Toggle("Infinite Jump", M, "InfJump")
+    pMisc:Toggle("Click TP (Ctrl+Klik)", M, "ClickTP")
+    pMisc:Section("Lainnya")
+    pMisc:Toggle("Anti AFK", M, "AntiAFK")
+    pMisc:Toggle("Notif join / leave", M, "JoinNotify")
+    pMisc:Button("SERVER HOP", function() notify("Mencari server...") pcall(function() X.TeleportService:Teleport(game.PlaceId, LP) end) end)
+
+    ---------------------------------------------------------------- SERVER
+    local pSrv = Win.AddTab("Server", "game", 23)
+    pSrv:Section("Info Server")
+    local card = pSrv:Raw(56)
+    local gicon = make("ImageLabel", {Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(0, 4), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
         Image = "rbxthumb://type=GameIcon&id=" .. game.GameId .. "&w=150&h=150"}, card)
-    corner(gicon, 8)
-    local gTitle = make("TextLabel", {Size = UDim2.new(1, -72, 0, 22), Position = UDim2.fromOffset(66, 8), BackgroundTransparency = 1, Text = "...",
-        Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, card)
-    local gSub = make("TextLabel", {Size = UDim2.new(1, -72, 0, 16), Position = UDim2.fromOffset(66, 32), BackgroundTransparency = 1, Text = "-",
-        Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, card)
-    local gMap, gPlace, gUni, gJob = pGame:Info("Map"), pGame:Info("Place ID"), pGame:Info("Game ID"), pGame:Info("Job ID")
-    local gPl, gPing, gUp = pGame:Info("Players"), pGame:Info("Ping"), pGame:Info("Server Uptime")
-    gPlace.Text = tostring(game.PlaceId) gUni.Text = tostring(game.GameId)
-    gJob.Text = game.JobId ~= "" and game.JobId or "Studio"
-    pGame:Button("COPY JOB ID", function() copy(game.JobId) end)
-    pGame:Button("COPY PLACE ID", function() copy(tostring(game.PlaceId)) end)
-    pGame:Section("Users in Server")
-    local ulist = pGame:List()
+    local sTitle = make("TextLabel", {Size = UDim2.new(1, -58, 0, 20), Position = UDim2.fromOffset(56, 8), BackgroundTransparency = 1, Text = "...",
+        Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, card)
+    local sSub = make("TextLabel", {Size = UDim2.new(1, -58, 0, 14), Position = UDim2.fromOffset(56, 30), BackgroundTransparency = 1, Text = "-",
+        Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, card)
+    local sUni, sJob, sPl, sPing = pSrv:Info("Game ID"), pSrv:Info("Job ID"), pSrv:Info("Players"), pSrv:Info("Ping")
+    sUni.Text = tostring(game.GameId)
+    sJob.Text = game.JobId ~= "" and game.JobId or "Studio"
+    pSrv:Button("REJOIN SERVER", function() X.TeleportService:Teleport(game.PlaceId, LP) end)
+    pSrv:Section("Users in Server")
+    local ulist = pSrv:List()
     local function rebuildUsers()
         for _, c in ipairs(ulist:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
         local list = Players:GetPlayers()
         table.sort(list, function(a, b) return a.Name:lower() < b.Name:lower() end)
-        for _, p in ipairs(list) do
-            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 42), BackgroundColor3 = C.Item, BorderSizePixel = 0}, ulist)
-            corner(r, 6)
-            local img = make("ImageLabel", {Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = C.Item2, Image = headshot(p.UserId), BorderSizePixel = 0}, r)
-            corner(img, 16)
-            make("TextLabel", {Size = UDim2.new(1, -56, 0, 18), Position = UDim2.fromOffset(44, 4), BackgroundTransparency = 1,
-                Text = p.DisplayName .. "  (@" .. p.Name .. ")" .. (p == LP and "  [YOU]" or ""), Font = Enum.Font.GothamMedium, TextSize = 12,
-                TextColor3 = p == LP and C.Accent or C.Text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
-            make("TextLabel", {Size = UDim2.new(1, -56, 0, 14), Position = UDim2.fromOffset(44, 23), BackgroundTransparency = 1,
-                Text = "ID: " .. p.UserId .. "  |  Akun: " .. p.AccountAge .. " hari" .. (p.Team and ("  |  " .. p.Team.Name) or ""),
-                Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        for idx, p in ipairs(list) do
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = idx}, ulist)
+            make("ImageLabel", {Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = C.Item, Image = headshot(p.UserId), BorderSizePixel = 0}, r)
+            make("TextLabel", {Size = UDim2.new(1, -42, 0, 16), Position = UDim2.fromOffset(38, 3), BackgroundTransparency = 1,
+                Text = p.DisplayName .. (p == LP and "  [YOU]" or ""), Font = Enum.Font.GothamMedium, TextSize = 11,
+                TextColor3 = p == LP and C.Accent or C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+            make("TextLabel", {Size = UDim2.new(1, -42, 0, 14), Position = UDim2.fromOffset(38, 20), BackgroundTransparency = 1,
+                Text = "@" .. p.Name .. "  |  " .. p.AccountAge .. " hari" .. (p.Team and ("  |  " .. p.Team.Name) or ""),
+                Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, r)
         end
     end
-    pGame:Button("COPY USER LIST", function()
+    pSrv:Button("COPY USER LIST", function()
         local out = {}
         for _, p in ipairs(Players:GetPlayers()) do table.insert(out, p.DisplayName .. " (@" .. p.Name .. ") ID:" .. p.UserId) end
         copy(table.concat(out, "\n"))
     end)
-    pGame:Button("REFRESH USERS", function() rebuildUsers() notify("User list diperbarui") end)
     rebuildUsers()
     conn(Players.PlayerAdded, function(p)
         if M.JoinNotify then notify("+ " .. p.DisplayName .. " join") end
@@ -3790,95 +4196,98 @@ do
         task.delay(0.3, rebuildUsers)
     end)
 
-    local pCfg = Win.AddTab("Config", "config", 23)
-    pCfg:Section("Profil Game")
+    ---------------------------------------------------------------- PROFILE
+    local pPro = Win.AddTab("Profile", "profile", 24)
+    pPro:Section("Akun")
+    userCard(pPro, 48)
+    local pName, pUser, pId, pAge, pTeam = pPro:Info("Display name"), pPro:Info("Username"), pPro:Info("User ID"), pPro:Info("Umur akun"), pPro:Info("Team")
+    pName.Text, pUser.Text, pId.Text, pAge.Text = LP.DisplayName, "@" .. LP.Name, tostring(LP.UserId), LP.AccountAge .. " hari"
+    pPro:Button("COPY USERNAME", function() copy(LP.Name) end)
+    pPro:Button("COPY USER ID", function() copy(tostring(LP.UserId)) end)
+    pPro:Section("Sesi")
+    local pSes, pProf, pCfg, pSaved = pPro:Info("Waktu sesi"), pPro:Info("Profil game"), pPro:Info("Config"), pPro:Info("Auto-save")
+    pCfg.Text = "DRAXX_config.json"
+    pSaved.Text = "tiap 4 detik"
+    pPro:Section("Statistik Sesi")
+    local pHit = pPro:Info("Ancaman terdeteksi (max)")
+    X.maxThreat = 0
+
+    ---------------------------------------------------------------- SETTINGS
+    local pSet = Win.AddTab("Settings", "config", 25)
+    pSet:Section("Antarmuka")
+    pSet:Slider("UI Scale", M, "UIScale", 0.6, 1.5, 0.05, function(v) mscale.Scale = v end)
+    pSet:Toggle("Dynamic Island", M, "Island", function(on) X.islandSet(on) end)
+    pSet:Toggle("Island auto-tutup", M, "IslandAuto")
+    pSet:Toggle("Notif join / leave", M, "JoinNotify")
+    pSet:Button("RESET UKURAN WINDOW", function() userSized = false W, H = calcSize() layout(true) end)
+    pSet:Button("RESET POSISI ISLAND", function() X.islandReset() end)
+    pSet:Section("Scan Otomatis")
+    pSet:Toggle("Auto scan NPC / mobil", M, "AutoScan")
+    pSet:Slider("Interval scan (detik)", M, "ScanEvery", 2, 30, 1)
+    pSet:Note("Scan jalan sendiri di background dan tiap ada objek baru muncul. Tidak perlu tombol rescan lagi.", 40)
+    pSet:Section("Profil Game")
     local pf = {Profile = "Auto"}
-    pCfg:Cycle("Profil", pf, "Profile", {"Auto", "Patrol Sim", "Rhythm System V3", "Universal"}, function(v)
+    pSet:Cycle("Profil", pf, "Profile", {"Auto", "Patrol Sim", "Rhythm System V3", "Universal"}, function(v)
         if v == "Auto" then task.spawn(function() loadProfile(detectProfile()) end)
         elseif v == "Patrol Sim" then loadProfile(PROFILES.patrol)
         elseif v == "Rhythm System V3" then loadProfile(PROFILES.rhythm)
         else loadProfile(PROFILES.universal) end
     end)
-    pCfg:Section("ESP Global")
-    pCfg:Toggle("Master Switch", G, "Enabled")
-    pCfg:Toggle("Team Check (Player)", G, "TeamCheck")
-    pCfg:Toggle("Team Color", G, "TeamColor")
-    pCfg:Toggle("Rainbow ESP", G, "Rainbow")
-    pCfg:Slider("Max Distance", G, "MaxDistance", 100, 5000, 50)
-    pCfg:Slider("Text Size", G, "TextSize", 10, 24, 1)
-    pCfg:Slider("Line Thickness", G, "Thickness", 1, 5, 1)
-    pCfg:Cycle("Tracer Origin", G, "TracerOrigin", {"Bottom", "Center", "Top"})
-    pCfg:Section("Config File")
-    pCfg:Button("SAVE CONFIG", function() saveCfg() end, "primary")
-    pCfg:Button("LOAD CONFIG", function() loadCfg() end)
-    pCfg:Note("Auto-save tiap 4 detik kalau ada perubahan, auto-load saat script dijalankan (termasuk posisi window, tombol mengambang, radar).", 44)
-
-    local pMisc = Win.AddTab("Misc", "misc", 24)
-    pMisc:Section("Movement")
-    pMisc:Toggle("Speed Hack", M, "Speed")
-    pMisc:Segment("Metode Speed", M, "SpeedMode", {"CFrame", "Velocity", "WalkSpeed"})
-    pMisc:Note("Kalau speed gak jalan, ganti metode. CFrame paling tahan ditimpa game; WalkSpeed bisa ditimpa script game.", 40)
-    pMisc:Slider("Kecepatan", M, "SpeedValue", 16, 250, 1)
-    pMisc:Toggle("Jump Power", M, "JumpOn", function(on)
-        if not on then local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h then h.JumpPower = 50 end end
-    end)
-    pMisc:Slider("Jump Value", M, "JumpValue", 50, 300, 1)
-    pMisc:Toggle("Custom Gravity", M, "GravityOn", function(on) if not on then Workspace.Gravity = X.origGravity end end)
-    pMisc:Slider("Gravity", M, "GravityValue", 0, 196, 1)
-    pMisc:Toggle("Infinite Jump", M, "InfJump")
-    pMisc:Section("Other")
-    pMisc:Toggle("Anti AFK", M, "AntiAFK")
-    pMisc:Toggle("Join / Leave Notif", M, "JoinNotify")
-    pMisc:Button("SERVER HOP", function() notify("Mencari server...") pcall(function() X.TeleportService:Teleport(game.PlaceId, LP) end) end)
-
-    local pTheme = Win.AddTab("Theme", "theme", 25)
-    pTheme:Section("Accent Color")
-    local tr = pTheme:Raw(74)
+    pSet:Section("ESP Global")
+    pSet:Toggle("Master Switch", G, "Enabled")
+    pSet:Toggle("Team Check (Player)", G, "TeamCheck")
+    pSet:Toggle("Team Color", G, "TeamColor")
+    pSet:Toggle("Rainbow ESP", G, "Rainbow")
+    pSet:Slider("Max Distance", G, "MaxDistance", 100, 5000, 50)
+    pSet:Slider("Text Size", G, "TextSize", 10, 24, 1)
+    pSet:Slider("Line Thickness", G, "Thickness", 1, 5, 1)
+    pSet:Cycle("Tracer Origin", G, "TracerOrigin", {"Bottom", "Center", "Top"})
+    pSet:Section("Tema")
+    local tr = pSet:Raw(70)
     for i, t in ipairs(THEMES) do
         local col, rw = (i - 1) % 4, math.floor((i - 1) / 4)
-        local b = make("TextButton", {Size = UDim2.new(0.25, -8, 0, 26), Position = UDim2.new(col * 0.25, 5, 0, 6 + rw * 32), BackgroundColor3 = t[2],
-            Text = t[1], Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, BorderSizePixel = 0}, tr)
-        corner(b, 6)
-        b.MouseEnter:Connect(function() tw(b, {BackgroundTransparency = 0.25}, 0.1) end)
+        local b = make("TextButton", {Size = UDim2.new(0.25, -4, 0, 28), Position = UDim2.new(col * 0.25, 0, 0, 4 + rw * 32), BackgroundColor3 = t[2],
+            Text = t[1], Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.fromRGB(10, 10, 10), AutoButtonColor = false, BorderSizePixel = 0}, tr)
+        corner(b, 2)
+        b.MouseEnter:Connect(function() tw(b, {BackgroundTransparency = 0.3}, 0.1) end)
         b.MouseLeave:Connect(function() tw(b, {BackgroundTransparency = 0}, 0.1) end)
         b.MouseButton1Click:Connect(function() setAccent(t[2]) notify("Tema: " .. t[1]) if Win.current then Win.Select(Win.current) end end)
     end
-    pTheme:Section("Interface")
-    pTheme:Slider("UI Scale", M, "UIScale", 0.6, 1.5, 0.05, function(v) mscale.Scale = v end)
-    pTheme:Button("RESET UKURAN WINDOW", function() userSized = false W, H = calcSize() layout(true) end)
+    pSet:Section("Config")
+    pSet:Button("SAVE CONFIG", function() saveCfg() end, "primary")
+    pSet:Button("LOAD CONFIG", function() loadCfg() end)
+    pSet:Note("Auto-save tiap 4 detik kalau ada perubahan, auto-load saat script dijalankan (termasuk posisi window, island, radar).", 44)
+    pSet:Section("Lainnya")
+    pSet:Button("UNLOAD DRAXX", function() unload() end)
 
-    local pInfo = Win.AddTab("Info", "info", 26)
-    pInfo:Section("Status")
-    local iFps, iPl, iNpc, iNpcD, iCar, iCarD, iPos = pInfo:Info("FPS"), pInfo:Info("Players"), pInfo:Info("NPC tracked"), pInfo:Info("NPC drawn"),
-        pInfo:Info("Car tracked"), pInfo:Info("Car drawn"), pInfo:Info("Position")
-    pInfo:Section("Actions")
-    pInfo:Button("COPY POSITION", function()
-        local r = myRoot()
-        if r then copy(string.format("%d, %d, %d", r.Position.X, r.Position.Y, r.Position.Z)) end
-    end)
-    pInfo:Button("REJOIN SERVER", function() X.TeleportService:Teleport(game.PlaceId, LP) end)
-    pInfo:Button("UNLOAD DRAXX", function() unload() end)
-
+    ---------------------------------------------------------------- loop status (ringan, 2x per detik)
     task.spawn(function()
         while running do
-            local np, nc, npd, ncd = 0, 0, 0, 0
-            for _, e in pairs(Ents) do
-                if e.kind == "NPC" then np = np + 1 if e.d.shown then npd = npd + 1 end
-                else nc = nc + 1 if e.d.shown then ncd = ncd + 1 end end
-            end
-            local r = myRoot()
-            iFps.Text = tostring(math.floor(fps)) iPl.Text = tostring(#Players:GetPlayers())
-            iNpc.Text = tostring(np) iNpcD.Text = tostring(npd) iCar.Text = tostring(nc) iCarD.Text = tostring(ncd)
-            iPos.Text = r and string.format("%d, %d, %d", r.Position.X, r.Position.Y, r.Position.Z) or "-"
-            gTitle.Text = GI.Name gSub.Text = "by " .. GI.Creator gMap.Text = detectMap()
-            gPl.Text = #Players:GetPlayers() .. " / " .. Players.MaxPlayers
-            gPing.Text = getPing() gUp.Text = fmtTime(Workspace.DistributedGameTime)
+            pcall(function()
+                local np, nc, npd, ncd = 0, 0, 0, 0
+                for _, e in pairs(Ents) do
+                    if e.kind == "NPC" then np = np + 1 if e.d.shown then npd = npd + 1 end
+                    else nc = nc + 1 if e.d.shown then ncd = ncd + 1 end end
+                end
+                local r = myRoot()
+                local gi = X.GI
+                iFps.Text = tostring(math.floor((X.fps or 0) + 0.5)) iPing.Text = X.getPing() iPl.Text = #Players:GetPlayers() .. " / " .. Players.MaxPlayers
+                iPos.Text = r and string.format("%d, %d, %d", r.Position.X, r.Position.Y, r.Position.Z) or "-"
+                iNpc.Text = np .. " / " .. npd iCar.Text = nc .. " / " .. ncd
+                iInc.Text = tostring(#X.Inc.list) iThr.Text = tostring(X.threatN or 0)
+                gTitle.Text = gi.Name gMap.Text = detectMap() gUp.Text = fmtTime(Workspace.DistributedGameTime)
+                sTitle.Text = gi.Name sSub.Text = "by " .. gi.Creator
+                sPl.Text = #Players:GetPlayers() .. " / " .. Players.MaxPlayers sPing.Text = X.getPing()
+                pSes.Text = fmtTime(os.clock() - X.t0) pProf.Text = X.profileName or "-"
+                pTeam.Text = LP.Team and LP.Team.Name or "-"
+                X.maxThreat = math.max(X.maxThreat, X.threatN or 0)
+                pHit.Text = tostring(X.maxThreat)
+            end)
             task.wait(0.5)
         end
     end)
     setAccent(C.Accent)
 end
-
 unload = function()
     running = false
     for _, c in ipairs(Conn) do pcall(function() c:Disconnect() end) end
@@ -3905,6 +4314,7 @@ end
 if getgenv then getgenv().DRAXX_UNLOAD = unload end
 
 --// INIT
+X.t0 = os.clock()
 for _, p in ipairs(Players:GetPlayers()) do addPlayer(p) end
 conn(Players.PlayerAdded, addPlayer)
 conn(Players.PlayerRemoving, removePlayer)
@@ -3915,10 +4325,19 @@ conn(RunService.RenderStepped, function(dt)
     if not ok and not warned then warned = true warn("[DRAXX] " .. tostring(err)) end
 end)
 conn(Workspace.DescendantAdded, function(v) pcall(consider, v) end)
+--// scan NPC + mobil OTOMATIS (interval di Settings, ringan: lompat kalau ESP-nya mati / auto scan dimatikan)
 task.spawn(function()
     while running do
-        if S.NPC.Enabled or S.Car.Enabled then scan() end
-        task.wait(4)
+        if M.AutoScan and (S.NPC.Enabled or S.Car.Enabled) then scan() end
+        task.wait(math.max(2, tonumber(M.ScanEvery) or 4))
+    end
+end)
+--// scan kejadian OTOMATIS (tanpa buka MDT) + dengar event dispatch
+task.spawn(function()
+    pcall(X.hookDispatch)
+    while running do
+        if M.AutoScan ~= false then pcall(X.scanIncidents) end
+        task.wait(3)
     end
 end)
 task.spawn(function()
@@ -3928,22 +4347,11 @@ task.spawn(function()
     end
 end)
 task.spawn(function()
-    local id = X.loadLogo()
-    if not id then return end
-    local s = make("ImageLabel", {Size = UDim2.fromOffset(100, 100), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4),
-        BackgroundTransparency = 1, Image = id, ImageColor3 = C.Accent, ImageTransparency = 1, ZIndex = 60}, gui)
-    tw(s, {ImageTransparency = 0, Size = UDim2.fromOffset(130, 130)}, 0.5, Enum.EasingStyle.Back)
-    task.wait(1.2)
-    tw(s, {ImageTransparency = 1}, 0.4)
-    task.wait(0.45)
-    s:Destroy()
-end)
-task.spawn(function()
     local loaded = pcall(loadCfg, true) -- setelan terakhir dimuat otomatis SEBELUM menu dibangun
     local p = detectProfile()
     loadProfile(p)
     if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
-    notify("DRAXX v6.1 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
+    notify("DRAXX v6.2 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
     -- auto-save: tiap 4 detik, hanya nulis kalau ada yang berubah
     while running do
         task.wait(4)
