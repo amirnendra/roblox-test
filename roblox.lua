@@ -75,7 +75,7 @@ S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -204,20 +204,19 @@ do
     local SW, HH, FH = X.SW, X.HH, X.FH
     local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
     W, H = calcSize()
-    main = make("CanvasGroup", {Name = "Main", Size = UDim2.fromOffset(W, H), AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = C.BG, BorderSizePixel = 0, GroupTransparency = 1}, gui)
+    main = make("Frame", {Name = "Main", Size = UDim2.fromOffset(W, H), AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = C.BG, BorderSizePixel = 0, ClipsDescendants = true, Visible = false}, gui)
     local mstroke = make("UIStroke", {Color = C.Border, Thickness = 1}, main)
     reg(function(c) mstroke.Color = C.Border:Lerp(c, 0.25) end)
-    mscale = make("UIScale", {Scale = M.UIScale * 0.94}, main)
+    mscale = make("UIScale", {Scale = M.UIScale}, main)
 
     ---------------------------------------------------------------- sidebar (logo + tab ikon)
     local sidebar = make("Frame", {Size = UDim2.new(0, SW, 1, 0), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, main)
     make("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = C.Border, BorderSizePixel = 0}, sidebar)
-    local logo = make("Frame", {Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(10, 11), BackgroundTransparency = 1}, sidebar)
+    local logo = make("ImageLabel", {Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(10, 11), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
+        Image = headshot(LP.UserId)}, sidebar)
     local lst = make("UIStroke", {Color = C.Accent, Thickness = 1.5}, logo)
-    local ltx = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "D", Font = Enum.Font.GothamBlack,
-        TextSize = 16, TextColor3 = C.Accent}, logo)
-    reg(function(c) lst.Color = c ltx.TextColor3 = c end)
+    reg(function(c) lst.Color = c end)
     make("TextLabel", {Size = UDim2.new(1, -48, 0, 28), Position = UDim2.fromOffset(44, 11), BackgroundTransparency = 1, Text = "DRAXX", Font = Enum.Font.GothamBlack,
         TextSize = 14, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left}, sidebar)
     local tabList = make("ScrollingFrame", {Size = UDim2.new(1, -1, 1, -(HH + 24)), Position = UDim2.fromOffset(0, HH), BackgroundTransparency = 1,
@@ -231,7 +230,7 @@ do
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
     make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
         Font = Enum.Font.GothamBlack, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v6.2",
+    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v6.4",
         Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
     reg(function(c) ver.TextColor3 = c end)
     subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
@@ -257,18 +256,8 @@ do
     end
     titleBtn("-", -58, function() minimized = not minimized layout(true) end)
 
-    local function setOpen(v)
-        if v then
-            main.Visible = true
-            tw(main, {GroupTransparency = 0}, 0.2)
-            tw(mscale, {Scale = M.UIScale}, 0.25, Enum.EasingStyle.Back)
-        else
-            tw(main, {GroupTransparency = 1}, 0.15)
-            tw(mscale, {Scale = M.UIScale * 0.94}, 0.15)
-            task.delay(0.16, function() if main.GroupTransparency >= 0.99 then main.Visible = false end end)
-        end
-    end
-    local function isOpen() return main.Visible and main.GroupTransparency < 0.9 end
+    local function setOpen(v) main.Visible = v and true or false end
+    local function isOpen() return main.Visible end
     X.setOpen, X.isOpen = setOpen, isOpen
     function X.toggleMenu() setOpen(not isOpen()) end
     titleBtn("x", -30, function() setOpen(false) end)
@@ -408,7 +397,7 @@ do
     function X.uiTick()
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 6.2    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 6.4    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -463,6 +452,29 @@ do
             isl.Position = UDim2.fromOffset(math.clamp(u.ix, IW / 2 + 4, vp.X - IW / 2 - 4), math.clamp(u.iy, 4, math.max(4, vp.Y - IH - 4)))
         end
         if u.us and u.W and u.H then userSized = true W, H = math.clamp(u.W, 380, 760), math.clamp(u.H, 260, 520) layout(false) end
+    end
+    ---------------------------------------------------------------- tombol floating biasa (kotak polos, bisa digeser, tap = buka/tutup menu)
+    do
+        local fb = make("TextButton", {Name = "FloatBtn", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(0, 8, 0.5, -19), BackgroundColor3 = C.Panel,
+            BorderSizePixel = 0, Text = "DX", Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = C.Accent, AutoButtonColor = false, ZIndex = 30, Visible = M.FloatBtn ~= false}, gui)
+        local fst = make("UIStroke", {Color = C.Accent, Thickness = 1}, fb)
+        reg(function(c) fst.Color = c fb.TextColor3 = c end)
+        fb.InputBegan:Connect(function(i)
+            if not isPress(i) then return end
+            local start, sp = i.Position, fb.Position
+            local moved = false
+            startDrag(function(p)
+                local d = p - start
+                if d.Magnitude > 7 then moved = true end
+                if moved then
+                    local vp = Camera.ViewportSize
+                    fb.Position = UDim2.fromOffset(math.clamp(sp.X.Offset + d.X, 0, vp.X - 38), math.clamp(sp.Y.Offset + d.Y + (sp.Y.Scale * vp.Y), 0, vp.Y - 38))
+                end
+            end, function()
+                if not moved then X.toggleMenu() end
+            end)
+        end)
+        function X.floatSet(on) fb.Visible = on and true or false end
     end
     layout(false)
     task.defer(function() setOpen(true) end)
@@ -1626,7 +1638,7 @@ local function looksLikeCar(m)
     return false
 end
 local function trackNPC(m, hum)
-    if m and m:IsA("Model") and m ~= Workspace and not Ents[m] and not Players:GetPlayerFromCharacter(m) then
+    if m and m:IsA("Model") and m ~= Workspace and not Ents[m] and not Players:GetPlayerFromCharacter(m) and not (Camera and m:IsDescendantOf(Camera)) and not (LP.Character and m:IsDescendantOf(LP.Character)) and m.Name ~= "K9_" .. LP.Name then
         Ents[m] = {kind = "NPC", hum = hum, d = newObj(), group = X.npcGroup(m)}
     end
 end
@@ -2179,6 +2191,8 @@ local function frame(dt)
         elseif teamN then sp[#sp + 1] = teamN end
         if rank then table.insert(sp, 1, rank) end
         if unitTxt and unitTxt ~= "" and tm.key ~= "SWAT" and tm.key ~= "K9" then sp[#sp + 1] = tostring(unitTxt) end
+        local duty = plr:GetAttribute("DutyStatus")
+        if duty and duty ~= "" and duty ~= "AVAILABLE" then sp[#sp + 1] = tostring(duty) end
         if plr:GetAttribute("NeedBackup") then sp[#sp + 1] = "BACKUP!" end
         if #sp > 0 then ex.sub = table.concat(sp, " · ") ex.subCol = tm.col end
         local lines = {}
@@ -2207,6 +2221,7 @@ local function frame(dt)
     local myCh, myCarM = LP.Character, X.myCar()
     for m, e in pairs(Ents) do
         if not m:IsDescendantOf(Workspace) then removeEnt(m) continue end
+        if Camera and m:IsDescendantOf(Camera) then removeEnt(m) continue end -- viewmodel / FPArm (muncul pas pegang senjata)
         if m == myCh or m == myCarM or (myCh and m:IsDescendantOf(myCh)) then hide(e.d) continue end -- jangan ESP diri sendiri / mobil sendiri
         local cfg = S[e.kind]
         local d = e.d
@@ -2766,16 +2781,19 @@ function X.teamOf(plr)
     local now = tick()
     if c and now - c.t < 1.5 then return c.v end
     local base = "OTHER"
+    local k9f = Workspace:FindFirstChild("K9Units")
+    local dog = k9f and k9f:FindFirstChild("K9_" .. plr.Name)
     local tn = plr.Team and plr.Team.Name:lower() or ""
     local ag = tostring(plr:GetAttribute("Agency") or ""):upper()
     local unit = tostring(plr:GetAttribute("Unit") or ""):upper()
+    if ag == "" and dog then ag = tostring(dog:GetAttribute("K9Agency") or ""):upper() end
     if tn:find("highway") or tn:find("trooper") or ag == "FHP" then base = "HWY"
     elseif tn:find("sheriff") or ag == "MDSO" then base = "SHERIFF"
     elseif tn:find("police") or ag == "MBPD" then base = "POLICE" end
     local key = base
     local ch = plr.Character
     if unit:find("SWAT", 1, true) or (ch and (ch:FindFirstChild("Swat_Armor") or ch:FindFirstChild("Swat_Rank", true))) then key = "SWAT"
-    elseif unit:find("K9", 1, true) or unit:find("K-9", 1, true) or unit:find("CANINE", 1, true) then key = "K9" end
+    elseif dog or unit:find("K9", 1, true) or unit:find("K-9", 1, true) or unit:find("CANINE", 1, true) then key = "K9" end
     local info = X.TEAMS[key]
     local fk, full = key, info.label
     if key == "SWAT" or key == "K9" then
@@ -2851,16 +2869,54 @@ function X.landmarks()
     return out
 end
 --// tanah di (x,z): minta streaming dulu (kalau StreamingEnabled) biar raycast ketemu, baru turun dari atas
-function X.groundAt(x, z)
-    if Workspace.StreamingEnabled then pcall(function() LP:RequestStreamAroundAsync(Vector3.new(x, 50, z), 1.5) end) end
+function X.rayGround(x, z)
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {LP.Character}
-    for _, y0 in ipairs({60, 400}) do
+    params.FilterDescendantsInstances = {LP.Character, Workspace.CurrentCamera}
+    for _, y0 in ipairs({12, 60, 400}) do -- mulai dari rendah dulu supaya tidak mendarat di atap gedung
         local res = Workspace:Raycast(Vector3.new(x, y0, z), Vector3.new(0, -1200, 0), params)
-        if res then return res.Position + Vector3.new(0, 1, 0) end
+        if res then return res.Position end
     end
-    return Vector3.new(x, 12, z)
+end
+function X.groundAt(x, z)
+    if Workspace.StreamingEnabled then pcall(function() LP:RequestStreamAroundAsync(Vector3.new(x, 20, z), 1.5) end) end
+    local g = X.rayGround(x, z)
+    return g and (g + Vector3.new(0, 1, 0)) or Vector3.new(x, 3, z)
+end
+--// TP aman: minta streaming area tujuan, pakai tanah asli (atau posisi data kalau exact), tahan di tempat sampai tanah ke-load
+function X.tpTo(pos, exact)
+    local r = myRoot()
+    if not r then return false end
+    if Workspace.StreamingEnabled then pcall(function() LP:RequestStreamAroundAsync(pos, 2.5) end) end
+    local target = pos
+    if not exact then
+        local g = X.rayGround(pos.X, pos.Z)
+        if g then target = g end
+    end
+    local seated = X.myCar() ~= nil
+    if not tpPos(target) then return false end
+    if Workspace.StreamingEnabled and not seated then
+        task.spawn(function()
+            local hrp = myRoot()
+            if not hrp then return end
+            pcall(function() hrp.Anchored = true end)
+            for _ = 1, 30 do
+                if X.rayGround(target.X, target.Z) then break end
+                task.wait(0.1)
+            end
+            pcall(function() hrp.Anchored = false end)
+        end)
+    end
+    return true
+end
+--// landmark terdekat (nama) dalam radius r dari posisi p
+function X.nearLandmark(p, r)
+    local best, bd = nil, r or 220
+    for _, l in ipairs(X.landmarks()) do
+        local d = math.sqrt((l.x - p.X) ^ 2 + (l.z - p.Z) ^ 2)
+        if d < bd then best, bd = l.n, d end
+    end
+    return best
 end
 function X.placePos(inst)
     local ok, cf, size = pcall(inst.GetBoundingBox, inst)
@@ -2907,12 +2963,6 @@ function X.resolvePlace(text)
         if l.n:lower() == name then pos, src = X.groundAt(l.x, l.z), "landmark" break end
     end
     if not pos then
-        for _, l in ipairs(lms) do
-            local ln = l.n:lower()
-            if #ln >= 4 and (ln:find(name, 1, true) or name:find(ln, 1, true)) then pos, src = X.groundAt(l.x, l.z), "landmark~" break end
-        end
-    end
-    if not pos then
         for _, pl in ipairs(X.PLACES) do
             if pl[1]:lower() == name or pl[2]:lower() == name then
                 local inst = Workspace:FindFirstChild(pl[2], true)
@@ -2923,9 +2973,6 @@ function X.resolvePlace(text)
     if not pos then
         local idx = X.nameIndex()
         local inst = idx[name]
-        if not inst and #name >= 6 then
-            for k, o in pairs(idx) do if k:find(name, 1, true) then inst = o break end end
-        end
         if inst then pos, src = X.placePos(inst), "workspace" end
     end
     I.placeCache[name] = {pos = pos, src = src, t = tick()}
@@ -3022,16 +3069,18 @@ end
 function X.incPosFast(e)
     if e.inst and e.inst.Parent then
         local p = X.instPos(e.inst)
-        if p then return p end
+        if p then return p, e.exact end
     end
-    if e.pos then return e.pos end
+    if e.pos then return e.pos, e.exact end
     if e.place then
         local pc = X.Inc.placeCache[X.cleanPlace(e.place):lower()]
-        return pc and pc.pos
+        return pc and pc.pos, false
     end
 end
 function X.incPos(e) -- boleh yield (resolve nama tempat); panggil dari thread sendiri
-    return X.incPosFast(e) or (e.place and (X.resolvePlace(e.place)))
+    local p, ex = X.incPosFast(e)
+    if p then return p, ex end
+    if e.place then return (X.resolvePlace(e.place)), false end
 end
 function X.nearestInc()
     local r = myRoot()
@@ -3049,8 +3098,8 @@ end
 function X.tpNearestIncident()
     local e = X.nearestInc()
     if not e then notify("Belum ada kejadian terdeteksi (otomatis, tunggu call masuk)") return end
-    local p = X.incPos(e)
-    if p and tpPos(p) then notify("TP kejadian: " .. X.cut(e.label, 28)) else notify("Posisi kejadian belum ke-load") end
+    local p, ex = X.incPos(e)
+    if p and X.tpTo(p, ex) then notify("TP kejadian: " .. X.cut(e.label, 28)) else notify("Posisi kejadian belum ke-load") end
 end
 
 --// kumpulkan semua sumber -> X.Inc.list
@@ -3060,15 +3109,42 @@ function X.scanIncidents()
     I.busy = true
     pcall(function()
         local out, keys = {}, {}
-        local function add(label, tag, pos, inst, place)
+        local function add(label, tag, pos, inst, place, exact)
             if not (pos or inst or place) then return end
             local key = tag .. ":" .. label
             if keys[key] then return end
             keys[key] = true
-            out[#out + 1] = {label = label, tag = tag, pos = pos, inst = inst, place = place}
+            out[#out + 1] = {label = label, tag = tag, pos = pos, inst = inst, place = place, exact = exact}
         end
         local now = tick()
-        -- CALL (MDT) + cache
+        -- unit yang lagi di call (atribut CallId milik pemain) -> jumlah unit per call
+        local units = {}
+        for _, pl in ipairs(Players:GetPlayers()) do
+            local cid = pl:GetAttribute("CallId")
+            if type(cid) == "number" and cid > 0 then units[cid] = (units[cid] or 0) + 1 end
+        end
+        -- SCENE: posisi PASTI dari ReplicatedStorage.Calls (atribut Scene_<id> = "x, y, z") -> sumber utama
+        local scenePos = {}
+        local cf = X.RS:FindFirstChild("Calls")
+        if cf then
+            for k, v in pairs(cf:GetAttributes()) do
+                if tostring(k):sub(1, 6) == "Scene_" then
+                    local p = X.posFrom(v)
+                    if p then
+                        local id = tonumber(tostring(k):sub(7))
+                        local lm = X.nearLandmark(p)
+                        local u = id and units[id]
+                        scenePos[#scenePos + 1] = p
+                        add("Call #" .. tostring(k):sub(7) .. (lm and (" - " .. lm) or "") .. (u and (" [" .. u .. " unit]") or ""), "SCENE", p, nil, nil, true)
+                    end
+                end
+            end
+        end
+        local function nearScene(p, r)
+            for _, sp in ipairs(scenePos) do if (sp - p).Magnitude < r then return true end end
+            return false
+        end
+        -- CALL (MDT) + cache; kalau sudah ada scene di dekat tempat itu -> lewati (scene lebih akurat)
         local mcalls, mread = X.mdtCalls()
         if mread then I.seen = {} if #mcalls == 0 then I.feed = {} end end -- MDT kebaca: call yg sudah hilang dari MDT ikut dihapus
         for _, c in ipairs(mcalls) do
@@ -3083,7 +3159,20 @@ function X.scanIncidents()
             else
                 local c = s.c
                 local pos = X.resolvePlace(c.place)
-                add((c.title ~= "" and c.title or "Call") .. " - " .. X.cleanPlace(c.place) .. (c.state ~= "" and (" [" .. c.state .. "]") or ""), "CALL", pos, nil, c.place)
+                if not (pos and nearScene(pos, 200)) then
+                    add((c.title ~= "" and c.title or "Call") .. " - " .. X.cleanPlace(c.place) .. (c.state ~= "" and (" [" .. c.state .. "]") or ""), "CALL", pos, nil, c.place)
+                end
+            end
+        end
+        -- MARK game: cincin pintu call (Workspace.Camera.CallDoorPulse) = lokasi call yang lagi kamu ikuti
+        local cam = Workspace.CurrentCamera
+        local dp = cam and cam:FindFirstChild("CallDoorPulse")
+        if dp then
+            for _, rp in ipairs(dp:GetChildren()) do
+                if rp:IsA("BasePart") and rp.Transparency < 0.98 then
+                    if not nearScene(rp.Position, 40) then add("Call aktif (marker game)", "MARK", rp.Position, nil, nil, true) end
+                    break
+                end
             end
         end
         -- LIVE (objek call di Workspace)
@@ -3124,18 +3213,8 @@ function X.scanIncidents()
                     end
                     if p then
                         local kind = tostring(c:GetAttribute("Kind") or "event")
-                        add(kind:sub(1, 1):upper() .. kind:sub(2) .. " #" .. c.Name, "EVENT", p)
+                        add(kind:sub(1, 1):upper() .. kind:sub(2) .. " #" .. c.Name, "EVENT", p, nil, nil, true)
                     end
-                end
-            end
-        end
-        -- SCENE (ReplicatedStorage.Calls atribut Scene_<id> = "x, y, z" -> call aktif)
-        local cf = X.RS:FindFirstChild("Calls")
-        if cf and not (mread and #mcalls == 0) then
-            for k, v in pairs(cf:GetAttributes()) do
-                if tostring(k):sub(1, 6) == "Scene_" then
-                    local p = X.posFrom(v)
-                    if p then add("Call scene #" .. tostring(k):sub(7), "SCENE", p) end
                 end
             end
         end
@@ -3145,7 +3224,7 @@ function X.scanIncidents()
                 local ch = pl.Character
                 local hr = ch and ch:FindFirstChild("HumanoidRootPart")
                 local p = hr and hr.Position or X.posFrom(pl:GetAttribute("MapPos"))
-                if p then add("BACKUP " .. pl.DisplayName, "BACKUP", p) end
+                if p then add("BACKUP " .. pl.DisplayName, "BACKUP", p, nil, nil, true) end
             end
         end
         for _, src in ipairs({LP, LP.Character}) do
@@ -3165,6 +3244,17 @@ function X.scanIncidents()
         for i = #I.feed, 1, -1 do
             local f = I.feed[i]
             if now - f.t > 600 then table.remove(I.feed, i) else add(f.title, "FEED", f.pos, nil, f.place) end
+        end
+        -- notifikasi call baru / backup baru (cuma yang muncul setelah scan pertama)
+        I.known = I.known or {}
+        local first = I.knownInit == nil
+        I.knownInit = true
+        for _, e in ipairs(out) do
+            local kk = e.tag .. (e.label:match("^Call #%d+") or e.label)
+            if (e.tag == "SCENE" or e.tag == "BACKUP") and not I.known[kk] then
+                I.known[kk] = true
+                if not first then notify((e.tag == "BACKUP" and "BACKUP minta bantuan: " or "Call baru: ") .. X.cut(e.label, 34)) end
+            end
         end
         local order = {BACKUP = 0, CALL = 1, SCENE = 2, PURS = 3, EVENT = 4, FEED = 5, LIVE = 6, ATTR = 7, MARK = 8}
         table.sort(out, function(a, b)
@@ -3296,8 +3386,8 @@ function X.buildIncidents(T)
         lb.TextSize = 10
         T:Small(r, "TP", -36, function()
             task.spawn(function()
-                local pos = getPos()
-                if pos and tpPos(pos) then notify("TP: " .. X.cut(label, 28)) else notify("Lokasi belum ketemu / belum ke-load") end
+                local pos, ex = getPos()
+                if pos and X.tpTo(pos, ex) then notify("TP: " .. X.cut(label, 28)) else notify("Lokasi belum ketemu / belum ke-load") end
             end)
         end)
         if e then live[#live + 1] = {lb = lb, e = e, base = label} end
@@ -3466,7 +3556,8 @@ local function buildTeleport(T)
                 corner(r, 6)
                 local img = make("ImageLabel", {Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = C.Item2, Image = headshot(p.UserId), BorderSizePixel = 0}, r)
                 corner(img, 12)
-                T:Lbl(r, p.DisplayName, UDim2.new(1, -170, 1, 0), UDim2.fromOffset(36, 0))
+                local tmx = X.teamOf(p)
+                T:Lbl(r, p.DisplayName .. (tmx.key ~= "OTHER" and ("  [" .. tmx.full .. "]") or ""), UDim2.new(1, -170, 1, 0), UDim2.fromOffset(36, 0))
                 T:Small(r, "TP", -118, function() tpPlayer(p) end)
                 T:Small(r, "SPEC", -80, function() spectate(p) end)
                 T:Small(r, "FLW", -42, function() follow(p) end)
@@ -4127,6 +4218,9 @@ do
     pHome:Section("Status")
     local iFps, iPing, iPl, iPos = pHome:Info("FPS"), pHome:Info("Ping"), pHome:Info("Players"), pHome:Info("Posisi")
     local iNpc, iCar, iInc, iThr = pHome:Info("NPC track/tampil"), pHome:Info("Mobil track/tampil"), pHome:Info("Kejadian"), pHome:Info("Ancaman")
+    pHome:Section("Unit Online (per team)")
+    local tI = {}
+    for _, k in ipairs(X.TORDER) do tI[k] = pHome:Info(X.TEAMS[k].label) end
     pHome:Button("COPY POSISI", function()
         local r = myRoot()
         if r then copy(string.format("%d, %d, %d", r.Position.X, r.Position.Y, r.Position.Z)) end
@@ -4258,6 +4352,7 @@ do
     pSet:Slider("UI Scale", M, "UIScale", 0.6, 1.5, 0.05, function(v) mscale.Scale = v end)
     pSet:Toggle("Dynamic Island", M, "Island", function(on) X.islandSet(on) end)
     pSet:Toggle("Island auto-tutup", M, "IslandAuto")
+    pSet:Toggle("Tombol floating (DX)", M, "FloatBtn", function(on) if X.floatSet then X.floatSet(on) end end)
     pSet:Toggle("Notif join / leave", M, "JoinNotify")
     pSet:Button("RESET UKURAN WINDOW", function() userSized = false W, H = calcSize() layout(true) end)
     pSet:Button("RESET POSISI ISLAND", function() X.islandReset() end)
@@ -4314,6 +4409,9 @@ do
                 iFps.Text = tostring(math.floor((X.fps or 0) + 0.5)) iPing.Text = X.getPing() iPl.Text = #Players:GetPlayers() .. " / " .. Players.MaxPlayers
                 iPos.Text = r and string.format("%d, %d, %d", r.Position.X, r.Position.Y, r.Position.Z) or "-"
                 iNpc.Text = np .. " / " .. npd iCar.Text = nc .. " / " .. ncd
+                local tc = {}
+                for _, pl in ipairs(Players:GetPlayers()) do local k = X.teamOf(pl).key tc[k] = (tc[k] or 0) + 1 end
+                for k, lb in pairs(tI) do lb.Text = tostring(tc[k] or 0) end
                 iInc.Text = tostring(#X.Inc.list) iThr.Text = tostring(X.threatN or 0)
                 gTitle.Text = gi.Name gMap.Text = detectMap() gUp.Text = fmtTime(Workspace.DistributedGameTime)
                 sTitle.Text = gi.Name sSub.Text = "by " .. gi.Creator
