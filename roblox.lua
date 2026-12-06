@@ -4659,7 +4659,7 @@ task.spawn(function()
 end)
 --// ===== DRAXX TELEMETRY -> PANEL =====
 X.TELE = {
-    url = "https://bot-gist-manager.amirnendra001.workers.dev/", -- alamat Worker (sama dengan yang tampil di tab Roblox panel)
+    url = "https://bot-gist-manager.amirnendra001.workers.dev", -- alamat Worker (sama dengan yang tampil di tab Roblox panel)
     key = "",                                      -- isi sama persis dengan secret TELE_KEY di Cloudflare (kosongkan kalau tidak dipakai)
     every = 30,                                    -- detik antar heartbeat
     session = X.HttpService:GenerateGUID(false),
