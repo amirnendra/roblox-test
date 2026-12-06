@@ -75,7 +75,7 @@ S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -238,7 +238,7 @@ do
     do -- chip user (kanan atas)
         local nm = LP.DisplayName
         local cw = math.clamp(#nm * 6 + 44, 90, 170)
-        local chip = make("Frame", {Size = UDim2.fromOffset(cw, 20), Position = UDim2.new(1, -(cw + 66), 0, 15), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
+        local chip = make("Frame", {Size = UDim2.fromOffset(cw, 20), Position = UDim2.new(1, -(cw + 40), 0, 15), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
         make("UIStroke", {Color = C.Border, Thickness = 1}, chip)
         local cd = make("Frame", {Size = UDim2.fromOffset(5, 5), Position = UDim2.fromOffset(8, 7), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, chip)
         reg(function(c) cd.BackgroundColor3 = c end)
@@ -254,7 +254,6 @@ do
         b.MouseLeave:Connect(function() b.TextColor3 = C.Dim tw(b, {BackgroundTransparency = 1}, 0.1) end)
         b.MouseButton1Click:Connect(cb)
     end
-    titleBtn("-", -58, function() minimized = not minimized layout(true) end)
 
     local function setOpen(v) main.Visible = v and true or false end
     local function isOpen() return main.Visible end
@@ -305,7 +304,8 @@ do
     end)
 
     ---------------------------------------------------------------- DYNAMIC ISLAND (bisa digeser, tap = buka/tutup info)
-    local IW, IH, EW, EH = 176, 30, 304, 148
+    local IW, IH, EW, EH = 176, 30, 322, 176
+    local ipage = 1
     local isl = make("Frame", {Name = "Island", Size = UDim2.fromOffset(IW, IH), AnchorPoint = Vector2.new(0.5, 0),
         Position = UDim2.fromOffset(Camera.ViewportSize.X / 2, 10), BackgroundColor3 = Color3.fromRGB(6, 6, 8), BorderSizePixel = 0,
         ClipsDescendants = true, ZIndex = 40}, gui)
@@ -321,23 +321,104 @@ do
     local rightL = make("TextLabel", {Size = UDim2.fromOffset(62, IH), Position = UDim2.new(1, -70, 0, 0), BackgroundTransparency = 1, Text = "",
         Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Dim, TextXAlignment = RIGHT}, cL)
     local eL = make("Frame", {Size = UDim2.new(1, 0, 1, -IH), Position = UDim2.fromOffset(0, IH + 2), BackgroundTransparency = 1, Visible = false, ZIndex = 2}, isl)
+    local expanded, idleAt = false, tick()
+    local function tabBtnStyle(b) b.BackgroundColor3 = Color3.fromRGB(30, 30, 33) end
+    local pg1 = make("Frame", {Size = UDim2.new(1, 0, 1, -22), Position = UDim2.fromOffset(0, 22), BackgroundTransparency = 1, ZIndex = 2}, eL)
+    local pg2 = make("Frame", {Size = UDim2.new(1, 0, 1, -22), Position = UDim2.fromOffset(0, 22), BackgroundTransparency = 1, Visible = false, ZIndex = 2}, eL)
+    local pg3 = make("Frame", {Size = UDim2.new(1, 0, 1, -22), Position = UDim2.fromOffset(0, 22), BackgroundTransparency = 1, Visible = false, ZIndex = 2}, eL)
+    local pg4 = make("Frame", {Size = UDim2.new(1, 0, 1, -22), Position = UDim2.fromOffset(0, 22), BackgroundTransparency = 1, Visible = false, ZIndex = 2}, eL)
+    local pgs = {pg1, pg2, pg3, pg4}
+    local ptab = {}
+    local function smallBtn(parent, text, x, y, w, cb)
+        local b = make("TextButton", {Size = UDim2.fromOffset(w, 20), Position = UDim2.fromOffset(x, y), BackgroundColor3 = Color3.fromRGB(30, 30, 33), Text = text,
+            Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 5}, parent)
+        local bs = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
+        b.MouseButton1Click:Connect(function() idleAt = tick() cb() if X.uiTick then X.uiTick() end end)
+        return b, bs
+    end
+    local function islLbl(parent, x, y, w, size, col)
+        return make("TextLabel", {Size = UDim2.fromOffset(w, 14), Position = UDim2.fromOffset(x, y), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Code,
+            TextSize = size or 9, TextColor3 = col or C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, parent)
+    end
+    local function setPage(n)
+        ipage = n
+        for k, pgf in ipairs(pgs) do pgf.Visible = k == n end
+        for k, t in ipairs(ptab) do t.b.TextColor3 = k == n and C.Accent or C.Dim t.st.Color = k == n and C.Accent or C.Border end
+        if X.uiTick then X.uiTick() end
+    end
+    for k, nm in ipairs({"INFO", "CALL", "UNIT", "ALAT"}) do
+        local b, bs = smallBtn(eL, nm, 14 + (k - 1) * 76, 0, 72, function() setPage(k) end)
+        b.Size = UDim2.fromOffset(72, 18)
+        ptab[k] = {b = b, st = bs}
+    end
+    setPage(1)
+    -- halaman CALL: 4 call terdekat + tombol TP tiap baris
+    local crow = {}
+    for k = 1, 4 do
+        local y = (k - 1) * 26
+        local lb = islLbl(pg2, 14, y + 4, 230, 9)
+        local tb = smallBtn(pg2, "TP", 262, y + 1, 44, function()
+            local e = crow[k].e
+            if e then task.spawn(function()
+                local p, ex = X.incPos(e)
+                if p and X.tpTo(p, ex) then notify("TP: " .. X.cut(e.label, 26)) else notify("Posisi belum ke-load") end
+            end) end
+        end)
+        crow[k] = {lb = lb, tb = tb}
+    end
+    local cInfo = islLbl(pg2, 14, 108, 290, 8, C.Dim)
+    -- halaman UNIT: hitungan team + status duty + unit/backup terdekat
+    local u1, u2, u3, u4 = islLbl(pg3, 14, 2, 290, 10), islLbl(pg3, 14, 18, 290, 10), islLbl(pg3, 14, 38, 290, 9, C.Dim), islLbl(pg3, 14, 54, 290, 9)
+    local bkL = islLbl(pg3, 14, 70, 290, 9, Color3.fromRGB(255, 110, 90))
+    smallBtn(pg3, "TP BACKUP", 14, 92, 92, function()
+        local best, bd
+        local rr = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        for _, e in ipairs(X.Inc.list) do
+            if e.tag == "BACKUP" then
+                local p = X.incPosFast(e)
+                if p and rr then local d = (p - rr.Position).Magnitude if not bd or d < bd then best, bd = p, d end end
+            end
+        end
+        if best then X.tpTo(best, true) notify("TP ke backup") else notify("Tidak ada yang minta backup") end
+    end)
+    smallBtn(pg3, "TP UNIT", 112, 92, 92, function()
+        local tgt = X.nearUnit and X.nearUnit()
+        local h = tgt and tgt.Character and tgt.Character:FindFirstChild("HumanoidRootPart")
+        if h then X.tpTo(h.Position, true) notify("TP ke " .. tgt.DisplayName) else notify("Tidak ada unit di sekitar") end
+    end)
+    -- halaman ALAT: speedometer, kompas, koordinat + toggle cepat
+    local a1, a2 = islLbl(pg4, 14, 2, 140, 13, Color3.new(1, 1, 1)), islLbl(pg4, 160, 2, 150, 13, Color3.new(1, 1, 1))
+    local a3 = islLbl(pg4, 14, 22, 290, 9, C.Dim)
+    local tbtn = {}
+    for k, df in ipairs({{"FLY", "Fly"}, {"NOCLIP", "Noclip"}, {"SPEED", "Speed"}, {"ANTI AFK", "AntiAFK"}}) do
+        local b, bs = smallBtn(pg4, df[1], 14 + (k - 1) * 76, 46, 72, function() M[df[2]] = not M[df[2]] end)
+        b.Size = UDim2.fromOffset(72, 22)
+        tbtn[k] = {b = b, st = bs, key = df[2]}
+    end
+    smallBtn(pg4, "COPY POSISI", 14, 76, 92, function()
+        local rr = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if rr and setclipboard then setclipboard(string.format("%d, %d, %d", rr.Position.X, rr.Position.Y, rr.Position.Z)) notify("Posisi disalin") end
+    end)
+    smallBtn(pg4, "WAYPOINT", 112, 76, 92, function()
+        local rr = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if rr and X.waypoints then table.insert(X.waypoints, {name = "WP" .. (#X.waypoints + 1), pos = rr.Position}) notify("Waypoint ditambah") end
+    end)
     make("TextLabel", {Size = UDim2.fromOffset(30, 14), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Text = "MAP", Font = Enum.Font.Code,
-        TextSize = 8, TextColor3 = C.Dim, TextXAlignment = LEFT}, eL)
+        TextSize = 8, TextColor3 = C.Dim, TextXAlignment = LEFT}, pg1)
     local mapV = make("TextLabel", {Size = UDim2.new(1, -62, 0, 14), Position = UDim2.fromOffset(44, 0), BackgroundTransparency = 1, Text = "-",
-        Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, eL)
+        Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, pg1)
     local cellV = {}
     for i, cap in ipairs({"FPS", "PING", "PLAYER", "SESI"}) do
         local x0 = 14 + (i - 1) * 69
         make("TextLabel", {Size = UDim2.fromOffset(66, 10), Position = UDim2.fromOffset(x0, 20), BackgroundTransparency = 1, Text = cap, Font = Enum.Font.Code,
-            TextSize = 8, TextColor3 = C.Dim, TextXAlignment = LEFT}, eL)
+            TextSize = 8, TextColor3 = C.Dim, TextXAlignment = LEFT}, pg1)
         cellV[i] = make("TextLabel", {Size = UDim2.fromOffset(66, 16), Position = UDim2.fromOffset(x0, 29), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Code,
-            TextSize = 13, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = LEFT}, eL)
+            TextSize = 13, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = LEFT}, pg1)
     end
     local thrL = make("TextLabel", {Size = UDim2.new(1, -28, 0, 12), Position = UDim2.fromOffset(14, 53), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Code,
-        TextSize = 9, TextColor3 = C.Dim, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, eL)
+        TextSize = 9, TextColor3 = C.Dim, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, pg1)
     local callL = make("TextLabel", {Size = UDim2.new(1, -28, 0, 12), Position = UDim2.fromOffset(14, 67), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Code,
-        TextSize = 9, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, eL)
-    local expanded, idleAt = false, tick()
+        TextSize = 9, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, pg1)
     local ibtn = {}
     local defs = {
         {"MENU", function() X.toggleMenu() end, function() return X.isOpen() end},
@@ -347,7 +428,7 @@ do
     }
     for i, df in ipairs(defs) do
         local b = make("TextButton", {Size = UDim2.fromOffset(65, 22), Position = UDim2.fromOffset(14 + (i - 1) * 70, 86), BackgroundColor3 = Color3.fromRGB(30, 30, 33),
-            Text = df[1], Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 5}, eL)
+            Text = df[1], Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 5}, pg1)
         corner(b, 2)
         local bs = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
         b.MouseButton1Click:Connect(function() idleAt = tick() df[2]() if X.uiTick then X.uiTick() end end)
@@ -405,10 +486,17 @@ do
         if n > 0 then
             rightL.Text = n .. " ALERT" rightL.TextColor3 = Color3.fromRGB(255, 70, 70) idot.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
         else
-            rightL.Text = fpsv .. " FPS" rightL.TextColor3 = C.Dim idot.BackgroundColor3 = C.Accent
+            local ni = X.Inc and #X.Inc.list or 0
+            rightL.Text = ni > 0 and (ni .. " CALL") or (fpsv .. " FPS") rightL.TextColor3 = ni > 0 and C.Accent or C.Dim idot.BackgroundColor3 = C.Accent
         end
         if expanded then
             if M.IslandAuto and tick() - idleAt > 7 then setExpanded(false) return end
+            X.islandPage(ipage, fpsv, ping, n, gi)
+        end
+    end
+    function X.islandPage(page, fpsv, ping, n, gi)
+        local rr = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if page == 1 then
             mapV.Text = X.cut(((gi and gi.Name) or "-") .. "  |  " .. (X.profileName or "-"), 34)
             cellV[1].Text = tostring(fpsv) cellV[2].Text = ping
             cellV[3].Text = #Players:GetPlayers() .. "/" .. Players.MaxPlayers
@@ -424,6 +512,55 @@ do
                 local on = ib.get and ib.get()
                 ib.b.TextColor3 = on and C.Accent or C.Dim
                 ib.st.Color = on and C.Accent or C.Border
+            end
+        elseif page == 2 then
+            local rows = {}
+            for _, e in ipairs(X.Inc.list) do
+                local p = X.incPosFast(e)
+                if p and rr then rows[#rows + 1] = {e = e, d = (p - rr.Position).Magnitude} end
+            end
+            table.sort(rows, function(x, y) return x.d < y.d end)
+            for k = 1, 4 do
+                local rw, cr = rows[k], crow[k]
+                cr.e = rw and rw.e or nil
+                cr.lb.Text = rw and string.format("%s  %s  %dm", rw.e.tag, X.cut(rw.e.label, 28), math.floor(rw.d)) or (k == 1 and "belum ada kejadian terdeteksi" or "")
+                cr.tb.Visible = rw ~= nil
+            end
+            cInfo.Text = #X.Inc.list .. " kejadian aktif (otomatis, tanpa buka MDT)"
+        elseif page == 3 then
+            local tc, duty, nb = {}, {}, 0
+            local near, nd
+            for _, pl in ipairs(Players:GetPlayers()) do
+                local tm = X.teamOf(pl)
+                tc[tm.key] = (tc[tm.key] or 0) + 1
+                local ds = pl:GetAttribute("DutyStatus")
+                if ds and ds ~= "" then duty[ds] = (duty[ds] or 0) + 1 end
+                if pl:GetAttribute("NeedBackup") then nb = nb + 1 end
+            end
+            u1.Text = string.format("SWAT %d   K9 %d   HWY %d", tc.SWAT or 0, tc.K9 or 0, tc.HWY or 0)
+            u2.Text = string.format("SHERIFF %d   POLICE %d   SIPIL %d", tc.SHERIFF or 0, tc.POLICE or 0, tc.OTHER or 0)
+            u3.Text = string.format("ON CALL %d   AVAILABLE %d   DOWN %d", duty["ON CALL"] or 0, duty["AVAILABLE"] or 0, duty["DOWN"] or 0)
+            local nu = X.nearUnit and X.nearUnit()
+            if nu and rr and nu.Character and nu.Character:FindFirstChild("HumanoidRootPart") then
+                local tm = X.teamOf(nu)
+                u4.Text = string.format("TERDEKAT  %s [%s]  %dm", X.cut(nu.DisplayName, 14), tm.full, math.floor((nu.Character.HumanoidRootPart.Position - rr.Position).Magnitude))
+            else u4.Text = "TERDEKAT  -" end
+            bkL.Text = nb > 0 and (nb .. " UNIT MINTA BACKUP") or ""
+        elseif page == 4 then
+            if rr then
+                local v = rr.AssemblyLinearVelocity
+                local sp = Vector3.new(v.X, 0, v.Z).Magnitude
+                a1.Text = string.format("%d MPH", math.floor(sp * 0.626))
+                local lv = Camera.CFrame.LookVector
+                local hd = math.deg(math.atan2(lv.X, -lv.Z)) % 360
+                local dirs = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}
+                a2.Text = string.format("%s  %d deg", dirs[math.floor((hd + 22.5) / 45) % 8 + 1], math.floor(hd))
+                a3.Text = string.format("POS  %d, %d, %d", rr.Position.X, rr.Position.Y, rr.Position.Z)
+            end
+            for _, tb in ipairs(tbtn) do
+                local on = M[tb.key]
+                tb.b.TextColor3 = on and C.Accent or C.Dim
+                tb.st.Color = on and C.Accent or C.Border
             end
         end
     end
@@ -2688,7 +2825,6 @@ local function buildCharTab(T, cfg, title, npc)
         T:Toggle("Tandai NPC bersenjata", cfg, "ShowArmed")
         T:Toggle("Chams otomatis (bersenjata)", cfg, "ArmedChams")
         T:Toggle("Notif NPC bersenjata", cfg, "ArmedAlert")
-        T:Input("Keyword NPC", G, "NpcKeywords", function(v) npcKw = parseKw(v) task.spawn(scan) end)
     else
         T:Toggle("Warna hijau kalau terlihat", cfg, "VisCheck")
         T:Section("Team (SWAT / K9 / Highway / Police / Sheriff)")
@@ -2811,6 +2947,23 @@ end
 --// filter tampil per team (G.Tf_<KEY>): SWAT_POLICE, SWAT_SHERIFF, K9_POLICE, K9_SHERIFF, K9_HWY, HWY, SHERIFF, POLICE, OTHER
 function X.teamShown(tm)
     return G["Tf_" .. tm.fk] ~= false
+end
+--// unit polisi terdekat (bukan sipil, bukan diri sendiri)
+function X.nearUnit()
+    local c = LP.Character
+    local me = c and c:FindFirstChild("HumanoidRootPart")
+    if not me then return nil end
+    local best, bd
+    for _, pl in ipairs(Players:GetPlayers()) do
+        if pl ~= LP and X.teamOf(pl).key ~= "OTHER" then
+            local h = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+            if h then
+                local d = (h.Position - me.Position).Magnitude
+                if not bd or d < bd then best, bd = pl, d end
+            end
+        end
+    end
+    return best, bd
 end
 
 --// ===== LOKASI KEJADIAN =====
@@ -3095,6 +3248,18 @@ function X.nearestInc()
     end
     return best, bd
 end
+function X.tpBackup()
+    local r = myRoot()
+    if not r then return end
+    local best, bd
+    for _, e in ipairs(X.Inc.list) do
+        if e.tag == "BACKUP" then
+            local p = X.incPosFast(e)
+            if p then local d = (p - r.Position).Magnitude if not bd or d < bd then best, bd = p, d end end
+        end
+    end
+    if best and X.tpTo(best, true) then notify("TP ke backup") else notify("Tidak ada yang minta backup") end
+end
 function X.tpNearestIncident()
     local e = X.nearestInc()
     if not e then notify("Belum ada kejadian terdeteksi (otomatis, tunggu call masuk)") return end
@@ -3253,7 +3418,7 @@ function X.scanIncidents()
             local kk = e.tag .. (e.label:match("^Call #%d+") or e.label)
             if (e.tag == "SCENE" or e.tag == "BACKUP") and not I.known[kk] then
                 I.known[kk] = true
-                if not first then notify((e.tag == "BACKUP" and "BACKUP minta bantuan: " or "Call baru: ") .. X.cut(e.label, 34)) end
+                if not first and M.CallAlert ~= false then notify((e.tag == "BACKUP" and "BACKUP minta bantuan: " or "Call baru: ") .. X.cut(e.label, 34)) end
             end
         end
         local order = {BACKUP = 0, CALL = 1, SCENE = 2, PURS = 3, EVENT = 4, FEED = 5, LIVE = 6, ATTR = 7, MARK = 8}
@@ -3368,6 +3533,18 @@ function X.buildIncidents(T)
     T:Note("Terdeteksi sendiri tanpa buka MDT: call di MDT, objek call di map, marker, state, dan event dispatch. Daftar update otomatis.", 44)
     T:Input("Cari lokasi", X.LOC, "q", function() if I.rebuild then I.rebuild() end end)
     T:Button("TP KE KEJADIAN TERDEKAT", function() task.spawn(X.tpNearestIncident) end, "primary")
+    T:Button("TP KE BACKUP TERDEKAT", function() task.spawn(X.tpBackup) end)
+    T:Button("TP KE UNIT POLISI TERDEKAT", function()
+        local pl = X.nearUnit()
+        local h = pl and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+        if h then X.tpTo(h.Position, true) notify("TP ke " .. pl.DisplayName) else notify("Tidak ada unit di sekitar") end
+    end)
+    T:Button("SALIN KOORDINAT KEJADIAN TERDEKAT", function()
+        local e = X.nearestInc()
+        local p = e and X.incPosFast(e)
+        if p and setclipboard then setclipboard(string.format("%d, %d, %d", p.X, p.Y, p.Z)) notify("Koordinat disalin") else notify("Belum ada kejadian") end
+    end)
+    T:Toggle("Notif call / backup baru", M, "CallAlert")
     local list = T:List()
     T:Button("DUMP DATA KEJADIAN (copy)", X.dumpIncidents)
     T:Section("Landmark Kota")
@@ -3666,12 +3843,6 @@ local function buildHelper()
     T:Section("Barang Bukti")
     T:Toggle("Evidence ESP", HLP, "Evidence", function(on) if on then task.spawn(scan) end end)
     T:Slider("Jarak bukti (studs)", HLP, "EvMax", 50, 800, 10)
-    T:Input("Keyword bukti", HLP, "EvKw", function(v)
-        evKw = parseKw(v)
-        EvSeen = setmetatable({}, {__mode = "k"})
-        Evs = {}
-        task.spawn(scan)
-    end)
     T:Button("TP KE BUKTI TERDEKAT", function()
         local r = myRoot()
         if not r then return end
@@ -3686,17 +3857,11 @@ local function buildHelper()
     T:Section("Status NPC dan Mobil")
     T:Toggle("Label status (borgol/tahan/dicari)", HLP, "Tags")
     T:Toggle("Tampilkan atribut mentah", HLP, "ShowRaw")
-    T:Input("Kw BORGOL", HK, "Arrest", rebuildTagKw)
-    T:Input("Kw TAHAN", HK, "Detain", rebuildTagKw)
-    T:Input("Kw MENYERANG", HK, "Attack", rebuildTagKw)
-    T:Input("Kw MOBIL DICURI", HK, "Stolen", rebuildTagKw)
-    T:Input("Kw MOBIL DICARI", HK, "Search", rebuildTagKw)
     T:Button("DUMP ATRIBUT NPC TERDEKAT", function() dumpAttr("NPC") end)
     T:Button("DUMP ATRIBUT MOBIL TERDEKAT", function() dumpAttr("Car") end)
     X.buildAim(T)
     T:Section("BOLO")
     T:Toggle("Baca teks BOLO dari layar", HLP, "Bolo")
-    T:Input("Nama panel BOLO", HLP, "BoloKw")
     local iB = T:Info("Baris BOLO terbaca")
     T:Button("COPY TEKS BOLO", function() copy(boloBlob ~= "" and boloBlob or "(kosong)") end)
     T:Button("DUMP DAFTAR PLAYERGUI (copy)", X.dumpGui)
@@ -4217,6 +4382,7 @@ do
     pHome:Toggle("Dynamic Island", M, "Island", function(on) X.islandSet(on) end)
     pHome:Section("Status")
     local iFps, iPing, iPl, iPos = pHome:Info("FPS"), pHome:Info("Ping"), pHome:Info("Players"), pHome:Info("Posisi")
+    local iNear, iBk = pHome:Info("Unit polisi terdekat"), pHome:Info("Minta backup")
     local iNpc, iCar, iInc, iThr = pHome:Info("NPC track/tampil"), pHome:Info("Mobil track/tampil"), pHome:Info("Kejadian"), pHome:Info("Ancaman")
     pHome:Section("Unit Online (per team)")
     local tI = {}
@@ -4412,6 +4578,11 @@ do
                 local tc = {}
                 for _, pl in ipairs(Players:GetPlayers()) do local k = X.teamOf(pl).key tc[k] = (tc[k] or 0) + 1 end
                 for k, lb in pairs(tI) do lb.Text = tostring(tc[k] or 0) end
+                local nu, nud = X.nearUnit()
+                iNear.Text = nu and (nu.DisplayName .. " [" .. X.teamOf(nu).full .. "] " .. math.floor(nud) .. "m") or "-"
+                local nb = 0
+                for _, pl in ipairs(Players:GetPlayers()) do if pl:GetAttribute("NeedBackup") then nb = nb + 1 end end
+                iBk.Text = tostring(nb)
                 iInc.Text = tostring(#X.Inc.list) iThr.Text = tostring(X.threatN or 0)
                 gTitle.Text = gi.Name gMap.Text = detectMap() gUp.Text = fmtTime(Workspace.DistributedGameTime)
                 sTitle.Text = gi.Name sSub.Text = "by " .. gi.Creator
