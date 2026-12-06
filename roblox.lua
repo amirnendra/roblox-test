@@ -67,6 +67,7 @@ local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
 local M = {Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
+    RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
     JumpOn = false, JumpValue = 80, GravityOn = false, GravityValue = 60, AntiAFK = true,
     UnlimitedZoom = false, JoinNotify = true, ClickTP = false, UIScale = 1}
@@ -273,7 +274,7 @@ do
     X.applyIcon(logo, logoFb, "logo", C.Accent)
     X.titleLbl = make("TextLabel", {Size = UDim2.new(1, -120, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, RichText = true,
         Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text,
-        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v6.0</font>'}, titleBar)
+        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v6.1</font>'}, titleBar)
     subLabel = make("TextLabel", {Size = UDim2.fromOffset(120, 18), Position = UDim2.new(1, -176, 0, 8), BackgroundColor3 = C.Item,
         Text = "detecting...", Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Accent, BorderSizePixel = 0}, titleBar)
     corner(subLabel, 9)
@@ -294,10 +295,12 @@ do
     -- open/close animasi
     local function setOpen(v)
         if v then
+            if X.lastWinPos then main.Position = X.lastWinPos end -- buka lagi di posisi terakhir
             main.Visible = true
             tw(main, {GroupTransparency = 0}, 0.2)
             tw(mscale, {Scale = M.UIScale}, 0.25, Enum.EasingStyle.Back)
         else
+            X.lastWinPos = main.Position
             tw(main, {GroupTransparency = 1}, 0.15)
             tw(mscale, {Scale = M.UIScale * 0.92}, 0.15)
             task.delay(0.16, function() if main.GroupTransparency >= 0.99 then main.Visible = false end end)
@@ -501,6 +504,25 @@ do
     hookCam()
     conn(Workspace:GetPropertyChangedSignal("CurrentCamera"), function() hookCam() refit() end)
     layout(false)
+    --// state UI utk auto-save/auto-load: posisi window, posisi tombol mengambang, ukuran
+    function X.getUI()
+        local mp = X.lastWinPos or main.Position
+        local fp = float.AbsolutePosition + float.AbsoluteSize / 2
+        return {wx = mp.X.Offset, wy = mp.Y.Offset, fx = fp.X, fy = fp.Y, W = W, H = H, us = userSized}
+    end
+    function X.setUI(u)
+        if type(u) ~= "table" then return end
+        local vp = Camera.ViewportSize
+        if u.wx and u.wy then
+            X.lastWinPos = UDim2.new(0.5, math.clamp(u.wx, -vp.X / 2 + 70, vp.X / 2 - 70), 0.5, math.clamp(u.wy, -vp.Y / 2 + 20, vp.Y / 2 - 40))
+            main.Position = X.lastWinPos
+        end
+        if u.fx and u.fy then
+            float.Position = UDim2.fromOffset(math.clamp(u.fx, FS / 2, vp.X - FS / 2), math.clamp(u.fy, FS / 2, vp.Y - FS / 2))
+            pcall(snap)
+        end
+        if u.us and u.W and u.H then userSized = true W, H = math.clamp(u.W, 360, 760), math.clamp(u.H, 240, 520) layout(false) end
+    end
     task.defer(function() setOpen(true) end)
 
     ----------------------------------------------------------------- TABS
@@ -1000,7 +1022,8 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     if d.Fill.Visible then d.Fill.Position = Vector2.new(x1, y1) d.Fill.Size = Vector2.new(w, h) d.Fill.Color = col d.Fill.Transparency = cfg.Fill and (cfg.FillAlpha or 0.25) or (0.08 + 0.22 * pulse) end
 
     -- kartu nama: panel gelap + aksen warna + baris-baris badge
-    local useCard = cfg.Card and cfg.Name and ex.name
+    local flush = cfg.BoxCombo and cfg.Box2D
+    local useCard = cfg.Name and ex.name and (cfg.Card or flush)
     d.Name.Visible = cfg.Name and not useCard
     for _, t in ipairs(x.Lines) do t.Visible = false end
     x.CardBg.Visible = false x.CardBar.Visible = false
@@ -1009,6 +1032,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         local rows = {{ex.name, Color3.new(1, 1, 1), ts + 1}}
         if ex.sub then rows[#rows + 1] = {ex.sub, ex.subCol or Color3.fromRGB(190, 190, 200), ts - 2} end
         local maxLn = dist > 140 and 1 or (dist > 70 and 3 or 4)
+        if flush then maxLn = math.min(maxLn, 1) end
         for li, ln in ipairs(ex.lines or {}) do
             if li > maxLn then break end
             rows[#rows + 1] = {ln[1], ln[2], ts - 1}
@@ -1023,8 +1047,8 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
             if r.w > maxW then maxW = r.w end
             total = total + r[3] + 1
         end
-        local cw = maxW + 14
-        local top = math.max(2, y1 - 4 - total)
+        local cw = flush and math.max(w, maxW + 14) or (maxW + 14)
+        local top = flush and math.max(2, y1 - total - 1) or math.max(2, y1 - 4 - total)
         x.CardBg.Position = Vector2.new(cx - cw / 2, top) x.CardBg.Size = Vector2.new(cw, total) x.CardBg.Transparency = 0.3 x.CardBg.Visible = true
         x.CardBorder.Position = Vector2.new(cx - cw / 2, top) x.CardBorder.Size = Vector2.new(cw, total) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.55 x.CardBorder.Visible = true
         x.CardBar.Position = Vector2.new(cx - cw / 2, top) x.CardBar.Size = Vector2.new(3, total) x.CardBar.Color = bcol x.CardBar.Visible = true
@@ -1957,33 +1981,48 @@ local function npcBox(m, root)
 end
 
 --// RADAR
-X.radarBG = draw("Circle", {Filled = true, NumSides = 40, Transparency = 0.5, Color = Color3.fromRGB(10, 10, 14), Visible = false})
-X.radarOut = draw("Circle", {Filled = false, NumSides = 40, Thickness = 1.5, Color = C.Accent, Visible = false})
+X.radarBG = draw("Square", {Filled = true, Transparency = 0.5, Color = Color3.fromRGB(10, 10, 14), Visible = false})
+X.radarOut = draw("Square", {Filled = false, Thickness = 1.5, Color = C.Accent, Visible = false})
 X.radarH = draw("Line", {Thickness = 1, Color = C.Border, Visible = false})
 X.radarV = draw("Line", {Thickness = 1, Color = C.Border, Visible = false})
-X.radarSelf = draw("Circle", {Filled = true, NumSides = 10, Radius = 3, Color = Color3.new(1, 1, 1), Visible = false})
+X.radarSelf = draw("Square", {Filled = true, Size = Vector2.new(6, 6), Color = Color3.new(1, 1, 1), Visible = false})
 X.radarDots = {}
-for i = 1, 80 do X.radarDots[i] = draw("Circle", {Filled = true, NumSides = 10, Radius = 3, Visible = false}) end
+for i = 1, 80 do X.radarDots[i] = draw("Square", {Filled = true, Size = Vector2.new(5, 5), Visible = false}) end
 reg(function(c) X.radarOut.Color = c end)
+function X.radarCenter()
+    local vp = Camera.ViewportSize
+    local r = M.RadarSize / 2
+    return Vector2.new(math.clamp(vp.X * M.RadarPosX / 100, r, vp.X - r), math.clamp(vp.Y * M.RadarPosY / 100, r, vp.Y - r)), r
+end
 local function updateRadar()
     local on = M.Radar and G.Enabled
     X.radarBG.Visible = on X.radarOut.Visible = on X.radarSelf.Visible = on X.radarH.Visible = on X.radarV.Visible = on
     local used = 0
     if on then
-        local r = M.RadarSize / 2
-        local c = Vector2.new(20 + r, 80 + r)
-        X.radarBG.Position = c X.radarBG.Radius = r X.radarOut.Position = c X.radarOut.Radius = r X.radarSelf.Position = c
+        local c, r = X.radarCenter()
+        X.radarBG.Position = c - Vector2.new(r, r) X.radarBG.Size = Vector2.new(r * 2, r * 2) X.radarBG.Transparency = M.RadarAlpha
+        X.radarOut.Position = c - Vector2.new(r, r) X.radarOut.Size = Vector2.new(r * 2, r * 2)
+        X.radarSelf.Position = c - Vector2.new(3, 3)
         X.radarH.From = Vector2.new(c.X - r, c.Y) X.radarH.To = Vector2.new(c.X + r, c.Y)
         X.radarV.From = Vector2.new(c.X, c.Y - r) X.radarV.To = Vector2.new(c.X, c.Y + r)
         local cf = Camera.CFrame
+        local ds = M.RadarDot
         local function add(pos, col)
             if used >= #X.radarDots then return end
-            local rel = cf:PointToObjectSpace(pos)
-            local v = Vector2.new(rel.X, rel.Z) / M.RadarRange * r
-            if v.Magnitude > r - 3 then v = v.Unit * (r - 3) end
+            local v
+            if M.RadarRotate then
+                local rel = cf:PointToObjectSpace(pos)
+                v = Vector2.new(rel.X, rel.Z)
+            else
+                local rel = pos - cf.Position
+                v = Vector2.new(rel.X, rel.Z)
+            end
+            v = v / M.RadarRange * r
+            local m = math.max(math.abs(v.X), math.abs(v.Y))
+            if m > r - 4 then v = v * ((r - 4) / m) end -- tahan di dalam kotak radar
             used = used + 1
             local dd = X.radarDots[used]
-            dd.Position = c + v dd.Color = col dd.Visible = true
+            dd.Size = Vector2.new(ds, ds) dd.Position = c + v - Vector2.new(ds / 2, ds / 2) dd.Color = col dd.Visible = true
         end
         if S.Player.Enabled then
             for plr in pairs(PEnts) do
@@ -2002,6 +2041,24 @@ local function updateRadar()
     end
     for i = used + 1, #X.radarDots do X.radarDots[i].Visible = false end
 end
+--// geser radar pakai drag (aktifkan "Geser radar" di tab Visual)
+conn(UIS.InputBegan, function(i)
+    if not M.RadarDrag or not M.Radar then return end
+    if i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.Touch then return end
+    local c, r = X.radarCenter()
+    local p = Vector2.new(i.Position.X, i.Position.Y)
+    if math.abs(p.X - c.X) <= r and math.abs(p.Y - c.Y) <= r then X.radarDragging = true end
+end)
+conn(UIS.InputChanged, function(i)
+    if not X.radarDragging then return end
+    if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
+    local vp = Camera.ViewportSize
+    M.RadarPosX = math.clamp(i.Position.X / vp.X * 100, 0, 100)
+    M.RadarPosY = math.clamp(i.Position.Y / vp.Y * 100, 0, 100)
+end)
+conn(UIS.InputEnded, function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then X.radarDragging = false end
+end)
 
 --// VISUAL EXTRAS
 local cross = {}
@@ -2597,20 +2654,30 @@ local function flat(t)
     return o
 end
 local R -- state rhythm (di-define di bawah)
-local function saveCfg()
-    if not writefile then notify("writefile tidak support") return end
-    local data = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), R = R and flat(R) or nil, H = flat(HLP), K = flat(HK)}
-    local ok = pcall(function() writefile(CFG_FILE, X.HttpService:JSONEncode(data)) end)
-    notify(ok and "Config disimpan" or "Gagal simpan")
+function X.cfgData()
+    return {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), R = R and flat(R) or nil, H = flat(HLP), K = flat(HK),
+        AIM = flat(X.AIM or {}), U = X.getUI and X.getUI() or nil}
 end
-local function loadCfg()
-    if not (readfile and isfile and isfile(CFG_FILE)) then notify("Config belum ada") return end
+local function saveCfg(silent)
+    if not writefile then if silent ~= true then notify("writefile tidak support") end return end
+    local okE, json = pcall(function() return X.HttpService:JSONEncode(X.cfgData()) end)
+    local ok = okE and pcall(function() writefile(CFG_FILE, json) end)
+    if ok then X.lastSaved = json end
+    if silent ~= true then notify(ok and "Config disimpan" or "Gagal simpan") end
+end
+local function loadCfg(silent)
+    if not (readfile and isfile and isfile(CFG_FILE)) then if silent ~= true then notify("Config belum ada") end return false end
     local ok, data = pcall(function() return X.HttpService:JSONDecode(readfile(CFG_FILE)) end)
-    if not ok then notify("Config rusak") return end
-    local function apply(dst, src) if src and dst then for k, v in pairs(src) do if dst[k] ~= nil then dst[k] = v end end end end
+    if not ok or type(data) ~= "table" then if silent ~= true then notify("Config rusak") end return false end
+    local function apply(dst, src) if src and dst then for k, v in pairs(src) do if dst[k] ~= nil and type(dst[k]) == type(v) then dst[k] = v end end end end
     apply(G, data.G) apply(M, data.M) apply(S.Player, data.Player) apply(S.NPC, data.NPC) apply(S.Car, data.Car) apply(R, data.R) apply(HLP, data.H) apply(HK, data.K)
+    apply(X.AIM, data.AIM)
+    X.AIM.On = false -- auto aim jangan nyala sendiri
     npcKw = parseKw(G.NpcKeywords) rebuildTagKw() evKw = parseKw(HLP.EvKw)
-    notify("Config dimuat (ganti tab buat refresh tampilan)")
+    for _, c in ipairs({S.Player, S.NPC, S.Car}) do pcall(function() X.applyStyle(c) end) end
+    X.pendingUI = data.U
+    if silent ~= true then notify("Config dimuat (ganti tab buat refresh tampilan)") end
+    return true
 end
 
 --// ================= PROFIL GAME =================
@@ -3642,8 +3709,15 @@ do
     local pVis = Win.AddTab("Visual", "visual", 20)
     pVis:Section("Radar")
     pVis:Toggle("Radar", M, "Radar")
-    pVis:Slider("Radar Size", M, "RadarSize", 80, 200, 5)
-    pVis:Slider("Radar Range", M, "RadarRange", 50, 1000, 10)
+    pVis:Slider("Ukuran radar", M, "RadarSize", 80, 300, 5)
+    pVis:Slider("Jangkauan radar (studs)", M, "RadarRange", 50, 1000, 10)
+    pVis:Slider("Posisi X (%)", M, "RadarPosX", 0, 100, 1)
+    pVis:Slider("Posisi Y (%)", M, "RadarPosY", 0, 100, 1)
+    pVis:Slider("Transparansi latar", M, "RadarAlpha", 0.1, 1, 0.05)
+    pVis:Slider("Ukuran titik", M, "RadarDot", 3, 10, 1)
+    pVis:Toggle("Putar mengikuti kamera", M, "RadarRotate")
+    pVis:Toggle("Geser radar (drag di layar)", M, "RadarDrag")
+    pVis:Button("RESET POSISI RADAR", function() M.RadarPosX, M.RadarPosY, M.RadarSize, M.RadarRange = 9, 26, 130, 250 notify("Radar direset (ganti tab buat refresh slider)") end)
     pVis:Section("HUD")
     pVis:Toggle("Crosshair", M, "Crosshair")
     pVis:Toggle("Watermark + FPS", M, "Watermark")
@@ -3735,8 +3809,9 @@ do
     pCfg:Slider("Line Thickness", G, "Thickness", 1, 5, 1)
     pCfg:Cycle("Tracer Origin", G, "TracerOrigin", {"Bottom", "Center", "Top"})
     pCfg:Section("Config File")
-    pCfg:Button("SAVE CONFIG", saveCfg)
-    pCfg:Button("LOAD CONFIG", loadCfg)
+    pCfg:Button("SAVE CONFIG", function() saveCfg() end, "primary")
+    pCfg:Button("LOAD CONFIG", function() loadCfg() end)
+    pCfg:Note("Auto-save tiap 4 detik kalau ada perubahan, auto-load saat script dijalankan (termasuk posisi window, tombol mengambang, radar).", 44)
 
     local pMisc = Win.AddTab("Misc", "misc", 24)
     pMisc:Section("Movement")
@@ -3864,7 +3939,15 @@ task.spawn(function()
     s:Destroy()
 end)
 task.spawn(function()
+    local loaded = pcall(loadCfg, true) -- setelan terakhir dimuat otomatis SEBELUM menu dibangun
     local p = detectProfile()
     loadProfile(p)
-    notify("DRAXX v5.5 | " .. p.name)
+    if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
+    notify("DRAXX v6.1 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
+    -- auto-save: tiap 4 detik, hanya nulis kalau ada yang berubah
+    while running do
+        task.wait(4)
+        local okE, json = pcall(function() return X.HttpService:JSONEncode(X.cfgData()) end)
+        if okE and json ~= X.lastSaved then pcall(saveCfg, true) end
+    end
 end)
