@@ -36,8 +36,17 @@ local THEMES = {
 local accentFns = {}
 local function reg(fn) fn(C.Accent) table.insert(accentFns, fn) end
 local function setAccent(c)
+    local old = C.Accent
     C.Accent = c
     for _, fn in ipairs(accentFns) do pcall(fn, c) end
+    -- sapu semua elemen GUI yang masih berwarna aksen lama (yang lupa didaftarkan ikut berubah)
+    if X.guiRoot and old ~= c then
+        for _, o in ipairs(X.guiRoot:GetDescendants()) do
+            for _, pn in ipairs({"BackgroundColor3", "TextColor3", "ImageColor3", "ScrollBarImageColor3", "Color"}) do
+                pcall(function() if o[pn] == old then o[pn] = c end end)
+            end
+        end
+    end
 end
 
 --// SETTINGS
@@ -65,7 +74,7 @@ S.NPC.Health = false
 S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
-    TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT = true, Tf_K9 = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
+    TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
 local M = {AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
@@ -80,7 +89,8 @@ X.STYLES = {
     Modern = {Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false},
 }
 function X.applyStyle(cfg)
-    local st = X.STYLES[cfg.Style or "Modern"]
+    if cfg.Style == "Box" or not X.STYLES[cfg.Style or ""] then cfg.Style = "Modern" end
+    local st = X.STYLES[cfg.Style]
     if st then for k, v in pairs(st) do cfg[k] = v end end
 end
 for _, c in ipairs({S.Player, S.NPC, S.Car}) do c.Style = "Modern" X.applyStyle(c) end
@@ -126,6 +136,7 @@ local gui = make("ScreenGui", {Name = "DRAXX", ResetOnSpawn = false, IgnoreGuiIn
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999}, nil)
 local okp = pcall(function() gui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
 if not okp or not gui.Parent then gui.Parent = LP:WaitForChild("PlayerGui") end
+X.guiRoot = gui
 local ChamFolder = make("Folder", {Name = "Chams"}, gui)
 
 --// NOTIFICATIONS (stack, fade)
@@ -173,12 +184,12 @@ local function startDrag(move, stop) activeDrag = {move = move, stop = stop} end
 local Win = {tabs = {}, current = nil}
 local main, mscale, content, subLabel
 local W, H, userSized, compact, minimized = 600, 380, false, false, false
-X.SW, X.HH, X.FH = 48, 50, 22 -- lebar sidebar, tinggi header, tinggi footer
+X.SW, X.HH, X.FH = 108, 50, 22 -- lebar sidebar, tinggi header, tinggi footer
 X.CODE = {home = "HM", player = "PL", npc = "NP", car = "CR", helper = "HP", teleport = "TP", loc = "LC", visual = "VS", fly = "FL",
     misc = "MS", game = "SV", profile = "PF", config = "ST", rhythm = "RH"}
 local function calcSize()
     local vp = Camera.ViewportSize
-    return math.clamp(vp.X * 0.9, 380, 680), math.clamp(vp.Y * 0.82, 280, 430)
+    return math.clamp(vp.X * 0.92, 420, 720), math.clamp(vp.Y * 0.82, 280, 430)
 end
 local function layout(animate)
     compact = W < 470
@@ -207,6 +218,8 @@ do
     local ltx = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "D", Font = Enum.Font.GothamBlack,
         TextSize = 16, TextColor3 = C.Accent}, logo)
     reg(function(c) lst.Color = c ltx.TextColor3 = c end)
+    make("TextLabel", {Size = UDim2.new(1, -48, 0, 28), Position = UDim2.fromOffset(44, 11), BackgroundTransparency = 1, Text = "DRAXX", Font = Enum.Font.GothamBlack,
+        TextSize = 14, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left}, sidebar)
     local tabList = make("ScrollingFrame", {Size = UDim2.new(1, -1, 1, -(HH + 24)), Position = UDim2.fromOffset(0, HH), BackgroundTransparency = 1,
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder}, tabList)
@@ -473,6 +486,7 @@ do
             tw(t.btn, {BackgroundTransparency = on and 0.9 or 1}, 0.15)
             t.code.TextColor3 = on and C.Accent or C.Dim
             t.label.TextColor3 = on and C.Text or C.Dim
+            t.code.TextColor3 = on and C.Accent or C.Dim
             t.bar.Visible = on
         end
         Win.current = name
@@ -487,13 +501,13 @@ do
     end
 
     function Win.AddTab(name, iconKey, order, group)
-        local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = C.Accent, BackgroundTransparency = 1,
+        local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = C.Accent, BackgroundTransparency = 1,
             Text = "", AutoButtonColor = false, LayoutOrder = order or 50}, tabList)
-        local code = make("TextLabel", {Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 5), BackgroundTransparency = 1,
-            Text = X.CODE[iconKey] or name:sub(1, 2):upper(), Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Dim}, btn)
-        local label = make("TextLabel", {Size = UDim2.new(1, 0, 0, 10), Position = UDim2.fromOffset(0, 24), BackgroundTransparency = 1,
-            Text = name:upper():sub(1, 7), Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Dim}, btn)
-        local bar = make("Frame", {Size = UDim2.fromOffset(3, 24), Position = UDim2.fromOffset(0, 8), BackgroundColor3 = C.Accent, BorderSizePixel = 0, Visible = false}, btn)
+        local code = make("TextLabel", {Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1,
+            Text = name, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd}, btn)
+        local label = make("TextLabel", {Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, Text = "", Visible = false}, btn)
+        local bar = make("Frame", {Size = UDim2.fromOffset(3, 20), Position = UDim2.fromOffset(0, 7), BackgroundColor3 = C.Accent, BorderSizePixel = 0, Visible = false}, btn)
         reg(function(c) bar.BackgroundColor3 = c btn.BackgroundColor3 = c end)
         local page = make("ScrollingFrame", {Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundTransparency = 1,
             BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new(),
@@ -2142,7 +2156,7 @@ local function frame(dt)
         if G.TeamCheck and plr.Team and plr.Team == LP.Team then hide(d) continue end
         local tm = X.teamOf(plr)
         tcnt[tm.key] = tcnt[tm.key] + 1
-        if not X.teamShown(tm.key) then hide(d) continue end
+        if not X.teamShown(tm) then hide(d) continue end
         local dist = (camPos - hrp.Position).Magnitude
         if dist > G.MaxDistance then hide(d) continue end
         local col = rainbow or (G.TeamColor and tm.col or cfg.Color)
@@ -2161,8 +2175,7 @@ local function frame(dt)
         local unitTxt = plr:GetAttribute("Unit")
         local sp = {}
         if G.TeamBadge and tm.key ~= "OTHER" then
-            sp[#sp + 1] = tm.label
-            if tm.key == "SWAT" or tm.key == "K9" then sp[#sp + 1] = tm.baseLabel end
+            sp[#sp + 1] = tm.full
         elseif teamN then sp[#sp + 1] = teamN end
         if rank then table.insert(sp, 1, rank) end
         if unitTxt and unitTxt ~= "" and tm.key ~= "SWAT" and tm.key ~= "K9" then sp[#sp + 1] = tostring(unitTxt) end
@@ -2191,8 +2204,10 @@ local function frame(dt)
         render(d, cfg, ch, hrp.CFrame * CFrame.new(0, -0.2, 0), CHAR_SIZE, hum, col, dist, plr.DisplayName, true, ex)
     end
 
+    local myCh, myCarM = LP.Character, X.myCar()
     for m, e in pairs(Ents) do
         if not m:IsDescendantOf(Workspace) then removeEnt(m) continue end
+        if m == myCh or m == myCarM or (myCh and m:IsDescendantOf(myCh)) then hide(e.d) continue end -- jangan ESP diri sendiri / mobil sendiri
         local cfg = S[e.kind]
         local d = e.d
         if not (G.Enabled and cfg.Enabled) then hide(d) continue end
@@ -2651,8 +2666,8 @@ local loadProfile
 local function buildCharTab(T, cfg, title, npc)
     T:Section(title)
     T:Toggle("Enable", cfg, "Enabled")
-    T:Segment("Gaya ESP (pilih satu)", cfg, "Style", {"Box", "Biasa", "Modern"}, function() X.applyStyle(cfg) end)
-    T:Note("Box = kotak 2D + health bar nempel | Biasa = 3D box + teks klasik | Modern = corner box + kartu nama + badge + panah ancaman", 40)
+    T:Segment("Gaya ESP (pilih satu)", cfg, "Style", {"Biasa", "Modern"}, function() X.applyStyle(cfg) end)
+    T:Note("Biasa = 3D box + teks klasik | Modern = corner box + kartu nama + badge + panah ancaman", 40)
     if npc then
         T:Toggle("Hide Dead NPC", cfg, "HideDead")
         T:Toggle("Tandai NPC bersenjata", cfg, "ShowArmed")
@@ -2664,9 +2679,13 @@ local function buildCharTab(T, cfg, title, npc)
         T:Section("Team (SWAT / K9 / Highway / Police / Sheriff)")
         T:Toggle("Badge team + rank di kartu", G, "TeamBadge")
         T:Toggle("Warna sesuai team", G, "TeamColor")
-        T:Toggle("Tampilkan SWAT", G, "Tf_SWAT") T:Toggle("Tampilkan K9", G, "Tf_K9")
-        T:Toggle("Tampilkan Highway Patrol", G, "Tf_HWY") T:Toggle("Tampilkan Sheriff", G, "Tf_SHERIFF")
-        T:Toggle("Tampilkan Police", G, "Tf_POLICE") T:Toggle("Tampilkan Sipil / lain", G, "Tf_OTHER")
+        T:Section("SWAT")
+        T:Toggle("SWAT Police", G, "Tf_SWAT_POLICE") T:Toggle("SWAT Sheriff", G, "Tf_SWAT_SHERIFF")
+        T:Section("K9")
+        T:Toggle("K9 Police", G, "Tf_K9_POLICE") T:Toggle("K9 Sheriff", G, "Tf_K9_SHERIFF") T:Toggle("K9 Highway", G, "Tf_K9_HWY")
+        T:Section("Team lain")
+        T:Toggle("Highway Patrol", G, "Tf_HWY") T:Toggle("Sheriff", G, "Tf_SHERIFF")
+        T:Toggle("Police", G, "Tf_POLICE") T:Toggle("Sipil / lain", G, "Tf_OTHER")
         T:Note("SWAT dibaca dari atribut Unit / part Swat_* di karakter, K9 dari atribut Unit, sisanya dari Team + atribut Agency (MBPD / MDSO / FHP).", 52)
     end
     T:Section("Info")
@@ -2758,13 +2777,22 @@ function X.teamOf(plr)
     if unit:find("SWAT", 1, true) or (ch and (ch:FindFirstChild("Swat_Armor") or ch:FindFirstChild("Swat_Rank", true))) then key = "SWAT"
     elseif unit:find("K9", 1, true) or unit:find("K-9", 1, true) or unit:find("CANINE", 1, true) then key = "K9" end
     local info = X.TEAMS[key]
-    local v = {key = key, base = base, label = info.label, col = info.col, baseLabel = X.TEAMS[base].label}
+    local fk, full = key, info.label
+    if key == "SWAT" or key == "K9" then
+        local sb = base
+        if key == "SWAT" and (sb == "HWY" or sb == "OTHER") then sb = "POLICE" end
+        if key == "K9" and sb == "OTHER" then sb = "POLICE" end
+        base = sb
+        fk = key .. "_" .. sb
+        full = info.label .. " " .. X.TEAMS[sb].label
+    end
+    local v = {key = key, base = base, fk = fk, label = info.label, full = full, col = info.col, baseLabel = X.TEAMS[base].label}
     X.tcache[plr] = {t = now, v = v}
     return v
 end
---// filter tampil per team (G.Tf_<KEY>)
-function X.teamShown(key)
-    return G["Tf_" .. key] ~= false
+--// filter tampil per team (G.Tf_<KEY>): SWAT_POLICE, SWAT_SHERIFF, K9_POLICE, K9_SHERIFF, K9_HWY, HWY, SHERIFF, POLICE, OTHER
+function X.teamShown(tm)
+    return G["Tf_" .. tm.fk] ~= false
 end
 
 --// ===== LOKASI KEJADIAN =====
@@ -2943,7 +2971,7 @@ function X.mdtCalls()
     local out = {}
     local pg = LP:FindFirstChild("PlayerGui")
     local mdt = pg and pg:FindFirstChild("MDT")
-    if not mdt then return out end
+    if not mdt then return out, false end
     local l = mdt
     for _, nm in ipairs({"Terminal", "Screen", "Content", "Work", "CALLS", "List"}) do l = l and l:FindFirstChild(nm) end
     local frames = {}
@@ -2965,7 +2993,17 @@ function X.mdtCalls()
         local place = tx("Place")
         if place ~= "" then out[#out + 1] = {title = X.cleanPlace(tx("Title")), place = place, state = X.cleanPlace(tx("State")), units = tx("Units")} end
     end
-    return out
+    local readable = #frames > 0
+    if not readable and l then
+        readable = true
+        local o = l
+        while o and o ~= pg do
+            if o:IsA("GuiObject") and not o.Visible then readable = false break end
+            if o:IsA("ScreenGui") and not o.Enabled then readable = false break end
+            o = o.Parent
+        end
+    end
+    return out, readable
 end
 --// target pursuit: BillboardGui PursuitSuspect di PlayerGui punya Adornee = suspek yg dikejar
 function X.pursuitTarget()
@@ -3031,7 +3069,9 @@ function X.scanIncidents()
         end
         local now = tick()
         -- CALL (MDT) + cache
-        for _, c in ipairs(X.mdtCalls()) do
+        local mcalls, mread = X.mdtCalls()
+        if mread then I.seen = {} if #mcalls == 0 then I.feed = {} end end -- MDT kebaca: call yg sudah hilang dari MDT ikut dihapus
+        for _, c in ipairs(mcalls) do
             local key = c.title .. "|" .. c.place
             local s = I.seen[key]
             if not s then s = {} I.seen[key] = s end
@@ -3091,7 +3131,7 @@ function X.scanIncidents()
         end
         -- SCENE (ReplicatedStorage.Calls atribut Scene_<id> = "x, y, z" -> call aktif)
         local cf = X.RS:FindFirstChild("Calls")
-        if cf then
+        if cf and not (mread and #mcalls == 0) then
             for k, v in pairs(cf:GetAttributes()) do
                 if tostring(k):sub(1, 6) == "Scene_" then
                     local p = X.posFrom(v)
@@ -3591,7 +3631,7 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     local tc = Win.AddTab("Car", "car", 3, "game")
     tc:Section("Car ESP")
     tc:Toggle("Enabled", S.Car, "Enabled")
-    tc:Segment("Gaya ESP (pilih satu)", S.Car, "Style", {"Box", "Biasa", "Modern"}, function() X.applyStyle(S.Car) end)
+    tc:Segment("Gaya ESP (pilih satu)", S.Car, "Style", {"Biasa", "Modern"}, function() X.applyStyle(S.Car) end)
     tc:Section("Info")
     for _, k in ipairs({"Name", "Distance", "Speed", "Flags", "ShowPolice"}) do tc:Toggle(k, S.Car, k) end
     tc:Section("Extras")
