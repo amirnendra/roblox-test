@@ -73,9 +73,9 @@ local M = {Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Full
 
 --// GAYA ESP: pilih satu (Box / Biasa / Modern), tiap ESP (Player, NPC, Car) punya pilihan sendiri
 X.STYLES = {
-    Box = {Box2D = true, Outline = true, Box3D = false, Corner = false, Card = false, Pulse = false, Arrow = false, Look = false},
-    Biasa = {Box3D = true, Box2D = false, Corner = false, Outline = false, Card = false, Pulse = false, Arrow = false, Look = false},
-    Modern = {Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true},
+    Box = {Box2D = true, Outline = true, Box3D = false, Corner = true, Card = false, Pulse = false, Arrow = false, Look = false, Fill = true, FillAlpha = 0.9, BoxCombo = true},
+    Biasa = {Box3D = true, Box2D = false, Corner = false, Outline = false, Card = false, Pulse = false, Arrow = false, Look = false, Fill = false, BoxCombo = false},
+    Modern = {Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false},
 }
 function X.applyStyle(cfg)
     local st = X.STYLES[cfg.Style or "Modern"]
@@ -107,7 +107,7 @@ local function tw(o, props, t, style, dir)
     tween:Play()
     return tween
 end
-local function corner(o, r) return make("UICorner", {CornerRadius = UDim.new(0, r or 6)}, o) end
+local function corner(o, r) return make("UICorner", {CornerRadius = UDim.new(0, 0)}, o) end -- semua UI KOTAK (tanpa rounded)
 local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
 local function isMove(i) return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch end
 local function headshot(id) return "rbxthumb://type=AvatarHeadShot&id=" .. id .. "&w=150&h=150" end
@@ -273,7 +273,7 @@ do
     X.applyIcon(logo, logoFb, "logo", C.Accent)
     X.titleLbl = make("TextLabel", {Size = UDim2.new(1, -120, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, RichText = true,
         Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Text,
-        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v5.5</font>'}, titleBar)
+        Text = 'DRAXX  <font size="11" color="rgb(140,140,165)">v6.0</font>'}, titleBar)
     subLabel = make("TextLabel", {Size = UDim2.fromOffset(120, 18), Position = UDim2.new(1, -176, 0, 8), BackgroundColor3 = C.Item,
         Text = "detecting...", Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Accent, BorderSizePixel = 0}, titleBar)
     corner(subLabel, 9)
@@ -739,12 +739,19 @@ do
             refresh()
         end
 
-        function T:Button(text, cb)
-            local b = make("TextButton", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = C.Accent, Text = text, Font = Enum.Font.GothamBold,
-                TextSize = 12, TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, BorderSizePixel = 0, LayoutOrder = nextOrder(), ClipsDescendants = true}, page)
+        function T:Button(text, cb, kind)
+            local primary = kind == "primary"
+            local b = make("TextButton", {Size = UDim2.new(1, 0, 0, primary and 32 or 28), BackgroundColor3 = primary and C.Accent or C.Item, Text = text, Font = Enum.Font.GothamBold,
+                TextSize = 12, TextColor3 = primary and Color3.new(1, 1, 1) or C.Text, AutoButtonColor = false, BorderSizePixel = 0, LayoutOrder = nextOrder(), ClipsDescendants = true}, page)
             corner(b, 7)
             track(b)
-            reg(function(c) b.BackgroundColor3 = c end)
+            if primary then
+                reg(function(c) b.BackgroundColor3 = c end)
+            else
+                local stripe = make("Frame", {Size = UDim2.fromOffset(3, 14), Position = UDim2.new(0, 6, 0.5, -7), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, b)
+                corner(stripe, 2)
+                reg(function(c) stripe.BackgroundColor3 = c end)
+            end
             b.InputBegan:Connect(function(i)
                 if isPress(i) then
                     local rp = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((i.Position.X - b.AbsolutePosition.X) / mscale.Scale, 15),
@@ -754,8 +761,8 @@ do
                     task.delay(0.42, function() rp:Destroy() end)
                 end
             end)
-            b.MouseEnter:Connect(function() tw(b, {BackgroundTransparency = 0.18}, 0.1) end)
-            b.MouseLeave:Connect(function() tw(b, {BackgroundTransparency = 0}, 0.1) end)
+            b.MouseEnter:Connect(function() if primary then tw(b, {BackgroundTransparency = 0.18}, 0.1) else tw(b, {BackgroundColor3 = C.Item2}, 0.1) end end)
+            b.MouseLeave:Connect(function() if primary then tw(b, {BackgroundTransparency = 0}, 0.1) else tw(b, {BackgroundColor3 = C.Item}, 0.12) end end)
             b.MouseButton1Down:Connect(function() tw(b, {BackgroundTransparency = 0.45}, 0.05) end)
             b.MouseButton1Click:Connect(function()
                 tw(b, {BackgroundTransparency = 0}, 0.15)
@@ -855,6 +862,7 @@ local function hide(d)
         for _, l in ipairs(x.Corner) do l.Visible = false end
         for _, l in ipairs(x.Lines) do l.Visible = false end
         x.BoxOut.Visible = false x.CardBg.Visible = false x.CardBar.Visible = false
+        x.CardBorder.Visible = false x.NameBg.Visible = false x.InfoBg.Visible = false x.ToolBg.Visible = false
         x.Look.Visible = false x.ArrowTxt.Visible = false
         if x.Arrow then x.Arrow.Visible = false end
     end
@@ -877,12 +885,18 @@ function X.ensureExt(d)
     x.BoxOut = draw("Square", {Filled = false, Color = Color3.new(0, 0, 0), Visible = false})
     x.CardBg = draw("Square", {Filled = true, Color = Color3.fromRGB(12, 12, 18), Transparency = 0.62, Visible = false})
     x.CardBar = draw("Square", {Filled = true, Visible = false})
+    x.CardBorder = draw("Square", {Filled = false, Thickness = 1, Visible = false})
+    x.NameBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.4, Visible = false})
+    x.InfoBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.4, Visible = false})
+    x.ToolBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.4, Visible = false})
     for i = 1, 7 do x.Lines[i] = draw("Text", {Center = true, Outline = true, Visible = false}) end
     x.Look = draw("Line", {Visible = false})
     pcall(function() x.Arrow = draw("Triangle", {Filled = true, Visible = false}) end)
     x.ArrowTxt = draw("Text", {Center = true, Outline = true, Visible = false})
     pcall(function()
-        x.BoxOut.ZIndex = 1 x.CardBg.ZIndex = 2 x.CardBar.ZIndex = 3
+        x.BoxOut.ZIndex = 1 x.CardBg.ZIndex = 2 x.CardBar.ZIndex = 3 x.CardBorder.ZIndex = 3
+        x.NameBg.ZIndex = 2 x.InfoBg.ZIndex = 2 x.ToolBg.ZIndex = 2
+        d.Name.ZIndex = 4 d.Info.ZIndex = 4 d.Tool.ZIndex = 4
         for _, t in ipairs(x.Lines) do t.ZIndex = 4 end
     end)
     d.ext = x
@@ -963,12 +977,15 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         if vis then l.From = a l.To = b l.Color = bcol l.Thickness = th l.Transparency = X.EDGE_ALPHA[i] end
     end
     -- 2D box (dgn outline hitam) atau corner box
-    local cornerOn = cfg.Corner and not cfg.Box2D
+    local combo = cfg.BoxCombo and cfg.Box2D
+    local cornerOn = cfg.Corner and (combo or not cfg.Box2D)
     d.Box.Visible = cfg.Box2D
     x.BoxOut.Visible = cfg.Box2D and cfg.Outline ~= false
     if cfg.Box2D then
-        d.Box.Position = Vector2.new(x1, y1) d.Box.Size = Vector2.new(w, h) d.Box.Color = bcol d.Box.Thickness = th
-        x.BoxOut.Position = Vector2.new(x1, y1) x.BoxOut.Size = Vector2.new(w, h) x.BoxOut.Thickness = th + 2
+        -- gaya Box: kotak tipis redup + sudut tebal terang + outline hitam, isi sangat transparan
+        d.Box.Position = Vector2.new(x1, y1) d.Box.Size = Vector2.new(w, h) d.Box.Color = bcol
+        d.Box.Thickness = combo and 1 or th d.Box.Transparency = combo and 0.55 or 1
+        x.BoxOut.Position = Vector2.new(x1, y1) x.BoxOut.Size = Vector2.new(w, h) x.BoxOut.Thickness = (combo and 1 or th) + 2
     end
     local cl = math.clamp(math.min(w, h) * 0.28, 4, 32)
     local cs = {
@@ -980,17 +997,22 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         if cornerOn then l.From = Vector2.new(cs[i][1], cs[i][2]) l.To = Vector2.new(cs[i][3], cs[i][4]) l.Color = bcol l.Thickness = th + 0.5 end
     end
     d.Fill.Visible = cfg.Fill or (pulse > 0 and (ex.threat or 0) >= 2)
-    if d.Fill.Visible then d.Fill.Position = Vector2.new(x1, y1) d.Fill.Size = Vector2.new(w, h) d.Fill.Color = col d.Fill.Transparency = cfg.Fill and 0.25 or (0.08 + 0.22 * pulse) end
+    if d.Fill.Visible then d.Fill.Position = Vector2.new(x1, y1) d.Fill.Size = Vector2.new(w, h) d.Fill.Color = col d.Fill.Transparency = cfg.Fill and (cfg.FillAlpha or 0.25) or (0.08 + 0.22 * pulse) end
 
     -- kartu nama: panel gelap + aksen warna + baris-baris badge
     local useCard = cfg.Card and cfg.Name and ex.name
     d.Name.Visible = cfg.Name and not useCard
     for _, t in ipairs(x.Lines) do t.Visible = false end
     x.CardBg.Visible = false x.CardBar.Visible = false
+    x.CardBorder.Visible = false x.NameBg.Visible = false x.InfoBg.Visible = false x.ToolBg.Visible = false
     if useCard then
         local rows = {{ex.name, Color3.new(1, 1, 1), ts + 1}}
         if ex.sub then rows[#rows + 1] = {ex.sub, ex.subCol or Color3.fromRGB(190, 190, 200), ts - 2} end
-        for _, ln in ipairs(ex.lines or {}) do rows[#rows + 1] = {ln[1], ln[2], ts - 1} end
+        local maxLn = dist > 140 and 1 or (dist > 70 and 3 or 4)
+        for li, ln in ipairs(ex.lines or {}) do
+            if li > maxLn then break end
+            rows[#rows + 1] = {ln[1], ln[2], ts - 1}
+        end
         local nrows = math.min(#rows, #x.Lines)
         local maxW, total = 0, 4
         for i = 1, nrows do
@@ -1003,8 +1025,9 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         end
         local cw = maxW + 14
         local top = math.max(2, y1 - 4 - total)
-        x.CardBg.Position = Vector2.new(cx - cw / 2, top) x.CardBg.Size = Vector2.new(cw, total) x.CardBg.Visible = true
-        x.CardBar.Position = Vector2.new(cx - cw / 2, top) x.CardBar.Size = Vector2.new(2, total) x.CardBar.Color = bcol x.CardBar.Visible = true
+        x.CardBg.Position = Vector2.new(cx - cw / 2, top) x.CardBg.Size = Vector2.new(cw, total) x.CardBg.Transparency = 0.3 x.CardBg.Visible = true
+        x.CardBorder.Position = Vector2.new(cx - cw / 2, top) x.CardBorder.Size = Vector2.new(cw, total) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.55 x.CardBorder.Visible = true
+        x.CardBar.Position = Vector2.new(cx - cw / 2, top) x.CardBar.Size = Vector2.new(3, total) x.CardBar.Color = bcol x.CardBar.Visible = true
         local yy = top + 2
         for i = 1, nrows do
             local t = x.Lines[i]
@@ -1012,18 +1035,27 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
             yy = yy + rows[i][3] + 1
         end
     elseif cfg.Name then
-        d.Name.Text = nameText d.Name.Size = ts d.Name.Color = Color3.new(1, 1, 1) d.Name.Position = Vector2.new(cx, y1 - ts - 3)
+        d.Name.Text = nameText d.Name.Size = ts d.Name.Color = Color3.new(1, 1, 1) d.Name.Position = Vector2.new(cx, y1 - ts - 5)
+        local okn, nw = pcall(function() return d.Name.TextBounds.X end)
+        nw = (okn and nw and nw > 0) and nw or (#nameText * ts * 0.52)
+        x.NameBg.Position = Vector2.new(cx - nw / 2 - 4, y1 - ts - 6) x.NameBg.Size = Vector2.new(nw + 8, ts + 3) x.NameBg.Visible = true
     end
 
     -- baris bawah: jarak + kecepatan, lalu senjata
-    local below = y2 + 2
+    local below = y2 + 3
+    local function pill(bg, obj, text, size, color)
+        obj.Text = text obj.Size = size obj.Color = color
+        local okb, bw = pcall(function() return obj.TextBounds.X end)
+        local pw = (okb and bw and bw > 0) and bw or (#text * size * 0.52)
+        bg.Position = Vector2.new(cx - pw / 2 - 4, below - 1) bg.Size = Vector2.new(pw + 8, size + 3) bg.Visible = true
+        obj.Position = Vector2.new(cx, below)
+        below = below + size + 4
+    end
     d.Info.Visible = cfg.Distance
     if cfg.Distance then
-        local txt = "[" .. math.floor(dist) .. "m]"
-        if cfg.Speed ~= false and ex.speedText then txt = txt .. " " .. ex.speedText end
-        d.Info.Text = txt d.Info.Size = ts - 1
-        d.Info.Color = Color3.fromRGB(205, 205, 215) d.Info.Position = Vector2.new(cx, below)
-        below = below + ts
+        local txt = math.floor(dist) .. "m"
+        if cfg.Speed ~= false and ex.speedText then txt = txt .. "  |  " .. ex.speedText end
+        pill(x.InfoBg, d.Info, txt, ts - 1, Color3.fromRGB(215, 215, 225))
     end
     local wt = ex.weapon
     if not wt and cfg.Tool and isChar then
@@ -1033,8 +1065,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     local showTool = cfg.Tool and wt and true or false
     d.Tool.Visible = showTool
     if showTool then
-        d.Tool.Text = wt d.Tool.Size = ts - 1 d.Tool.Color = ex.weaponCol or Color3.fromRGB(255, 220, 120)
-        d.Tool.Position = Vector2.new(cx, below)
+        pill(x.ToolBg, d.Tool, wt, ts - 1, ex.weaponCol or Color3.fromRGB(255, 220, 120))
     end
 
     local showHp = cfg.Health and hum
@@ -2788,41 +2819,61 @@ function X.liveList()
     end
     return out
 end
+X.LOC = {q = ""}
 function X.buildIncidents(T)
-    T:Section("Lokasi Kejadian (list + TP)")
-    T:Note("Mobil yg lo kendarai ikut ke-TP. CALL = call aktif dari MDT (buka MDT sekali biar daftar terisi), LIVE = objek call di map, sisanya landmark kota.", 56)
-    local list = T:List()
+    T:Section("Lokasi Kejadian & Tempat")
+    T:Note("Mobil yg lo kendarai ikut ke-TP. CALL = call aktif dari MDT (buka MDT sekali biar terisi). LIVE = objek call di map. Sisanya landmark kota.", 44)
+    local list
     local function rebuild()
+        if not list then return end
         for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
-        local order = 0
-        local function row(label, getPos)
+        local order, q = 0, (X.LOC.q or ""):lower()
+        local function head(text)
             order = order + 1
+            local h = make("Frame", {Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, LayoutOrder = order}, list)
+            make("TextLabel", {Size = UDim2.new(1, -6, 1, 0), Position = UDim2.fromOffset(4, 0), BackgroundTransparency = 1, Text = text, Font = Enum.Font.GothamBold,
+                TextSize = 10, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, h)
+        end
+        local shown = 0
+        local function row(label, getPos, tag)
+            if q ~= "" and not label:lower():find(q, 1, true) then return end
+            order, shown = order + 1, shown + 1
             local r = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item, BorderSizePixel = 0, LayoutOrder = order}, list)
             corner(r, 6)
-            T:Lbl(r, label, UDim2.new(1, -56, 1, 0), UDim2.fromOffset(8, 0))
-            T:Small(r, "TP", -44, function()
+            if tag then
+                local tg = make("TextLabel", {Size = UDim2.fromOffset(38, 16), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.Accent, Text = tag,
+                    Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0}, r)
+                corner(tg, 4)
+                reg(function(c) tg.BackgroundColor3 = c end)
+            end
+            T:Lbl(r, label, UDim2.new(1, tag and -98 or -58, 1, 0), UDim2.fromOffset(tag and 50 or 8, 0))
+            T:Small(r, "TP", -42, function()
                 local pos = getPos()
                 if pos and tpPos(pos) then notify("TP: " .. label) else notify("Lokasi tidak ada / belum ke-load") end
             end)
         end
-        for _, c in ipairs(X.mdtCalls()) do
+        local calls = X.mdtCalls()
+        head("CALL AKTIF (" .. #calls .. ")")
+        for _, c in ipairs(calls) do
             local place = c.place
-            row("CALL " .. c.title .. " @ " .. X.cleanPlace(place) .. " [" .. c.state .. "]", function()
+            row(c.title .. " - " .. X.cleanPlace(place) .. " [" .. c.state .. "]", function()
                 local pos = X.resolvePlace(place)
                 if not pos then notify("Posisi '" .. X.cleanPlace(place) .. "' tak ketemu; pakai TP KE KEJADIAN TERDEKAT") end
                 return pos
-            end)
+            end, "CALL")
         end
-        for _, it in ipairs(X.liveList()) do
+        local live = X.liveList()
+        head("LIVE DI MAP (" .. #live .. ")")
+        for _, it in ipairs(live) do
             local inst = it[2]
-            row("LIVE  " .. it[1], function()
+            row(it[1], function()
                 if not inst.Parent then return nil end
                 local ok, pv = pcall(inst.GetPivot, inst)
                 return ok and pv.Position or nil
-            end)
+            end, "LIVE")
         end
-        local lms = X.landmarks()
-        for _, l in ipairs(lms) do
+        head("LANDMARK KOTA")
+        for _, l in ipairs(X.landmarks()) do
             row(l.n, function() return X.groundAt(l.x, l.z) end)
         end
         for _, pl in ipairs(X.PLACES) do
@@ -2831,8 +2882,11 @@ function X.buildIncidents(T)
                 return inst and X.placePos(inst)
             end)
         end
+        if shown == 0 then head("(tidak ada hasil)") end
     end
-    T:Button("REFRESH LIST LOKASI", function() rebuild() notify("List lokasi diperbarui") end)
+    T:Input("Cari lokasi", X.LOC, "q", function() rebuild() end)
+    T:Button("REFRESH LIST", function() rebuild() notify("List lokasi diperbarui") end, "primary")
+    list = T:List()
     rebuild()
 end
 
@@ -2925,13 +2979,12 @@ function X.buildAim(T)
     T:Note("Pursuit/BOLO = HANYA suspek pursuit yg lagi ditandai game (marker SUSPECT) atau yg kena BOLO. Semua = ditambah NPC yg lagi lari/melawan. Hanya target di dalam lingkaran FOV.", 70)
 end
 local function buildTeleport(T)
-    X.buildIncidents(T)
-    T:Section("Quick Teleport")
-    T:Button("TP KE KEJADIAN TERDEKAT (auto-deteksi)", function()
+    T:Section("Teleport Cepat")
+    T:Button("TP KE KEJADIAN TERDEKAT", function()
         local pos, why = X.incidentPos()
         if pos and tpPos(pos) then notify("TP ke kejadian (" .. tostring(why) .. ")")
         else notify("Lokasi kejadian belum ketemu - terima call dulu, atau pakai TP Evidence/Crosshair") end
-    end)
+    end, "primary")
     T:Button("TP NEAREST PLAYER", function() tpNearest("Player") end)
     if S.NPC.Enabled then T:Button("TP NEAREST NPC", function() tpNearest("NPC") end) end
     if S.Car.Enabled then T:Button("TP NEAREST CAR", function() tpNearest("Car") end) end
@@ -2942,23 +2995,6 @@ local function buildTeleport(T)
     end)
     T:Toggle("Ctrl + Click TP (PC)", M, "ClickTP")
     T:Button("STOP SPECTATE / FOLLOW", function() X.followTarget = nil if X.specTarget then spectate(nil) else notify("Stopped") end end)
-    T:Section("Waypoints")
-    local wlist = T:List()
-    local function rebuildWP()
-        for _, c in ipairs(wlist:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
-        for idx, wp in ipairs(X.waypoints) do
-            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item, BorderSizePixel = 0, LayoutOrder = idx}, wlist)
-            corner(r, 6)
-            T:Lbl(r, wp.name .. string.format("  (%d, %d, %d)", wp.pos.X, wp.pos.Y, wp.pos.Z), UDim2.new(1, -90, 1, 0), UDim2.fromOffset(8, 0))
-            T:Small(r, "TP", -78, function() tpPos(wp.pos) notify("TP " .. wp.name) end)
-            T:Small(r, "DEL", -40, function() table.remove(X.waypoints, idx) rebuildWP() end)
-        end
-    end
-    T:Button("ADD WAYPOINT (posisi sekarang)", function()
-        local r = myRoot()
-        if r then table.insert(X.waypoints, {name = "WP" .. (#X.waypoints + 1), pos = r.Position}) rebuildWP() notify("Waypoint ditambah") end
-    end)
-    rebuildWP()
     T:Section("Player List")
     local plist = T:List()
     local function rebuild()
@@ -2986,6 +3022,23 @@ local function buildTeleport(T)
         if X.followTarget == p then X.followTarget = nil end
         task.delay(0.3, rebuild)
     end)
+    T:Section("Waypoints")
+    local wlist = T:List()
+    local function rebuildWP()
+        for _, c in ipairs(wlist:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        for idx, wp in ipairs(X.waypoints) do
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item, BorderSizePixel = 0, LayoutOrder = idx}, wlist)
+            corner(r, 6)
+            T:Lbl(r, wp.name .. string.format("  (%d, %d, %d)", wp.pos.X, wp.pos.Y, wp.pos.Z), UDim2.new(1, -90, 1, 0), UDim2.fromOffset(8, 0))
+            T:Small(r, "TP", -78, function() tpPos(wp.pos) notify("TP " .. wp.name) end)
+            T:Small(r, "DEL", -40, function() table.remove(X.waypoints, idx) rebuildWP() end)
+        end
+    end
+    T:Button("ADD WAYPOINT (posisi sekarang)", function()
+        local r = myRoot()
+        if r then table.insert(X.waypoints, {name = "WP" .. (#X.waypoints + 1), pos = r.Position}) rebuildWP() notify("Waypoint ditambah") end
+    end)
+    rebuildWP()
 end
 
 
@@ -3136,6 +3189,7 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     X.hookRemotes()
     buildHelper()
     buildTeleport(Win.AddTab("Teleport", "teleport", 4, "game"))
+    X.buildIncidents(Win.AddTab("Lokasi", "teleport", 6, "game"))
     task.spawn(scan)
 end}
 
@@ -3148,6 +3202,7 @@ PROFILES.universal = {name = "Universal", match = {}, ids = {}, build = function
     buildCharTab(tn, S.NPC, "NPC ESP", true)
     tn:Button("RESCAN NPC", function() task.spawn(scan) notify("Scanning...") end)
     buildTeleport(Win.AddTab("Teleport", "teleport", 4, "game"))
+    X.buildIncidents(Win.AddTab("Lokasi", "teleport", 6, "game"))
 end}
 
 --// ---- PROFIL: Rhythm System V3 ----
