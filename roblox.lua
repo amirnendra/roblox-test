@@ -4661,6 +4661,7 @@ end)
 X.TELE = {
     url = "https://bot-gist-manager.amirnendra001.workers.dev", -- alamat Worker (sama dengan yang tampil di tab Roblox panel)
     key = "",                                      -- isi sama persis dengan secret TELE_KEY di Cloudflare (kosongkan kalau tidak dipakai)
+    debug = true,                                  -- tampilkan notif hasil kirim (ubah ke false kalau sudah beres)
     every = 30,                                    -- detik antar heartbeat
     session = X.HttpService:GenerateGUID(false),
 }
@@ -4701,12 +4702,21 @@ function X.teleSend(event)
         session = X.TELE.session,
     }
     task.spawn(function()
-        pcall(req, {
+        local ok, res = pcall(req, {
             Url = X.TELE.url .. "/api/roblox-report",
             Method = "POST",
             Headers = {["Content-Type"] = "application/json", ["X-Draxx-Key"] = X.TELE.key},
             Body = X.HttpService:JSONEncode(body),
         })
+        if X.TELE.debug and event ~= "heartbeat" then
+            if not ok then
+                pcall(notify, "Panel: GAGAL kirim (" .. tostring(res):sub(1, 60) .. ")")
+            else
+                local code = type(res) == "table" and (res.StatusCode or res.Status) or "?"
+                local txt = type(res) == "table" and tostring(res.Body or ""):sub(1, 70) or ""
+                pcall(notify, "Panel: HTTP " .. tostring(code) .. " " .. txt)
+            end
+        end
     end)
 end
 
