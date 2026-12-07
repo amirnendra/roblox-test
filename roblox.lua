@@ -231,7 +231,7 @@ do
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
     make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
         Font = Enum.Font.GothamBlack, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v7.0",
+    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v7.1",
         Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
     reg(function(c) ver.TextColor3 = c end)
     subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
@@ -529,7 +529,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 7.0    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 7.1    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -4201,6 +4201,148 @@ function X.grabStep()
     pcall(function() if g.obj:IsA("Model") then g.obj:PivotTo(cf) else g.obj.CFrame = cf end end)
 end
 
+--// ===== PILIH OBJEK: sentuh / tap -> MOVE / COPY / PUTAR =====
+--// Unanchored: gerakan terlihat orang lain kalau executor bisa ambil network ownership (sethiddenproperty / setsimulationradius).
+--// Anchored + COPY: cuma terlihat di layar kamu.
+X.OBJ = {sel = nil, mode = nil, rot = 0, pick = false, copy = false}
+function X.objMain(o) if o:IsA("BasePart") then return o end return o.PrimaryPart or o:FindFirstChildWhichIsA("BasePart", true) end
+function X.objPivot(o) return o:IsA("Model") and o:GetPivot() or o.CFrame end
+function X.objSetPivot(o, cf) if o:IsA("Model") then o:PivotTo(cf) else o.CFrame = cf end end
+function X.objClaim()
+    pcall(function() sethiddenproperty(LP, "SimulationRadius", 1e9) end)
+    pcall(function() sethiddenproperty(LP, "MaxSimulationRadius", 1e9) end)
+    pcall(function() setsimulationradius(1e9, 1e9) end)
+end
+function X.objUI()
+    local o = X.OBJ
+    if o.ui then return o.ui end
+    local f = make("Frame", {Size = UDim2.fromOffset(250, 72), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -70),
+        BackgroundColor3 = C.Panel, BorderSizePixel = 0, Visible = false, ZIndex = 45}, gui)
+    make("UIStroke", {Color = C.Accent, Thickness = 1}, f)
+    local lb = make("TextLabel", {Size = UDim2.new(1, -12, 0, 30), Position = UDim2.fromOffset(6, 2), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code,
+        TextSize = 10, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 46}, f)
+    local function btn(txt, i, cb)
+        local b = make("TextButton", {Size = UDim2.fromOffset(44, 26), Position = UDim2.fromOffset(6 + (i - 1) * 48, 38), BackgroundColor3 = C.Item2, Text = txt,
+            Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 46}, f)
+        make("UIStroke", {Color = C.Border, Thickness = 1}, b)
+        b.MouseButton1Click:Connect(cb)
+    end
+    btn("MOVE", 1, function() X.objMove() end)
+    btn("COPY", 2, function() X.objCopy() end)
+    btn("PUTAR", 3, function() X.objRotate() end)
+    btn("BALIK", 4, function() X.grabRestore() end)
+    btn("TUTUP", 5, function() X.objClose() end)
+    o.ui = {f = f, lb = lb}
+    o.hl = make("Highlight", {FillTransparency = 0.75, OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Enabled = false}, ChamFolder)
+    return o.ui
+end
+function X.objRefresh()
+    local o = X.OBJ
+    local ui = X.objUI()
+    if not o.sel or not o.sel.Parent then
+        ui.f.Visible = false o.hl.Enabled = false X.grab = nil o.sel, o.mode = nil, nil
+        return
+    end
+    local m = X.objMain(o.sel)
+    local st = o.copy and "COPY: cuma kamu yang lihat"
+        or ((m and m.Anchored) and "ANCHORED: gerak cuma terlihat kamu" or "UNANCHORED: bisa terlihat orang lain")
+    ui.lb.Text = o.sel.Name .. "\n" .. st .. (o.mode == "move" and "  |  MEMINDAH" or "")
+    ui.f.Visible = true
+    o.hl.Adornee = o.sel o.hl.Enabled = true
+    X.grab = {name = o.sel.Name}
+end
+function X.objSelect(part)
+    if not part or part:IsA("Terrain") then return end
+    local obj = X.grabTarget(part)
+    if not obj then notify("Tidak bisa pilih pemain") return end
+    if obj:IsA("BasePart") and obj.Size.Magnitude > 120 then return end
+    local o = X.OBJ
+    if o.sel == obj then return end
+    o.sel, o.mode, o.rot, o.copy = obj, nil, 0, false
+    o.orig = X.objPivot(obj)
+    X.objClaim()
+    X.objRefresh()
+    notify("Dipilih: " .. obj.Name)
+end
+function X.objMove()
+    local o = X.OBJ
+    if not o.sel then return end
+    if o.mode == "move" then o.mode = nil X.objRefresh() return end
+    local cf = X.objPivot(o.sel)
+    o.baseRot, o.rot, o.mode = cf - cf.Position, 0, "move"
+    X.objClaim()
+    X.objRefresh()
+end
+function X.objCopy()
+    local o = X.OBJ
+    if not o.sel then return end
+    local okc, cl = pcall(function() return o.sel:Clone() end)
+    if not okc or not cl then notify("Gagal copy") return end
+    cl.Parent = Workspace
+    local pos = Camera.CFrame.Position + Camera.CFrame.LookVector * X.AK.GrabDist
+    local cf = X.objPivot(o.sel)
+    X.objSetPivot(cl, CFrame.new(pos) * (cf - cf.Position))
+    o.sel, o.copy, o.orig = cl, true, X.objPivot(cl)
+    o.baseRot, o.rot, o.mode = cf - cf.Position, 0, "move"
+    X.objRefresh()
+    notify("Copy dibuat (cuma terlihat di layarmu)")
+end
+function X.objRotate()
+    local o = X.OBJ
+    if not o.sel then return end
+    if o.mode == "move" then o.rot = (o.rot + 15) % 360
+    else X.objSetPivot(o.sel, X.objPivot(o.sel) * CFrame.Angles(0, math.rad(15), 0)) end
+end
+function X.objClose()
+    local o = X.OBJ
+    o.sel, o.mode = nil, nil
+    X.objRefresh()
+end
+function X.grabToggle()
+    local o = X.OBJ
+    if o.sel then X.objClose() return end
+    local res = X.crossHit(250)
+    if res then X.objSelect(res.Instance) else notify("Arahkan crosshair ke objek") end
+end
+function X.grabRestore()
+    local o = X.OBJ
+    if not o.sel then notify("Belum ada objek dipilih") return end
+    pcall(X.objSetPivot, o.sel, o.orig)
+    o.mode = nil
+    X.objRefresh()
+    notify("Objek dikembalikan")
+end
+function X.grabStep()
+    local o = X.OBJ
+    if not o.sel then return end
+    if not o.sel.Parent then X.objRefresh() return end
+    if o.mode ~= "move" then return end
+    local pos = Camera.CFrame.Position + Camera.CFrame.LookVector * X.AK.GrabDist
+    pcall(X.objSetPivot, o.sel, CFrame.new(pos) * o.baseRot * CFrame.Angles(0, math.rad(o.rot), 0))
+    local m = X.objMain(o.sel)
+    if m then pcall(function() m.AssemblyLinearVelocity = Vector3.zero m.AssemblyAngularVelocity = Vector3.zero end) end
+    if tick() - (o.claimT or 0) > 1 then o.claimT = tick() X.objClaim() end
+end
+-- pilih lewat tap / klik (saat "Mode pilih objek" ON)
+conn(UIS.InputBegan, function(i, gp)
+    if gp or not X.OBJ.pick or not isPress(i) or X.SP.on then return end
+    if X.OBJ.mode == "move" then return end
+    local res = rayFrom(i.Position.X, i.Position.Y)
+    if res then X.objSelect(res.Instance) end
+end)
+-- pilih lewat sentuh (karakter nabrak objek); diabaikan selama sudah ada objek terpilih
+function X.objHookChar(ch)
+    local r = ch:WaitForChild("HumanoidRootPart", 5)
+    if not r then return end
+    conn(r.Touched, function(p)
+        local o = X.OBJ
+        if not o.pick or o.sel or p:IsDescendantOf(ch) or p:IsA("Terrain") or p.Size.Magnitude > 60 then return end
+        X.objSelect(p)
+    end)
+end
+if LP.Character then task.spawn(X.objHookChar, LP.Character) end
+conn(LP.CharacterAdded, function(c) task.spawn(X.objHookChar, c) end)
+
 ---------------------------------------------------------------- SPECTATOR BEBAS (karakter tetap di tempat)
 --// Kamera dipindah ke target (pemain / posisi / objek), karakter kamu TIDAK ikut. Area target di-stream supaya kelihatan.
 function X.specPos()
@@ -4316,10 +4458,11 @@ function X.buildActions(T)
     T:Slider("Jeda antar tembakan (dtk)", A, "TaserDelay", 0.2, 2, 0.1)
     T:Note("Pegang taser, arahkan crosshair ke NPC: otomatis menembak. NPC yang sudah diborgol / roboh dilewati.", 44)
     T:Section("Pindahkan Objek")
-    T:Button("AMBIL / LEPAS OBJEK (crosshair)", X.grabToggle, "primary")
+    T:Toggle("Mode pilih objek (tap / sentuh)", X.OBJ, "pick", function(on) notify(on and "Tap atau sentuh objek untuk memilih" or "Mode pilih OFF") end)
+    T:Button("PILIH OBJEK DI CROSSHAIR / TUTUP", X.grabToggle, "primary")
     T:Slider("Jarak objek dari kamera", A, "GrabDist", 5, 100, 1)
-    T:Button("KEMBALIKAN OBJEK KE TEMPAT ASAL", X.grabRestore)
-    T:Note("Arahkan crosshair ke mobil / lampu merah / pot dll lalu tekan AMBIL; objek ikut kamera. Perubahan terlihat di layar kamu saja (client-side).", 56)
+    T:Button("KEMBALIKAN KE TEMPAT ASAL", X.grabRestore)
+    T:Note("Nyalakan Mode pilih, lalu tap atau sentuh objek. Muncul popup MOVE / COPY / PUTAR / BALIK. Cuma objek unanchored yang gerakannya terlihat orang lain; anchored dan COPY cuma terlihat di layarmu.", 70)
     T:Section("Spectator (karakter tetap)")
     T:Button("SPEC KEJADIAN TERDEKAT", X.specNearestInc, "primary")
     T:Button("SPEC UNIT POLISI TERDEKAT", X.specNearestUnit)
