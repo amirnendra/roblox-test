@@ -4622,6 +4622,7 @@ do
     pSet:Toggle("Island auto-tutup", M, "IslandAuto")
     pSet:Toggle("Tombol floating (DX)", M, "FloatBtn", function(on) if X.floatSet then X.floatSet(on) end end)
     pSet:Toggle("Notif join / leave", M, "JoinNotify")
+    pSet:Toggle("Kirim data ke panel", M, "Telemetry")
     pSet:Button("RESET UKURAN WINDOW", function() userSized = false W, H = calcSize() layout(true) end)
     pSet:Button("RESET POSISI ISLAND", function() X.islandReset() end)
     pSet:Section("Scan Otomatis")
@@ -4701,6 +4702,7 @@ do
 end
 unload = function()
     running = false
+    if X.teleSend then pcall(X.teleSend, "leave") end
     for _, c in ipairs(Conn) do pcall(function() c:Disconnect() end) end
     for _, c in ipairs(modConns) do pcall(function() c:Disconnect() end) end
     modToken = modToken + 1
@@ -4755,6 +4757,111 @@ task.spawn(function()
     while running do
         if HLP.Bolo and currentProfile == PROFILES.patrol then pcall(updateBolo) end
         task.wait(4)
+    end
+end)
+--// ===== DRAXX TELEMETRY -> PANEL =====
+X.TELE = {
+    url = "https://bot-gist-manager.amirnendra001.workers.dev", -- alamat Worker (sama dengan yang tampil di tab Roblox panel)
+    key = "",                                      -- isi sama persis dengan secret TELE_KEY di Cloudflare (kosongkan kalau tidak dipakai)
+    debug = false,                                 -- tampilkan notif hasil kirim (ubah ke false kalau sudah beres)
+    every = 20,                                    -- detik antar heartbeat
+    session = X.HttpService:GenerateGUID(false),
+}
+M.Telemetry = true -- harus ada SEBELUM loadCfg supaya pilihan on/off ikut tersimpan
+
+function X.teleSend(event)
+    if not M.Telemetry then return end
+    local req = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+    if not req then return end
+
+    local ping = tonumber(tostring(X.getPing and X.getPing() or ""):match("%d+")) or 0
+    local feats = {}
+    for _, k in ipairs({"Fly", "Speed", "Noclip", "InfJump", "ClickTP", "Radar"}) do
+        if M[k] then feats[#feats + 1] = k end
+    end
+    if G.Enabled then feats[#feats + 1] = "ESP" end
+    if X.AIM and X.AIM.On then feats[#feats + 1] = "AIM" end
+
+    local c = X.cnt or {}
+    local body = {
+        event = event or "heartbeat",
+        uid = LP.UserId,
+        username = LP.Name,
+        display = LP.DisplayName,
+        game = (X.GI and X.GI.Name) or game.Name,
+        place_id = game.PlaceId,
+        job_id = game.JobId,
+        profile = X.profileName or "-",
+        version = "6.4",
+        team = LP.Team and LP.Team.Name or "",
+        fps = math.floor(X.fps or 0),
+        ping = ping,
+        players = #Players:GetPlayers(),
+        armed = c.armed or 0,
+        shooting = c.shooting or 0,
+        calls = X.Inc and #X.Inc.list or 0,
+        features = table.concat(feats, ","),
+        session = X.TELE.session,
+    }
+    task.spawn(function()
+        local ok, res = pcall(req, {
+            Url = X.TELE.url .. "/api/roblox-report",
+            Method = "POST",
+            Headers = {["Content-Type"] = "application/json", ["X-Draxx-Key"] = X.TELE.key},
+            Body = X.HttpService:JSONEncode(body),
+        })
+        if X.TELE.debug and event ~= "heartbeat" then
+            if not ok then
+                pcall(notify, "Panel: GAGAL kirim (" .. tostring(res):sub(1, 60) .. ")")
+            else
+                local code = type(res) == "table" and (res.StatusCode or res.Status) or "?"
+                pcall(notify, "Panel: HTTP " .. tostring(code))
+            end
+        end
+        -- balasan panel: perintah admin + status blokir
+        if ok and type(res) == "table" and res.Body and event ~= "leave" then
+            local okj, data = pcall(function() return X.HttpService:JSONDecode(res.Body) end)
+            if okj and type(data) == "table" then pcall(X.teleHandle, data) end
+        end
+    end)
+end
+
+-- jalankan perintah dari panel (pesan, matikan fitur, rejoin, unload, blokir)
+function X.teleHandle(data)
+    if data.blocked then
+        pcall(notify, "Akses diblokir oleh admin")
+        task.wait(1)
+        if unload then unload() end
+        return
+    end
+    for _, c in ipairs(data.cmds or {}) do
+        local t, a = c.type, tostring(c.arg or "")
+        if t == "notice" then
+            pcall(notify, "[Admin] " .. a)
+        elseif t == "feature_off" then
+            if a == "ESP" then G.Enabled = false
+            elseif a == "AIM" then if X.AIM then X.AIM.On = false end
+            elseif M[a] ~= nil then M[a] = false end
+            pcall(notify, "Admin mematikan fitur " .. a)
+        elseif t == "rejoin" then
+            pcall(notify, "Admin meminta rejoin")
+            task.wait(1.5)
+            pcall(function() X.TeleportService:Teleport(game.PlaceId, LP) end)
+        elseif t == "unload" then
+            pcall(notify, "Script dihentikan oleh admin")
+            task.wait(1)
+            if unload then unload() end
+            return
+        end
+    end
+end
+
+task.spawn(function()
+    task.wait(6) -- tunggu profil + GameInfo selesai dimuat
+    X.teleSend("join")
+    while running do
+        task.wait(math.max(15, X.TELE.every))
+        X.teleSend("heartbeat")
     end
 end)
 task.spawn(function()
