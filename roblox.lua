@@ -1,5 +1,5 @@
 --// DRAXX v5.5 | Multi-Game Hub + Patrol Helper (Delta)
---// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Rhythm System V3, Universal (auto detect)
+--// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
 local X = {STRICT = false, boloNorm = "", t0 = os.clock()} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
@@ -75,7 +75,7 @@ S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {TextOutline = false, Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -113,6 +113,11 @@ end
 local function draw(t, p)
     local o = Drawing.new(t)
     for k, v in pairs(p) do o[k] = v end
+    if t == "Text" then
+        X.texts = X.texts or setmetatable({}, {__mode = "k"})
+        X.texts[o] = true
+        pcall(function() o.Font = 2 o.Outline = M.TextOutline == true end) -- Plex + tanpa outline tebal (teks jadi tipis & bersih)
+    end
     return o
 end
 local function tw(o, props, t, style, dir)
@@ -187,7 +192,7 @@ local main, mscale, content, subLabel
 local W, H, userSized, compact, minimized = 600, 380, false, false, false
 X.SW, X.HH, X.FH = 108, 50, 22 -- lebar sidebar, tinggi header, tinggi footer
 X.CODE = {home = "HM", player = "PL", npc = "NP", car = "CR", helper = "HP", teleport = "TP", loc = "LC", visual = "VS", fly = "FL",
-    misc = "MS", game = "SV", profile = "PF", config = "ST", rhythm = "RH"}
+    misc = "MS", game = "SV", profile = "PF", config = "ST"}
 local function calcSize()
     local vp = Camera.ViewportSize
     return math.clamp(vp.X * 0.92, 420, 720), math.clamp(vp.Y * 0.82, 280, 430)
@@ -231,7 +236,7 @@ do
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
     make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
         Font = Enum.Font.GothamBlack, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v7.1",
+    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v7.2",
         Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
     reg(function(c) ver.TextColor3 = c end)
     subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
@@ -529,7 +534,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 7.1    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 7.2    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -2983,39 +2988,55 @@ local function flat(t)
     local o = {}
     for k, v in pairs(t) do
         local ty = type(v)
-        if ty == "boolean" or ty == "number" or ty == "string" then o[k] = v
+        if ty == "number" and (v ~= v or v == math.huge or v == -math.huge) then -- NaN/inf bikin JSONEncode gagal total
+        elseif ty == "boolean" or ty == "number" or ty == "string" then o[k] = v
         elseif typeof(v) == "Color3" then o[k] = {__c = {math.floor(v.R * 255 + 0.5), math.floor(v.G * 255 + 0.5), math.floor(v.B * 255 + 0.5)}} end
     end
     return o
 end
 X.AdminMsgs = {}
-local R -- state rhythm (di-define di bawah)
 function X.cfgData()
-    return {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), R = R and flat(R) or nil, H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Accent = {math.floor(C.Accent.R * 255 + 0.5), math.floor(C.Accent.G * 255 + 0.5), math.floor(C.Accent.B * 255 + 0.5)}, Msgs = X.AdminMsgs}
+    local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Accent = {math.floor(C.Accent.R * 255 + 0.5), math.floor(C.Accent.G * 255 + 0.5), math.floor(C.Accent.B * 255 + 0.5)}, Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+    return U
 end
 local function saveCfg(silent)
     if not writefile then if silent ~= true then notify("writefile tidak support") end return end
-    local okE, json = pcall(function() return X.HttpService:JSONEncode(X.cfgData()) end)
+    local okD, d = pcall(X.cfgData)
+    if not okD then if silent ~= true then notify("Gagal susun config: " .. tostring(d):sub(1, 60)) end return end
+    local okE, json = pcall(function() return X.HttpService:JSONEncode(d) end)
+    if not okE then -- buang bagian yang bermasalah satu-satu, simpan sisanya
+        local keep = {}
+        for k, v in pairs(d) do if pcall(function() X.HttpService:JSONEncode(v) end) then keep[k] = v end end
+        okE, json = pcall(function() return X.HttpService:JSONEncode(keep) end)
+    end
     local ok = okE and pcall(function() writefile(CFG_FILE, json) end)
     if ok then X.lastSaved = json end
-    if silent ~= true then notify(ok and "Config disimpan" or "Gagal simpan") end
+    if silent ~= true then notify(ok and ("Config disimpan (" .. #json .. " byte)") or "Gagal simpan (writefile/JSON)") end
 end
 local function loadCfg(silent)
-    if not (readfile and isfile and isfile(CFG_FILE)) then if silent ~= true then notify("Config belum ada") end return false end
+    local has = false
+    if readfile then
+        if isfile then has = isfile(CFG_FILE) else has = pcall(readfile, CFG_FILE) end
+    end
+    if not has then if silent ~= true then notify("Config belum ada") end return false end
     local ok, data = pcall(function() return X.HttpService:JSONDecode(readfile(CFG_FILE)) end)
     if not ok or type(data) ~= "table" then if silent ~= true then notify("Config rusak") end return false end
     local function apply(dst, src)
         if not (src and dst) then return end
         for k, v in pairs(src) do
             if typeof(dst[k]) == "Color3" and type(v) == "table" and type(v.__c) == "table" then dst[k] = Color3.fromRGB(v.__c[1] or 255, v.__c[2] or 255, v.__c[3] or 255)
-            elseif dst[k] ~= nil and type(dst[k]) == type(v) then dst[k] = v end
+            elseif (dst[k] == nil or type(dst[k]) == type(v)) and (type(v) == "boolean" or type(v) == "number" or type(v) == "string") then dst[k] = v end
         end
     end
-    apply(G, data.G) apply(M, data.M) apply(S.Player, data.Player) apply(S.NPC, data.NPC) apply(S.Car, data.Car) apply(R, data.R) apply(HLP, data.H) apply(HK, data.K)
+    apply(G, data.G) apply(M, data.M) apply(S.Player, data.Player) apply(S.NPC, data.NPC) apply(S.Car, data.Car) apply(HLP, data.H) apply(HK, data.K)
     apply(X.AIM, data.AIM)
     apply(X.AK, data.AK)
-    X.AIM.On = false -- auto aim jangan nyala sendiri
+    apply(X.LGS, data.LG) apply(X.AP, data.AP)
+    if X.AIM then X.AIM.On = false end -- auto aim jangan nyala sendiri
+    if X.AP then X.AP.On = false end
+    if X.OBJ and type(data.OBJ) == "table" then X.OBJ.pick = data.OBJ.pick == true end
+    if M.TextOutline ~= nil and X.texts then for o in pairs(X.texts) do pcall(function() o.Outline = M.TextOutline == true end) end end
     npcKw = parseKw(G.NpcKeywords) rebuildTagKw() evKw = parseKw(HLP.EvKw)
     for _, c in ipairs({S.Player, S.NPC, S.Car}) do pcall(function() X.applyStyle(c) end) end
     X.pendingUI = data.U
@@ -4244,8 +4265,12 @@ function X.objRefresh()
         return
     end
     local m = X.objMain(o.sel)
+    local own
+    if m and not m.Anchored and isnetworkowner then local okN, v = pcall(isnetworkowner, m) own = okN and v end
     local st = o.copy and "COPY: cuma kamu yang lihat"
-        or ((m and m.Anchored) and "ANCHORED: gerak cuma terlihat kamu" or "UNANCHORED: bisa terlihat orang lain")
+        or ((m and m.Anchored) and "ANCHORED: server yang pegang, gerak cuma terlihat kamu"
+        or (own == true and "UNANCHORED + KAMU PEMILIK JARINGAN: orang lain ikut lihat"
+        or (own == false and "UNANCHORED tapi BUKAN kamu pemilik: belum terlihat orang lain (dekati objeknya)" or "UNANCHORED: terlihat orang lain kalau kamu pemilik jaringan")))
     ui.lb.Text = o.sel.Name .. "\n" .. st .. (o.mode == "move" and "  |  MEMINDAH" or "")
     ui.f.Visible = true
     o.hl.Adornee = o.sel o.hl.Enabled = true
@@ -4786,415 +4811,347 @@ PROFILES.universal = {name = "Universal", match = {}, ids = {}, build = function
     tp:Cat("Teleport")
     buildTeleport(tp)
 end}
---// ---- PROFIL: Rhythm System V3 ----
-R = {Enabled = false, Input = "Auto", Lanes = 0, Keys = "", Preset = "Perfect", PerfectPct = 100, GreatPct = 0, GoodPct = 0,
-    Offset = 0, HoldNotes = true, HitLine = 0.85, MinSpeed = 40}
-local RS = {notes = 0, hits = 0, missed = 0, speed = 0, input = "-", status = "OFF"}
+--// ---- PROFIL: Lifeguard (game 10776249452) ----
+--// Disusun dari database game: atribut pemain (Breath, SpinReady, SkinSpins, OnCall), ReplicatedStorage.Calls (C####: Marker/Title/Where/MinRank), GUI Stamina/Breath/Locker.
+X.LGS = {Breath = false, Stamina = false, AutoSpin = false, AutoTP = false, AutoAccept = false, CallQ = ""}
+X.LG = {stam = {}, stamMax = setmetatable({}, {__mode = "k"}), info = "-", spins = "-"}
+X.LG.SPOTS = {
+    {"HQ / Markas (Captain)", -4.6, 29.6, 1224.2}, {"Garasi", -48.8, 9.4, 1211.8}, {"Pasir dekat HQ", 30, 1.2, 1101},
+    {"Pasir Tower 1", -418.7, 3, 961.9}, {"Pasir Tower 3", 452.4, 3, 1058.9}, {"Dunes Tower 1", -778.6, 13.5, 951.5},
+    {"Dermaga (Shopkeeper)", 767.8, 9, 629.5}, {"Pagar Dermaga", 712.5, 9.3, 607.9}, {"Instruktur Surf", 744.8, 7.1, 927},
+    {"Tebing Pier Headland", 940.6, 4, -4}, {"Bawah Pier Headland", 958, 3, -51}, {"Bawah Mercusuar", -936, 3, -147},
+    {"Pulau kecil (Islet)", -629.3, 3, -158.6}, {"Alat pemadam jatuh", -748.1, 6, 946.1},
+}
+function X.LG.calls()
+    local out, cf = {}, X.RS:FindFirstChild("Calls")
+    if not cf then return out end
+    local r = myRoot()
+    for _, c in ipairs(cf:GetChildren()) do
+        local mk = c:GetAttribute("Marker")
+        local p = mk and X.posFrom(mk)
+        if p then
+            local wh = tostring(c:GetAttribute("Where") or "")
+            out[#out + 1] = {id = c.Name, pos = p, title = tostring(c:GetAttribute("Title") or c:GetAttribute("Call") or c.Name), where = wh,
+                rank = c:GetAttribute("MinRank"), guards = c:GetAttribute("Guards"), sea = p.Y < 1.5 or wh:find("Off ") or wh:find("Out past") or wh:find("Heading"),
+                d = r and (r.Position - p).Magnitude or 0}
+        end
+    end
+    table.sort(out, function(a, b) return a.d < b.d end)
+    return out
+end
+function X.LG.tp(p, sea)
+    if sea then return X.tpTo(Vector3.new(p.X, 5, p.Z), true) end
+    return X.tpTo(p)
+end
+function X.LG.myCall()
+    local id = LP:GetAttribute("OnCall")
+    if type(id) ~= "string" or id == "" then return nil end
+    for _, c in ipairs(X.LG.calls()) do if c.id == id then return c end end
+end
+-- stamina: cari tabel state di memori (getgc), kunci diisi terus. Nilai tertinggi yang pernah terlihat dianggap penuh.
+function X.LG.stamScan()
+    if not getgc then X.LG.info = "getgc tidak ada" return end
+    local ok, gc = pcall(getgc, true)
+    if not ok then X.LG.info = "getgc gagal" return end
+    local found, keys = {}, {"Stamina", "stamina", "CurrentStamina", "StaminaValue"}
+    for _, t in ipairs(gc) do
+        if type(t) == "table" and #found < 30 then
+            local n, big = 0, false
+            for _ in next, t do n = n + 1 if n > 40 then big = true break end end
+            if not big then
+                for _, k in ipairs(keys) do
+                    local v = rawget(t, k)
+                    if type(v) == "number" then found[#found + 1] = {t = t, k = k} X.LG.stamMax[t] = math.max(X.LG.stamMax[t] or 0, v) end
+                end
+            end
+        end
+    end
+    X.LG.stam = found
+    X.LG.info = "stamina: " .. #found .. " tabel ditemukan"
+end
+function X.LG.spinBtn()
+    local pg = LP:FindFirstChild("PlayerGui")
+    local lk = pg and pg:FindFirstChild("Locker")
+    if not lk then return nil end
+    for _, o in ipairs(lk:GetDescendants()) do
+        if o.Name == "SpinButton" and o:IsA("GuiButton") then return o end
+    end
+end
+function X.LG.press(b)
+    local done = false
+    if getconnections then
+        for _, ev in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down", "TouchTap"}) do
+            pcall(function()
+                for _, c in ipairs(getconnections(b[ev])) do
+                    if pcall(function() c:Fire() end) then done = true
+                    elseif c.Function and pcall(c.Function) then done = true end
+                end
+            end)
+        end
+    end
+    if not done and firesignal then
+        pcall(firesignal, b.MouseButton1Click) pcall(firesignal, b.Activated) done = true
+    end
+    return done
+end
+function X.LG.spinReady()
+    local r = LP:GetAttribute("SpinReady")
+    local n = LP:GetAttribute("SkinSpins")
+    local free = type(r) == "number" and r <= Workspace:GetServerTimeNow()
+    return free or (type(n) == "number" and n > 0), free, n
+end
 
-PROFILES.rhythm = {name = "Rhythm System V3", match = {"rhythm system", "rhythm"}, ids = {}, build = function()
-    G.Enabled = false
-    M.Radar, M.Watermark, M.Crosshair = false, false, false
+PROFILES.lifeguard = {name = "Lifeguard", match = {"lifeguard"}, ids = {10776249452}, build = function()
+    X.STRICT = false
+    G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = false S.Car.Enabled = false
     local token = modToken
-    local PG = LP:WaitForChild("PlayerGui")
-    local T = Win.AddTab("Autoplay", "rhythm", 1, "game")
-
-    local noteSigs, notes, laneC, recv, keysByLane = {}, {}, {}, {}, {}
-    local dir, hitAlong, diffText, startAt
-    local firstSeen, minAlong = {}, math.huge
-    local lastNote, learning, lastRow, lastDiff = os.clock(), false, 0, 0
-
-    local function sig(o) return o.ClassName .. ":" .. (o.Name:gsub("%d+", "#")) end
-    local function candidate(o)
-        if not o:IsA("GuiObject") or o:IsA("ScrollingFrame") or not o.Visible or o:IsDescendantOf(gui) then return false end
-        local s, vp = o.AbsoluteSize, Camera.ViewportSize
-        return s.X >= 6 and s.Y >= 6 and s.X <= vp.X * 0.4 and s.Y <= vp.Y * 0.4
-    end
-    local function screenPos(o)
-        local p = o.AbsolutePosition + o.AbsoluteSize / 2
-        local sg = o:FindFirstAncestorOfClass("ScreenGui")
-        if sg and not sg.IgnoreGuiInset then p = p + X.GuiService:GetGuiInset() end
-        return p, o.AbsoluteSize
-    end
-    local function isVertical() return dir and math.abs(dir.Y) >= math.abs(dir.X) end
-
-    ---------------------------------------------------------------- belajar note (tanpa nama)
-    local function snapshot()
-        local s, n = {}, 0
-        for _, o in ipairs(PG:GetDescendants()) do
-            n = n + 1
-            if n % 2500 == 0 then task.wait() end
-            if candidate(o) then s[o] = screenPos(o) end
-        end
-        return s, os.clock()
-    end
-    local function learn()
-        local a, ta = snapshot()
-        task.wait(0.1)
-        local b, tb = snapshot()
-        local dt = math.max(tb - ta, 0.05)
-        local groups = {}
-        for o, pb in pairs(b) do
-            local pa = a[o]
-            if pa then
-                local d = pb - pa
-                local m = d.Magnitude
-                local ratio = math.max(math.abs(d.X), math.abs(d.Y)) / math.max(m, 0.001)
-                if m / dt > 60 and m < 400 and ratio > 0.92 then
-                    local k = sig(o)
-                    local g = groups[k] or {n = 0, v = Vector2.zero}
-                    g.n = g.n + 1
-                    g.v = g.v + d / dt
-                    groups[k] = g
-                end
-            end
-        end
-        local bestK, best
-        for k, g in pairs(groups) do if not best or g.n > best.n then bestK, best = k, g end end
-        if not best then return false end
-        local v = best.v
-        dir = math.abs(v.Y) >= math.abs(v.X) and Vector2.new(0, v.Y > 0 and 1 or -1) or Vector2.new(v.X > 0 and 1 or -1, 0)
-        local avg = best.v:Dot(dir) / best.n
-        for k, g in pairs(groups) do
-            local gs = g.v:Dot(dir) / g.n
-            if k == bestK or (gs > 0 and math.abs(gs - avg) < avg * 0.3) then noteSigs[k] = true end
-        end
-        return true
-    end
-    local function addNote(o) if not notes[o] then notes[o] = {} end end
-    local function refreshNotes()
-        local n = 0
-        for _, o in ipairs(PG:GetDescendants()) do
-            n = n + 1
-            if n % 2500 == 0 then task.wait() end
-            if o:IsA("GuiObject") and noteSigs[sig(o)] and not o:IsDescendantOf(gui) then addNote(o) end
-        end
-    end
-    mconn(PG.DescendantAdded, function(o)
-        if next(noteSigs) and o:IsA("GuiObject") and noteSigs[sig(o)] then addNote(o) end
+    local L, S2 = X.LG, X.LGS
+    local te = Win.AddTab("ESP", "player", 1, "game")
+    te:Cat("Player")
+    buildCharTab(te, S.Player, "Player ESP")
+    local tl = Win.AddTab("Lifeguard", "loc", 2, "game")
+    tl:Cat("Stamina & Oksigen")
+    tl:Section("Tanpa batas")
+    tl:Toggle("Oksigen tak terbatas (Breath)", S2, "Breath", function(on) notify(on and "Oksigen unlimited ON" or "Oksigen unlimited OFF") end)
+    tl:Toggle("Stamina tak terbatas", S2, "Stamina", function(on)
+        if on then task.spawn(L.stamScan) end
+        notify(on and "Stamina unlimited ON (mencari state di memori)" or "Stamina unlimited OFF")
     end)
-
-    ---------------------------------------------------------------- baris receptor (jumlah key + hit line + tombol)
-    local function toKey(txt)
-        txt = tostring(txt):upper():gsub("%s", "")
-        if txt == "" then return nil end
-        if txt == "SPACE" then return Enum.KeyCode.Space end
-        if #txt == 1 then
-            local ok, k = pcall(function() return Enum.KeyCode[txt] end)
-            if ok then return k end
-        end
-        return nil
+    local stLbl = tl:Info("Status")
+    tl:Button("CARI ULANG STATE STAMINA", function() task.spawn(L.stamScan) end)
+    tl:Note("Oksigen = atribut Breath milik kamu dikunci di 1. Stamina disimpan di script lokal game, jadi dicari lewat getgc; kalau executor tak punya getgc, stamina tidak bisa dikunci.", 52)
+    tl:Cat("Spin Skin")
+    tl:Section("Auto Spin")
+    tl:Toggle("Auto spin kalau sudah siap", S2, "AutoSpin")
+    local spLbl = tl:Info("Status spin")
+    tl:Button("SPIN SEKARANG", function()
+        local b = L.spinBtn()
+        if not b then notify("Buka menu Locker sekali dulu (tombol spin belum dibuat)") return end
+        notify(L.press(b) and "Spin ditekan" or "Gagal menekan spin")
+    end, "primary")
+    tl:Note("Spin dianggap siap kalau atribut SpinReady sudah lewat waktu server atau SkinSpins > 0. Tombol spin ada di GUI Locker; buka Locker sekali supaya GUI-nya terbentuk.", 52)
+    tl:Cat("Teleport")
+    tl:Section("Pantai & Lokasi")
+    for _, s in ipairs(L.SPOTS) do
+        local r = tl:Raw(26)
+        local lb = tl:Lbl(r, s[1], UDim2.new(1, -44, 1, 0), UDim2.fromOffset(6, 0))
+        lb.TextSize = 10
+        tl:Small(r, "TP", -36, function() task.spawn(function() if X.tpTo(Vector3.new(s[2], s[3], s[4])) then notify("TP: " .. s[1]) end end) end)
     end
-    local function readKey(o)
-        local k = toKey(o.Name)
-        if k then return k end
-        if o:IsA("TextLabel") or o:IsA("TextButton") then k = toKey(o.Text) if k then return k end end
-        for _, c in ipairs(o:GetDescendants()) do
-            if c:IsA("TextLabel") or c:IsA("TextButton") then k = toKey(c.Text) if k then return k end end
-        end
-        return nil
-    end
-    local function findRow()
-        if not dir then return false end
-        local vertical, vp = isVertical(), Camera.ViewportSize
-        local cand, n = {}, 0
-        for _, o in ipairs(PG:GetDescendants()) do
-            n = n + 1
-            if n % 2500 == 0 then task.wait() end
-            if candidate(o) and not noteSigs[sig(o)] then
-                local p, sz = screenPos(o)
-                if sz.X <= vp.X * 0.25 and sz.Y <= vp.Y * 0.25 and p.X > 0 and p.Y > 0 and p.X < vp.X and p.Y < vp.Y then
-                    cand[#cand + 1] = {o = o, p = p, al = p:Dot(dir), pp = vertical and p.X or p.Y, w = vertical and sz.X or sz.Y}
-                end
-            end
-        end
-        table.sort(cand, function(a, b) return a.al < b.al end)
-        local obs = {}
-        for _, st in pairs(notes) do if st.prev then obs[#obs + 1] = vertical and st.prev.X or st.prev.Y end end
-        if #obs == 0 then return false end
-        local bestRow, bestScore
-        local i = 1
-        while i <= #cand do
-            local j = i
-            local raw = {cand[i]}
-            while j < #cand and cand[j + 1].al - cand[i].al <= 8 do j = j + 1 raw[#raw + 1] = cand[j] end
-            i = j + 1
-            table.sort(raw, function(a, b) return a.pp < b.pp end)
-            local row = {}
-            for _, m in ipairs(raw) do
-                local last = row[#row]
-                if last and math.abs(m.pp - last.pp) < 6 then table.insert(last.alts, m.o)
-                else row[#row + 1] = {o = m.o, p = m.p, al = m.al, pp = m.pp, w = m.w, alts = {m.o}} end
-            end
-            if #row >= 2 and #row <= 12 then
-                local w, ok = row[1].w, true
-                for _, m in ipairs(row) do if math.abs(m.w - w) > w * 0.35 then ok = false break end end
-                if ok then
-                    local covered = 0
-                    for _, ov in ipairs(obs) do
-                        for _, m in ipairs(row) do if math.abs(m.pp - ov) <= math.max(10, m.w * 0.6) then covered = covered + 1 break end end
-                    end
-                    if covered >= #obs * 0.8 then
-                        local score = #row * 10000 + row[1].al
-                        if not bestScore or score > bestScore then bestScore, bestRow = score, row end
-                    end
-                end
-            end
-        end
-        if not bestRow then return false end
-        laneC, recv, keysByLane = {}, {}, {}
-        local sumAl = 0
-        for idx, m in ipairs(bestRow) do
-            laneC[idx] = m.pp
-            local btn = m.o
-            for _, a in ipairs(m.alts) do if a:IsA("GuiButton") then btn = a break end end
-            recv[idx] = {o = btn, p = m.p}
-            for _, a in ipairs(m.alts) do local k = readKey(a) if k then keysByLane[idx] = k break end end
-            sumAl = sumAl + m.al
-        end
-        hitAlong = sumAl / #bestRow
-        return true
-    end
-
-    ---------------------------------------------------------------- kunci, akurasi, input
-    local DEF = {[1] = {"Space"}, [2] = {"F", "J"}, [3] = {"F", "Space", "J"}, [4] = {"D", "F", "J", "K"}, [5] = {"D", "F", "Space", "J", "K"},
-        [6] = {"S", "D", "F", "J", "K", "L"}, [7] = {"S", "D", "F", "Space", "J", "K", "L"}, [8] = {"A", "S", "D", "F", "J", "K", "L", "Semicolon"},
-        [9] = {"A", "S", "D", "F", "Space", "J", "K", "L", "Semicolon"}}
-    local function kc(name)
-        if not name or name == "" then return nil end
-        local ok, v = pcall(function() return Enum.KeyCode[name] end)
-        return ok and v or nil
-    end
-    local function laneCount() return R.Lanes > 0 and R.Lanes or #laneC end
-    local function keyFor(lane)
-        local ov = {}
-        for k in tostring(R.Keys):gmatch("[^,%s]+") do ov[#ov + 1] = k end
-        return kc(ov[lane]) or keysByLane[lane] or kc((DEF[laneCount()] or {})[lane])
-    end
-    local function laneIndex(c, width)
-        local tol = math.max(10, width * 0.45)
-        local bi, bd
-        for i, x in ipairs(laneC) do local d = math.abs(x - c) if d <= tol and (not bd or d < bd) then bi, bd = i, d end end
-        if bi then return bi end
-        if (R.Lanes == 0 or #laneC < R.Lanes) and #laneC < 12 then
-            table.insert(laneC, c) table.sort(laneC)
-            for i, x in ipairs(laneC) do if x == c then return i end end
-        end
-        local best, b2
-        for i, x in ipairs(laneC) do local d = math.abs(x - c) if not b2 or d < b2 then best, b2 = i, d end end
-        return best or 1
-    end
-    local function roll()
-        local r = math.random() * 100
-        local p, g, o = R.PerfectPct, R.GreatPct, R.GoodPct
-        if r < p then return {off = (math.random() * 2 - 1) * 12}
-        elseif r < p + g then return {off = (math.random() * 2 - 1) * 45}
-        elseif r < p + g + o then return {off = (math.random() * 2 - 1) * 90} end
-        return {miss = true}
-    end
-    local touchId = 0
-    local function press(lane, pos, hold)
-        if not X.VIM then return end
-        hold = math.max(hold, 0.035)
-        local mode, rc = R.Input, recv[lane]
-        if mode == "Auto" then
-            if UIS.KeyboardEnabled and not UIS.TouchEnabled then mode = "Key"
-            elseif rc and rc.o:IsA("GuiButton") and firesignal then mode = "Signal"
-            else mode = "Tap" end
-        end
-        RS.input = mode
-        if mode == "Key" then
-            local k = keyFor(lane)
-            if not k then return end
-            X.VIM:SendKeyEvent(true, k, false, game)
-            task.delay(hold, function() X.VIM:SendKeyEvent(false, k, false, game) end)
-        elseif mode == "Signal" and rc and rc.o:IsA("GuiButton") and firesignal then
-            local b = rc.o
-            pcall(firesignal, b.MouseButton1Down)
-            task.delay(hold, function() pcall(firesignal, b.MouseButton1Up) pcall(firesignal, b.MouseButton1Click) end)
-        elseif UIS.TouchEnabled and not UIS.MouseEnabled then
-            touchId = touchId % 5 + 1
-            local id = touchId
-            X.VIM:SendTouchEvent(id, 0, pos.X, pos.Y)
-            task.delay(hold, function() X.VIM:SendTouchEvent(id, 2, pos.X, pos.Y) end)
-        else
-            X.VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 0)
-            task.delay(hold, function() X.VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 0) end)
-        end
-    end
-
-    ---------------------------------------------------------------- autoplay per frame
-    mconn(RunService.Heartbeat, function()
-        if token ~= modToken or not R.Enabled or not dir then return end
-        local now, vp, vertical = os.clock(), Camera.ViewportSize, isVertical()
-        local nc, sp, spn = 0, 0, 0
-        for o, st in pairs(notes) do
-            if not o.Parent or not o:IsDescendantOf(PG) then notes[o] = nil continue end
-            if not o.Visible or o.AbsoluteSize.X < 2 then st.prev = nil continue end
-            local p, sz = screenPos(o)
-            if p.X < -50 or p.Y < -50 or p.X > vp.X + 50 or p.Y > vp.Y + 50 then st.prev = nil continue end
-            nc = nc + 1
-            if st.prev then
-                local dt = now - st.t
-                if dt > 0.001 then
-                    local raw = (p - st.prev) / dt
-                    st.v = st.v and st.v:Lerp(raw, 0.5) or raw
-                end
-            end
-            st.prev, st.t = p, now
-            local speed = st.v and st.v:Dot(dir) or 0
-            if st.done or speed < R.MinSpeed then continue end
-            sp, spn = sp + speed, spn + 1
-            if not st.born then st.born = now table.insert(firstSeen, now) startAt = startAt or now end
-            if not st.plan then st.plan = roll() end
-            local along = vertical and sz.Y or sz.X
-            if along < minAlong then minAlong = along end
-            local isHold = R.HoldNotes and along > 70 and along > minAlong * 1.8
-            local lead = isHold and (p + dir * along / 2) or p
-            local ready = hitAlong ~= nil or (startAt and now - startAt > 5)
-            if not ready then continue end
-            local ha = hitAlong
-            if not ha then
-                if vertical then ha = dir.Y > 0 and vp.Y * R.HitLine or -(vp.Y * (1 - R.HitLine))
-                else ha = dir.X > 0 and vp.X * R.HitLine or -(vp.X * (1 - R.HitLine)) end
-            end
-            local tth = (ha - lead:Dot(dir)) / speed
-            if tth < -0.3 then st.done = true RS.missed = RS.missed + 1 continue end
-            local late = (R.Offset + (st.plan.off or 0)) / 1000
-            if tth <= -late then
-                st.done = true
-                if st.plan.miss then RS.missed = RS.missed + 1 continue end
-                local perp = vertical and p.X or p.Y
-                local lane = laneIndex(perp, vertical and sz.X or sz.Y)
-                local rc = recv[lane]
-                local target = rc and rc.p or (vertical and Vector2.new(perp, ha * dir.Y) or Vector2.new(ha * dir.X, perp))
-                press(lane, target, isHold and (along / speed) or 0.04)
-                RS.hits = RS.hits + 1
-            end
-        end
-        RS.notes = nc
-        RS.speed = spn > 0 and sp / spn or RS.speed
+    tl:Cat("Kejadian")
+    tl:Section("Call / Lokasi Kejadian")
+    tl:Button("TP KE CALL SAYA (yang diterima)", function()
+        local c = L.myCall()
+        if c then L.tp(c.pos, c.sea) notify("TP: " .. c.title) else notify("Kamu belum menerima call") end
+    end, "primary")
+    tl:Button("TP KE CALL TERDEKAT", function()
+        local c = L.calls()[1]
+        if c then L.tp(c.pos, c.sea) notify("TP: " .. c.title) else notify("Belum ada call") end
     end)
-
-    ---------------------------------------------------------------- pengelola (belajar, receptor, kesulitan)
-    local DIFFW = {"beginner", "easy", "normal", "medium", "hard", "insane", "expert", "extreme", "master", "challenge"}
-    local function scanDiff()
-        local n = 0
-        for _, o in ipairs(PG:GetDescendants()) do
-            n = n + 1
-            if n % 2500 == 0 then task.wait() end
-            if o:IsA("TextLabel") and o.Visible and #o.Text <= 16 and not o:IsDescendantOf(gui) then
-                local t = o.Text:lower()
-                for _, w in ipairs(DIFFW) do if t:find(w, 1, true) then diffText = o.Text return end end
+    tl:Toggle("Auto TP saat terima call", S2, "AutoTP")
+    tl:Toggle("Auto terima call (coba-coba)", S2, "AutoAccept")
+    tl:Input("Cari call", S2, "CallQ", function() if L.rebuild then L.rebuild() end end)
+    local list = tl:List()
+    function L.rebuild()
+        if token ~= modToken then return end
+        for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        local q, n = (S2.CallQ or ""):lower(), 0
+        for i, c in ipairs(L.calls()) do
+            local label = c.title .. " | " .. c.where
+            if q == "" or label:lower():find(q, 1, true) then
+                n = n + 1
+                local r = make("Frame", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = i}, list)
+                local lb = tl:Lbl(r, label .. "\n" .. math.floor(c.d) .. " m  |  rank " .. tostring(c.rank or "-") .. (c.id == LP:GetAttribute("OnCall") and "  | CALL KAMU" or ""),
+                    UDim2.new(1, -44, 1, 0), UDim2.fromOffset(6, 0))
+                lb.TextSize = 9
+                tl:Small(r, "TP", -36, function() task.spawn(function() if L.tp(c.pos, c.sea) then notify("TP: " .. c.title) end end) end)
             end
         end
-    end
-    local function relearn()
-        noteSigs, notes, laneC, recv, keysByLane = {}, {}, {}, {}, {}
-        dir, hitAlong, diffText, startAt, firstSeen, minAlong = nil, nil, nil, nil, {}, math.huge
-        notify("Deteksi ulang: mainkan lagunya")
-    end
-    local function dump()
-        local out = {"PlaceId " .. game.PlaceId .. " | " .. GI.Name, "dir=" .. tostring(dir) .. " hitAlong=" .. tostring(hitAlong),
-            "lanes=" .. table.concat(laneC, ","), "input=" .. RS.input}
-        for k in pairs(noteSigs) do out[#out + 1] = "noteSig " .. k end
-        for lane, rc in pairs(recv) do out[#out + 1] = "receptor " .. lane .. " " .. rc.o:GetFullName() .. " [" .. rc.o.ClassName .. "] key=" .. tostring(keysByLane[lane]) end
-        local i = 0
-        for o in pairs(notes) do
-            i = i + 1
-            if i > 8 then break end
-            out[#out + 1] = "note " .. o:GetFullName() .. " size=" .. math.floor(o.AbsoluteSize.X) .. "x" .. math.floor(o.AbsoluteSize.Y)
+        if n == 0 then
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1}, list)
+            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "(belum ada call aktif)", Font = Enum.Font.Gotham, TextSize = 10,
+                TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, r)
         end
-        for _, sg in ipairs(PG:GetChildren()) do
-            if sg:IsA("ScreenGui") and sg ~= gui then out[#out + 1] = "gui " .. sg.Name .. " enabled=" .. tostring(sg.Enabled) .. " desc=" .. #sg:GetDescendants() end
-        end
-        copy(table.concat(out, "\n"))
     end
-
+    L.rebuild()
+    local lastOn
     task.spawn(function()
-        local lastRefresh = 0
-        while running and token == modToken do
-            local now = os.clock()
-            if not R.Enabled then
-                RS.status = "OFF"
-            elseif not next(noteSigs) then
-                RS.status = "Mendeteksi note... mainkan lagunya"
-                if not learning then
-                    learning = true
-                    pcall(learn)
-                    learning = false
+        local acc = 0
+        while token == modToken and running do
+            task.wait(1)
+            acc = acc + 1
+            pcall(function()
+                local _, free, n = L.spinReady()
+                local wait = type(LP:GetAttribute("SpinReady")) == "number" and math.max(0, LP:GetAttribute("SpinReady") - Workspace:GetServerTimeNow()) or 0
+                spLbl.Text = "Spin: " .. (free and "SIAP" or ("tunggu " .. math.floor(wait) .. " dtk")) .. "  |  SkinSpins " .. tostring(n or "-")
+                stLbl.Text = L.info .. "  |  Breath " .. tostring(LP:GetAttribute("Breath"))
+                if acc % 5 == 0 then L.rebuild() end
+                if S2.AutoSpin then
+                    local ready = L.spinReady()
+                    local b = ready and L.spinBtn()
+                    if b and tick() - (L.lastSpin or 0) > 6 then L.lastSpin = tick() L.press(b) notify("Auto spin") end
                 end
-            else
-                if now - lastRefresh > 1 then lastRefresh = now pcall(refreshNotes) end
-                if RS.notes > 0 then
-                    lastNote = now
-                    RS.status = hitAlong and "Autoplay aktif" or "Mencari hit line..."
-                    if not hitAlong and now - lastRow > 1.5 then lastRow = now pcall(findRow) end
-                    if now - lastDiff > 8 then lastDiff = now task.spawn(scanDiff) end
-                else
-                    RS.status = "Menunggu note..."
-                    if now - lastNote > 6 and (#laneC > 0 or hitAlong) then
-                        laneC, recv, keysByLane, hitAlong, startAt, diffText = {}, {}, {}, nil, nil, nil
+                local cur = LP:GetAttribute("OnCall")
+                if S2.AutoTP and cur and cur ~= lastOn then
+                    task.wait(0.5)
+                    local c = L.myCall()
+                    if c then L.tp(c.pos, c.sea) notify("TP ke call: " .. c.title) end
+                end
+                lastOn = cur
+                if S2.AutoAccept and not cur then
+                    local rem = X.RS:FindFirstChild("Remotes")
+                    local ca = rem and rem:FindFirstChild("CallAccept")
+                    local rk = LP:GetAttribute("Rank") or 1
+                    for _, c in ipairs(L.calls()) do
+                        if ca and (not c.rank or c.rank <= rk) then pcall(function() ca:FireServer(c.id) end) break end
                     end
                 end
+            end)
+        end
+    end)
+    table.insert(modConns, RunService.Heartbeat:Connect(function()
+        if S2.Breath then
+            pcall(function() if (LP:GetAttribute("Breath") or 1) < 1 then LP:SetAttribute("Breath", 1) end end)
+        end
+        if S2.Stamina then
+            for _, f in ipairs(L.stam) do
+                pcall(function() local m = L.stamMax[f.t] if m and rawget(f.t, f.k) < m then rawset(f.t, f.k, m) end end)
             end
-            task.wait(0.35)
+            pcall(function() local ch = LP.Character for _, k in ipairs({"Stamina", "stamina"}) do if ch and ch:GetAttribute(k) then ch:SetAttribute(k, ch:GetAttribute("Max" .. k) or 100) end end end)
         end
-    end)
-
-    ---------------------------------------------------------------- UI
-    T:Section("Autoplay")
-    T:Toggle("Autoplay", R, "Enabled", function(on)
-        notify(on and "Autoplay ON - mainkan lagunya" or "Autoplay OFF")
-        if on then RS.hits, RS.missed = 0, 0 end
-    end)
-    local setP, setG, setO
-    T:Cycle("Akurasi", R, "Preset", {"Perfect", "Legit", "Custom"}, function(v)
-        if v == "Perfect" then setP(100) setG(0) setO(0) R.PerfectPct, R.GreatPct, R.GoodPct = 100, 0, 0
-        elseif v == "Legit" then setP(72) setG(20) setO(6) R.PerfectPct, R.GreatPct, R.GoodPct = 72, 20, 6 end
-    end)
-    setP = T:Slider("Perfect %", R, "PerfectPct", 0, 100, 1, function() R.Preset = "Custom" end)
-    setG = T:Slider("Great %", R, "GreatPct", 0, 100, 1, function() R.Preset = "Custom" end)
-    setO = T:Slider("Good %", R, "GoodPct", 0, 100, 1, function() R.Preset = "Custom" end)
-    T:Slider("Offset (ms, + = telat)", R, "Offset", -250, 250, 1)
-    T:Section("Terdeteksi")
-    local iKey, iDiff, iSpd, iIn, iSt, iHM = T:Info("Jumlah key"), T:Info("Kesulitan"), T:Info("Kecepatan note"), T:Info("Input"), T:Info("Status"), T:Info("Hit / Miss")
-    T:Section("Lanjutan", true)
-    T:Cycle("Mode input", R, "Input", {"Auto", "Key", "Signal", "Tap"})
-    T:Slider("Paksa jumlah key (0=auto)", R, "Lanes", 0, 9, 1)
-    T:Input("Paksa tombol (D,F,J,K)", R, "Keys")
-    T:Toggle("Hold notes", R, "HoldNotes")
-    T:Slider("Hit line cadangan", R, "HitLine", 0.05, 0.98, 0.01)
-    T:Button("DETEKSI ULANG", relearn)
-    T:Button("DUMP DIAGNOSA (copy)", dump)
-    task.spawn(function()
-        while running and token == modToken do
-            local nL, now, c = laneCount(), os.clock(), 0
-            local keep = {}
-            for _, t in ipairs(firstSeen) do if now - t <= 8 then c = c + 1 keep[#keep + 1] = t end end
-            firstSeen = keep
-            local dens = c / 8
-            local label = dens < 1.5 and "Easy" or dens < 3 and "Normal" or dens < 5 and "Hard" or dens < 8 and "Expert" or "Insane"
-            if nL > 0 then
-                local ks = {}
-                for i = 1, nL do local k = keyFor(i) ks[#ks + 1] = k and k.Name or "?" end
-                iKey.Text = nL .. "K (" .. table.concat(ks, " ") .. ")"
-            else iKey.Text = "-" end
-            iDiff.Text = c > 0 and ((diffText and (diffText .. " | ") or "") .. label .. string.format(" (%.1f note/dtk)", dens)) or (diffText or "-")
-            iSpd.Text = RS.speed > 0 and (math.floor(RS.speed) .. " px/dtk") or "-"
-            iIn.Text = RS.input
-            iSt.Text = RS.status
-            iHM.Text = RS.hits .. " / " .. RS.missed
-            task.wait(0.3)
-        end
-    end)
+    end))
+    task.spawn(function() while token == modToken and running do task.wait(25) if S2.Stamina then L.stamScan() end end end)
 end}
+
+--// ================= AUTOPILOT MOBIL (ikut garis hijau di jalan) =================
+X.AP = {On = false, Speed = 55, Look = 20, Mode = "Auto", Color = true, status = "OFF", dots = {}, set = {}}
+function X.apIsGreen(p)
+    local c = p.Color
+    return c.G > 0.45 and c.G > c.R * 1.5 and c.G > c.B * 1.3
+end
+function X.apAdd(o)
+    local AP = X.AP
+    if o:IsA("BasePart") and (o.Name == "TrailDot" or o.Name:lower():find("trail") and o.Name:lower():find("dot")) then AP.set[o] = true end
+end
+function X.apInit()
+    local AP = X.AP
+    if AP.inited then return end
+    AP.inited = true
+    for _, o in ipairs(Workspace:GetDescendants()) do X.apAdd(o) end
+    conn(Workspace.DescendantAdded, X.apAdd)
+    conn(Workspace:GetPropertyChangedSignal("CurrentCamera"), function() end)
+    local cam = Workspace.CurrentCamera
+    if cam then
+        for _, o in ipairs(cam:GetDescendants()) do X.apAdd(o) end
+        conn(cam.DescendantAdded, X.apAdd)
+    end
+end
+-- titik rute: TrailDot milik game (garis navigasi); cadangan: part tipis berwarna hijau di dekat mobil
+function X.apPoints(origin)
+    local AP, out = X.AP, {}
+    for o in pairs(AP.set) do
+        if o.Parent then out[#out + 1] = o.Position else AP.set[o] = nil end
+    end
+    if #out == 0 and AP.Color then
+        local now = tick()
+        if now - (AP.scanT or 0) > 1.5 then
+            AP.scanT = now
+            AP.green = {}
+            for _, o in ipairs(Workspace:GetDescendants()) do
+                if o:IsA("BasePart") and not o.CanCollide and o.Size.Magnitude < 40 and (o.Position - origin).Magnitude < 250 and X.apIsGreen(o) then AP.green[#AP.green + 1] = o end
+                if #AP.green > 300 then break end
+            end
+        end
+        for _, o in ipairs(AP.green or {}) do if o.Parent then out[#out + 1] = o.Position end end
+    end
+    return out
+end
+function X.apStep()
+    local AP = X.AP
+    local ch = LP.Character
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    local seat = hum and hum.SeatPart
+    if not seat then AP.status = "ON - masuk mobil dulu" return end
+    local cf = seat.CFrame
+    local pts = X.apPoints(cf.Position)
+    local best, bd
+    for _, p in ipairs(pts) do
+        local rel = cf:PointToObjectSpace(p)
+        local d = (p - cf.Position).Magnitude
+        if rel.Z < -3 and d > 5 and d < 160 then
+            local score = math.abs(d - AP.Look)
+            if not bd or score < bd then best, bd = p, score end
+        end
+    end
+    if not best then AP.status = "ON - garis hijau tidak ketemu di depan (" .. #pts .. " titik)" AP.target = nil
+        if seat:IsA("VehicleSeat") and AP.Mode ~= "Fisika" then pcall(function() seat.ThrottleFloat = 0 seat.SteerFloat = 0 end) end
+        return
+    end
+    AP.target = best
+    local rel = cf:PointToObjectSpace(best)
+    local steer = math.clamp(rel.X / math.max(1, -rel.Z) * 2.2, -1, 1)
+    local want = AP.Speed * (1 - 0.55 * math.abs(steer))
+    local vel = seat.AssemblyLinearVelocity
+    local spd = vel.Magnitude
+    AP.status = string.format("ON - %d km/j target %d | belok %.2f", math.floor(spd * 0.9), math.floor(want), steer)
+    local useSeat = seat:IsA("VehicleSeat") and AP.Mode ~= "Fisika"
+    if useSeat then
+        pcall(function()
+            seat.SteerFloat = steer
+            seat.ThrottleFloat = spd < want and 1 or (spd > want * 1.25 and -0.4 or 0)
+        end)
+    end
+    if not useSeat or AP.Mode == "Fisika" then
+        -- cadangan: dorong fisika (mobil custom tanpa VehicleSeat)
+        local dir = (best - cf.Position) * Vector3.new(1, 0, 1)
+        if dir.Magnitude > 0.1 then
+            local look = cf.LookVector * Vector3.new(1, 0, 1)
+            local nl = look.Magnitude > 0.01 and look.Unit or dir.Unit
+            local blend = (nl + (dir.Unit - nl) * 0.18).Unit
+            local root = seat.AssemblyRootPart or seat
+            local cur = root.CFrame
+            root.CFrame = CFrame.lookAt(cur.Position, cur.Position + blend, Vector3.yAxis)
+            local sp = math.min(want, spd + 2.5)
+            root.AssemblyLinearVelocity = Vector3.new(blend.X * sp, vel.Y, blend.Z * sp)
+        end
+    end
+end
+function X.apStop()
+    local ch = LP.Character
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    local seat = hum and hum.SeatPart
+    if seat and seat:IsA("VehicleSeat") then pcall(function() seat.SteerFloat = 0 seat.ThrottleFloat = 0 end) end
+end
+function X.buildAutopilot(T)
+    local AP = X.AP
+    T:Section("Autopilot Mobil (ikut garis hijau)")
+    T:Toggle("Autopilot ON", AP, "On", function(on)
+        if on then X.apInit() else X.apStop() AP.status = "OFF" end
+        notify(on and "Autopilot ON - duduk di mobil, aktifkan navigasi/GPS game" or "Autopilot OFF")
+    end)
+    local st = T:Info("Status")
+    T:Slider("Kecepatan maksimum", AP, "Speed", 20, 140, 5)
+    T:Slider("Jarak lihat ke depan", AP, "Look", 8, 50, 1)
+    T:Segment("Mode kendali", AP, "Mode", {"Auto", "Fisika"})
+    T:Toggle("Cadangan: deteksi part hijau", AP, "Color")
+    T:Note("Garis hijau di game = titik navigasi bernama TrailDot (muncul kalau kamu pasang tujuan/GPS). Auto = pakai gas+setir kursi (VehicleSeat); Fisika = dorong mobil langsung kalau mobilnya custom. Pindah ke Fisika kalau mobil tidak bergerak.", 64)
+    task.spawn(function()
+        while running do
+            task.wait(0.4)
+            pcall(function() st.Text = AP.status end)
+        end
+    end)
+end
+conn(RunService.Heartbeat, function()
+    if X.AP.On then pcall(X.apStep) end
+end)
 
 --// ---- deteksi game ----
 local function detectProfile()
     local t0 = os.clock()
     while not GI.Ready and os.clock() - t0 < 4 do task.wait(0.1) end
     local name = (GI.Name .. " " .. game.Name):lower()
-    for _, key in ipairs({"patrol", "rhythm"}) do
+    for _, key in ipairs({"patrol", "lifeguard"}) do
         local p = PROFILES[key]
         if table.find(p.ids, game.PlaceId) or table.find(p.ids, game.GameId) then return p end
         for _, m in ipairs(p.match) do if name:find(m, 1, true) then return p end end
@@ -5206,14 +5163,13 @@ loadProfile = function(p)
     for _, c in ipairs(modConns) do pcall(function() c:Disconnect() end) end
     modConns = {}
     modToken = modToken + 1
-    R.Enabled = false
     Win.RemoveGroup("game")
     currentProfile = p
     X.profileName = p.name
     subLabel.Text = p.name
     p.build()
     for _, n in ipairs({"Hack"}) do
-        if Win.tabs[n] then Win.tabs[n].btn.Visible = p ~= PROFILES.rhythm end
+        if Win.tabs[n] then Win.tabs[n].btn.Visible = true end
     end
     for _, o in ipairs({"Home"}) do if Win.tabs[o] then Win.Select(o) break end end
     notify("Profil: " .. p.name)
@@ -5297,6 +5253,8 @@ do
     local pVis = Win.AddTab("Hack", "visual", 20)
     pVis:Cat("Aksi")
     X.buildActions(pVis)
+    pVis:Cat("Autopilot")
+    X.buildAutopilot(pVis)
     pVis:Cat("Radar & HUD")
     pVis:Section("Radar")
     pVis:Toggle("Radar", M, "Radar")
@@ -5428,16 +5386,21 @@ do
     pSet:Toggle("Kirim data ke panel", M, "Telemetry")
     pSet:Button("RESET UKURAN WINDOW", function() userSized = false W, H = calcSize() layout(true) end)
     pSet:Button("RESET POSISI ISLAND", function() X.islandReset() end)
+    pSet:Section("Teks ESP")
+    pSet:Toggle("Outline teks tebal (gaya lama)", M, "TextOutline", function(on)
+        for o in pairs(X.texts or {}) do pcall(function() o.Outline = on end) end
+    end)
+    pSet:Note("Default MATI: teks ESP tipis dan bersih. Nyalakan kalau teks sulit dibaca di background terang.", 30)
     pSet:Section("Scan Otomatis")
     pSet:Toggle("Auto scan NPC / mobil", M, "AutoScan")
     pSet:Slider("Interval scan (detik)", M, "ScanEvery", 2, 30, 1)
     pSet:Note("Scan jalan sendiri di background dan tiap ada objek baru muncul. Tidak perlu tombol rescan lagi.", 40)
     pSet:Section("Profil Game")
     local pf = {Profile = "Auto"}
-    pSet:Cycle("Profil", pf, "Profile", {"Auto", "Patrol Sim", "Rhythm System V3", "Universal"}, function(v)
+    pSet:Cycle("Profil", pf, "Profile", {"Auto", "Patrol Sim", "Lifeguard", "Universal"}, function(v)
         if v == "Auto" then task.spawn(function() loadProfile(detectProfile()) end)
         elseif v == "Patrol Sim" then loadProfile(PROFILES.patrol)
-        elseif v == "Rhythm System V3" then loadProfile(PROFILES.rhythm)
+        elseif v == "Lifeguard" then loadProfile(PROFILES.lifeguard)
         else loadProfile(PROFILES.universal) end
     end)
     pSet:Cat("ESP Global")
@@ -5512,7 +5475,6 @@ unload = function()
     for _, c in ipairs(Conn) do pcall(function() c:Disconnect() end) end
     for _, c in ipairs(modConns) do pcall(function() c:Disconnect() end) end
     modToken = modToken + 1
-    R.Enabled = false
     X.stopFly()
     for p in pairs(PEnts) do removePlayer(p) end
     for m in pairs(Ents) do removeEnt(m) end
@@ -5675,14 +5637,21 @@ end)
 task.spawn(function()
     local loaded = pcall(loadCfg, true) -- setelan terakhir dimuat otomatis SEBELUM menu dibangun
     local p = detectProfile()
-    loadProfile(p)
+    local okP, eP = pcall(loadProfile, p)
+    if not okP then notify("Profil error: " .. tostring(eP):sub(1, 70)) end
     if X.pendingAccent then pcall(setAccent, X.pendingAccent) end
     if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
-    notify("DRAXX v7.0 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
-    -- auto-save: tiap 4 detik, hanya nulis kalau ada yang berubah
+    X.loadedOK = true
+    notify("DRAXX v7.2 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
+end)
+task.spawn(function()
+    -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
     while running do
         task.wait(4)
-        local okE, json = pcall(function() return X.HttpService:JSONEncode(X.cfgData()) end)
-        if okE and json ~= X.lastSaved then pcall(saveCfg, true) end
+        if X.loadedOK then
+            local okD, d = pcall(X.cfgData)
+            local okE, json = okD and pcall(function() return X.HttpService:JSONEncode(d) end)
+            if okE and json ~= X.lastSaved then pcall(saveCfg, true) end
+        end
     end
 end)
