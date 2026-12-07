@@ -75,7 +75,7 @@ S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {Island = true, IslandAuto = false, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -231,7 +231,7 @@ do
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
     make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
         Font = Enum.Font.GothamBlack, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v6.4",
+    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v6.8",
         Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
     reg(function(c) ver.TextColor3 = c end)
     subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
@@ -507,9 +507,10 @@ do
         notify("Posisi island direset")
     end
     function X.uiTick()
+        if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 6.4    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 6.8    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -688,7 +689,8 @@ do
         for _, t in pairs(Win.tabs) do if t.flow then t.flow() end end
     end
 
-    function Win.AddTab(name, iconKey, order, group)
+    function Win.AddTab(name, iconKey, order, group, defCollapsed)
+    if Win.tabs[name] and Win.tabs[name].T then return Win.tabs[name].T end
         local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = C.Accent, BackgroundTransparency = 1,
             Text = "", AutoButtonColor = false, LayoutOrder = order or 50}, tabList)
         local code = make("TextLabel", {Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1,
@@ -708,7 +710,7 @@ do
                 AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, holder)
             make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, cols[i])
         end
-        local t = {btn = btn, page = page, bar = bar, label = label, code = code, on = false, group = group}
+        local t = {btn = btn, page = page, bar = bar, label = label, code = code, on = false, group = group, defCollapsed = defCollapsed, secN = 0}
         Win.tabs[name] = t
         btn.MouseEnter:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 0.94}, 0.1) end end)
         btn.MouseLeave:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 1}, 0.1) end end)
@@ -787,7 +789,11 @@ do
             hit.MouseLeave:Connect(function() tw(r, {BackgroundTransparency = 1}, 0.12) end)
         end
 
-        function T:Section(text, collapsed) newCard(text, collapsed) end
+        function T:Section(text, collapsed)
+            if collapsed == nil and t.defCollapsed then collapsed = t.secN > 0 end
+            t.secN = t.secN + 1
+            newCard(text, collapsed)
+        end
 
         function T:Toggle(text, tbl, key, cb)
             local r = row(26)
@@ -856,6 +862,10 @@ do
                     end)
                 end
             end)
+            table.insert(syncs, function()
+                local v = tonumber(tbl[key]) or min
+                fill.Size = UDim2.new(rel(v), 0, 1, 0) val.Text = fmt(v)
+            end)
             return function(v) apply(v, false) end
         end
 
@@ -887,6 +897,7 @@ do
                 end)
             end
             reg(function() paint() end)
+            table.insert(syncs, function() sel = table.find(options, tbl[key]) or sel paint() end)
         end
 
         function T:Cycle(text, tbl, key, options, cb)
@@ -900,6 +911,7 @@ do
                 Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, b)
             make("TextLabel", {Size = UDim2.fromOffset(14, 20), Position = UDim2.new(1, -15, 0, 0), BackgroundTransparency = 1, Text = "v",
                 Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Dim}, b)
+            table.insert(syncs, function() vl.Text = tostring(tbl[key]) end)
             b.MouseEnter:Connect(function() bst.Color = C.Accent end)
             b.MouseLeave:Connect(function() bst.Color = C.Border end)
             b.MouseButton1Click:Connect(function()
@@ -999,6 +1011,7 @@ do
             b.MouseLeave:Connect(function() st.Color = C.Border b.TextColor3 = C.Text end)
             b.MouseButton1Click:Connect(cb)
         end
+        t.T = T
         return T
     end
 end
@@ -1150,7 +1163,12 @@ function X.cut(s, n)
     if #s > n then return s:sub(1, n - 2) .. ".." end
     return s
 end
+function X.clean(t)
+    t = tostring(t):gsub("\194\183", "|"):gsub("[\128-\255]", "")
+    return t
+end
 function X.txtW(obj, text, size)
+    text = X.clean(text)
     obj.Text = text obj.Size = size
     local okb, bw = pcall(function() return obj.TextBounds.X end)
     local est = #text * size * 0.56
@@ -1385,8 +1403,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     end
     -- gaya HOLO: pemindai bergerak di dalam kotak, penunjuk segitiga ke kartu, titik tengah, dan tanda skala di sisi kanan
     if cfg.Holo then
-        local sy = y1 + h * (0.5 + 0.5 * math.sin(now * 2.2 + cx * 0.013))
-        x.Scan.From = Vector2.new(x1 + 3, sy) x.Scan.To = Vector2.new(x2 - 3, sy) x.Scan.Color = bcol x.Scan.Transparency = 0.55 x.Scan.Thickness = 1 x.Scan.Visible = true
+        x.Scan.Visible = false
         x.Tri.Visible = false
         x.Dot.Position = Vector2.new(cx, (y1 + y2) / 2) x.Dot.Color = bcol x.Dot.Radius = math.clamp(h / 40, 1.5, 3) x.Dot.Visible = true
         for i, l in ipairs(x.Tick) do
@@ -2490,7 +2507,8 @@ local function frame(dt)
             local mv = spd > 11 and "Lari" or (spd > 2.5 and "Jalan" or "Diam")
             local act = e.act
             if not act and spd > 11 then act = "Berlari" elseif not act and spd > 2.5 then act = "Jalan" elseif not act then act = "Berdiri" end
-            local nm = pname or m.Name
+            local nm = X.npcId(m, e, pname)
+            pname = nm
             local col = rainbow or cfg.Color
             local t = e.tags or {}
             local parts, lines = {}, {}
@@ -2873,13 +2891,18 @@ end
 local CFG_FILE = "DRAXX_config.json"
 local function flat(t)
     local o = {}
-    for k, v in pairs(t) do local ty = type(v) if ty == "boolean" or ty == "number" or ty == "string" then o[k] = v end end
+    for k, v in pairs(t) do
+        local ty = type(v)
+        if ty == "boolean" or ty == "number" or ty == "string" then o[k] = v
+        elseif typeof(v) == "Color3" then o[k] = {__c = {math.floor(v.R * 255 + 0.5), math.floor(v.G * 255 + 0.5), math.floor(v.B * 255 + 0.5)}} end
+    end
     return o
 end
+X.AdminMsgs = {}
 local R -- state rhythm (di-define di bawah)
 function X.cfgData()
     return {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), R = R and flat(R) or nil, H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), U = X.getUI and X.getUI() or nil}
+        AIM = flat(X.AIM or {}), U = X.getUI and X.getUI() or nil, Accent = {math.floor(C.Accent.R * 255 + 0.5), math.floor(C.Accent.G * 255 + 0.5), math.floor(C.Accent.B * 255 + 0.5)}, Msgs = X.AdminMsgs}
 end
 local function saveCfg(silent)
     if not writefile then if silent ~= true then notify("writefile tidak support") end return end
@@ -2892,13 +2915,21 @@ local function loadCfg(silent)
     if not (readfile and isfile and isfile(CFG_FILE)) then if silent ~= true then notify("Config belum ada") end return false end
     local ok, data = pcall(function() return X.HttpService:JSONDecode(readfile(CFG_FILE)) end)
     if not ok or type(data) ~= "table" then if silent ~= true then notify("Config rusak") end return false end
-    local function apply(dst, src) if src and dst then for k, v in pairs(src) do if dst[k] ~= nil and type(dst[k]) == type(v) then dst[k] = v end end end end
+    local function apply(dst, src)
+        if not (src and dst) then return end
+        for k, v in pairs(src) do
+            if typeof(dst[k]) == "Color3" and type(v) == "table" and type(v.__c) == "table" then dst[k] = Color3.fromRGB(v.__c[1] or 255, v.__c[2] or 255, v.__c[3] or 255)
+            elseif dst[k] ~= nil and type(dst[k]) == type(v) then dst[k] = v end
+        end
+    end
     apply(G, data.G) apply(M, data.M) apply(S.Player, data.Player) apply(S.NPC, data.NPC) apply(S.Car, data.Car) apply(R, data.R) apply(HLP, data.H) apply(HK, data.K)
     apply(X.AIM, data.AIM)
     X.AIM.On = false -- auto aim jangan nyala sendiri
     npcKw = parseKw(G.NpcKeywords) rebuildTagKw() evKw = parseKw(HLP.EvKw)
     for _, c in ipairs({S.Player, S.NPC, S.Car}) do pcall(function() X.applyStyle(c) end) end
     X.pendingUI = data.U
+    if type(data.Accent) == "table" and data.Accent[1] then X.pendingAccent = Color3.fromRGB(data.Accent[1], data.Accent[2] or 0, data.Accent[3] or 0) end
+    if type(data.Msgs) == "table" then X.AdminMsgs = data.Msgs end
     if silent ~= true then notify("Config dimuat (ganti tab buat refresh tampilan)") end
     return true
 end
@@ -3138,25 +3169,44 @@ end
 --// TP aman: minta streaming area tujuan, pakai tanah asli (atau posisi data kalau exact), tahan di tempat sampai tanah ke-load
 function X.tpTo(pos, exact)
     local r = myRoot()
-    if not r then return false end
-    if Workspace.StreamingEnabled then task.spawn(function() pcall(function() LP:RequestStreamAroundAsync(pos, 2.5) end) end) end -- stream jalan di belakang, TP tidak menunggu
-    local target = pos
-    if not exact then
-        local g = X.rayGround(pos.X, pos.Z)
-        if g then target = g end
-    end
+    if not r then notify("Karakter belum siap") return false end
+    if typeof(pos) ~= "Vector3" then notify("Posisi tidak valid") return false end
+    if Workspace.StreamingEnabled then task.spawn(function() pcall(function() LP:RequestStreamAroundAsync(pos, 3) end) end) end
     local seated = X.myCar() ~= nil
-    if not tpPos(target) then return false end
-    if Workspace.StreamingEnabled and not seated then
+    local function best()
+        local g = X.rayGround(pos.X, pos.Z)
+        if g then return g, true end
+        return pos, false
+    end
+    local t0, ok0 = best()
+    local up = t0 + Vector3.new(0, ok0 and 3 or 6, 0)
+    local done = false
+    local okc = pcall(function()
+        if seated then tpPos(t0) else r.AssemblyLinearVelocity = Vector3.zero r.CFrame = CFrame.new(up) end
+    end)
+    if not okc then notify("TP gagal (karakter)") return false end
+    if not seated then
+        -- tahan di posisi sampai tanah ke-load (maks 6 dtk), lalu turunkan ke tanah asli
         task.spawn(function()
             local hrp = myRoot()
             if not hrp then return end
             pcall(function() hrp.Anchored = true end)
-            for _ = 1, 30 do
-                if X.rayGround(target.X, target.Z) then break end
+            local gt
+            for _ = 1, 60 do
+                hrp = myRoot()
+                if not hrp then return end
+                local g = X.rayGround(pos.X, pos.Z)
+                if g then gt = g break end
+                pcall(function() hrp.CFrame = CFrame.new(up) end)
                 task.wait(0.1)
             end
-            pcall(function() hrp.Anchored = false end)
+            hrp = myRoot()
+            if not hrp then return end
+            pcall(function()
+                hrp.CFrame = CFrame.new((gt or pos) + Vector3.new(0, 3, 0))
+                hrp.AssemblyLinearVelocity = Vector3.zero
+                hrp.Anchored = false
+            end)
         end)
     end
     return true
@@ -3719,6 +3769,109 @@ function X.buildIncidents(T)
         end
     end)
 end
+--// ===== NAMA NPC SESUAI KTP =====
+--// Urutan: (1) nama hasil BACA KARTU ID asli (UI IdCard / CitationPed) -> disimpan per NPC + per CivSeed,
+--//         (2) atribut / value nama di model, (3) ProximityPrompt / BillboardGui di model,
+--//         (4) cadangan: nama manusia yang dibuat stabil dari CivSeed (sama terus untuk NPC yang sama).
+X.ktpSeed, X.ktpLog = {}, {}
+X.FIRST = {"James", "Maria", "Carlos", "Linda", "Michael", "Sofia", "David", "Ana", "Robert", "Elena", "Luis", "Karen", "Daniel", "Isabel", "Kevin",
+    "Laura", "Jorge", "Nicole", "Brian", "Camila", "Marcus", "Jasmine", "Tyler", "Valeria", "Andre", "Hannah", "Victor", "Grace", "Omar", "Rachel",
+    "Eric", "Diana", "Samuel", "Monica", "Anthony", "Teresa", "Nathan", "Gloria", "Derek", "Alicia"}
+X.LAST = {"Smith", "Garcia", "Johnson", "Martinez", "Brown", "Rodriguez", "Davis", "Lopez", "Wilson", "Hernandez", "Miller", "Gonzalez", "Moore", "Perez",
+    "Taylor", "Sanchez", "Anderson", "Ramirez", "Thomas", "Torres", "Jackson", "Flores", "White", "Rivera", "Harris", "Gomez", "Clark", "Diaz", "Lewis",
+    "Morales", "Walker", "Cruz", "Hall", "Reyes", "Allen", "Ortiz", "Young", "Castro", "King", "Vargas"}
+X.NOT_NAME = {npc = true, townsperson = true, civilian = true, model = true, rig = true, none = true, name = true, unknown = true}
+function X.seedOf(m)
+    for _, k in ipairs({"CivSeed", "PresenceSeed", "Seed"}) do
+        local v = m:GetAttribute(k)
+        if v ~= nil then return tostring(v) end
+    end
+end
+function X.genName(m)
+    local s = X.seedOf(m) or m:GetFullName()
+    local h = 7
+    for i = 1, #s do h = (h * 31 + s:byte(i)) % 2147483629 end
+    local f = X.FIRST[h % #X.FIRST + 1]
+    local l = X.LAST[math.floor(h / #X.FIRST) % #X.LAST + 1]
+    return f .. " " .. l
+end
+function X.okName(s)
+    if type(s) ~= "string" then return false end
+    s = s:gsub("<[^>]+>", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if #s < 3 or #s > 40 or X.NOT_NAME[s:lower()] then return false end
+    return s:find("%a") ~= nil and not s:find("^%u?%l*_") and not s:find("%d%d")
+end
+function X.npcId(m, e, pname)
+    if e.ktp then return e.ktp end
+    local seed = X.seedOf(m)
+    if seed and X.ktpSeed[seed] then e.ktp = X.ktpSeed[seed] return e.ktp end
+    if X.inK9(m) then return "K9 " .. (m.Name:gsub("^K9_", "")) end
+    if pname and X.okName(pname) and pname ~= m.Name then e.ktp = pname return pname end
+    if e.idChecked == nil or tick() - e.idChecked > 5 then
+        e.idChecked = tick()
+        local found
+        for k, v in pairs(m:GetAttributes()) do
+            local kl = tostring(k):lower()
+            if type(v) == "string" and kl:find("name", 1, true) and not (kl:find("anim") or kl:find("kit") or kl:find("prop") or kl:find("scene") or kl:find("role") or kl:find("group")) and X.okName(v) then found = v break end
+        end
+        if not found then
+            for _, c in ipairs(m:GetChildren()) do
+                if c:IsA("StringValue") and c.Name:lower():find("name", 1, true) and X.okName(c.Value) then found = c.Value break end
+            end
+        end
+        if not found then
+            local pp = m:FindFirstChildWhichIsA("ProximityPrompt", true)
+            if pp and X.okName(pp.ObjectText) and pp.ObjectText ~= m.Name then found = pp.ObjectText end
+        end
+        if found then e.ktp = found return found end
+    end
+    e.gen = e.gen or X.genName(m)
+    return e.gen
+end
+--// dengar kartu ID yang dibuka di UI (IdCard / CitationPed): nama di kartu = nama KTP NPC terdekat
+function X.ktpLearn(text)
+    text = tostring(text or ""):gsub("<[^>]+>", ""):gsub("^%s*[Nn][Aa][Mm][Ee]%s*:%s*", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if not X.okName(text) then return end
+    local r = myRoot()
+    if not r then return end
+    local best, bd, bm
+    for m, e in pairs(Ents) do
+        if e.kind == "NPC" and m.Parent then
+            local ok, cf = pcall(m.GetPivot, m)
+            if ok then
+                local d = (cf.Position - r.Position).Magnitude
+                if d < 22 and (not bd or d < bd) then best, bd, bm = e, d, m end
+            end
+        end
+    end
+    if best then
+        best.ktp = text
+        local sd = X.seedOf(bm)
+        if sd then X.ktpSeed[sd] = text end
+        table.insert(X.ktpLog, 1, text)
+        if #X.ktpLog > 20 then table.remove(X.ktpLog) end
+    end
+end
+function X.hookKtp()
+    local pg = LP:WaitForChild("PlayerGui")
+    local function inCard(o)
+        local p = o.Parent
+        while p and p ~= pg do
+            local n = p.Name:lower()
+            if n:find("idcard", 1, true) or n:find("citationped", 1, true) then return true end
+            p = p.Parent
+        end
+        return false
+    end
+    local function watch(o)
+        if o:IsA("TextLabel") and o.Name == "Name" and inCard(o) then
+            conn(o:GetPropertyChangedSignal("Text"), function() pcall(X.ktpLearn, o.Text) end)
+            pcall(X.ktpLearn, o.Text)
+        end
+    end
+    for _, o in ipairs(pg:GetDescendants()) do pcall(watch, o) end
+    conn(pg.DescendantAdded, function(o) task.defer(function() pcall(watch, o) end) end)
+end
 --// Auto Aim ke target yg lagi dikejar: mobil dgn pursuit aktif, NPC yg lari (kabur) / panik / lawan
 X.AIM = {On = false, Range = 250, Smooth = 0.4, Part = "Head", Hold = false, Mode = "Pursuit/BOLO", FOV = 180, ShowFOV = true}
 function X.aimPoint(m, e)
@@ -3938,7 +4091,7 @@ function X.dumpGui()
 end
 local function buildHelper()
     local token = modToken
-    local T = Win.AddTab("Helper", "helper", 5, "game")
+    local T = Win.AddTab("Patrol", "loc", 2, "game", true)
     T:Section("Barang Bukti")
     T:Toggle("Evidence ESP", HLP, "Evidence", function(on) if on then task.spawn(scan) end end)
     T:Slider("Jarak bukti (studs)", HLP, "EvMax", 50, 800, 10)
@@ -3978,12 +4131,12 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     X.STRICT = true
     for m, e in pairs(Ents) do removeEnt(m) end -- buang entity hasil deteksi profil lain, scan ulang pakai aturan persis
     G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = true S.Car.Enabled = true
-    buildCharTab(Win.AddTab("Player", "player", 1, "game"), S.Player, "Player ESP")
-    local tn = Win.AddTab("NPC", "npc", 2, "game")
+    buildCharTab(Win.AddTab("ESP", "player", 1, "game", true), S.Player, "Player ESP")
+    local tn = Win.AddTab("ESP", "player", 1, "game", true)
     buildCharTab(tn, S.NPC, "NPC ESP", true)
     tn:Button("DEBUG NPC (copy hasil)", debugNPC)
     tn:Note("NPC di map ini model 'Townsperson' tanpa Humanoid (jadi gak ada health bar). Status (BORGOL/MENYERAH/KENA TEMBAK dll) dibaca dari animasi yang lagi main. Scan NPC + mobil jalan OTOMATIS (atur di Settings). Kalau StreamingEnabled=true, NPC jauh belum ada di client.", 76)
-    local tc = Win.AddTab("Car", "car", 3, "game")
+    local tc = Win.AddTab("ESP", "player", 1, "game", true)
     tc:Section("Car ESP")
     tc:Toggle("Enabled", S.Car, "Enabled")
     tc:Segment("Gaya ESP (pilih satu)", S.Car, "Style", {"Biasa", "Modern", "Holo"}, function() X.applyStyle(S.Car) end)
@@ -4002,9 +4155,9 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     tc:Button("LOG TRAFFIC STOP / PURSUIT (copy)", X.dumpStop)
     tc:Note("Status mobil (CURIAN / EXPIRED / SUSPEND / WARRANT / TANPA ASURANSI) dibaca dari atribut mobil + event Traffic.StopLive/StopEvent/Pursuit.", 60)
     X.hookRemotes()
+    X.buildIncidents(Win.AddTab("Patrol", "loc", 2, "game", true))
+    buildTeleport(Win.AddTab("Patrol", "loc", 2, "game", true))
     buildHelper()
-    buildTeleport(Win.AddTab("Teleport", "teleport", 4, "game"))
-    X.buildIncidents(Win.AddTab("Lokasi", "loc", 6, "game"))
     task.spawn(scan)
 end}
 
@@ -4012,11 +4165,11 @@ end}
 PROFILES.universal = {name = "Universal", match = {}, ids = {}, build = function()
     X.STRICT = false
     G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = false S.Car.Enabled = false
-    buildCharTab(Win.AddTab("Player", "player", 1, "game"), S.Player, "Player ESP")
-    local tn = Win.AddTab("NPC", "npc", 2, "game")
+    buildCharTab(Win.AddTab("ESP", "player", 1, "game", true), S.Player, "Player ESP")
+    local tn = Win.AddTab("ESP", "player", 1, "game", true)
     buildCharTab(tn, S.NPC, "NPC ESP", true)
-    buildTeleport(Win.AddTab("Teleport", "teleport", 4, "game"))
-    X.buildIncidents(Win.AddTab("Lokasi", "loc", 6, "game"))
+    X.buildIncidents(Win.AddTab("Patrol", "loc", 2, "game", true))
+    buildTeleport(Win.AddTab("Patrol", "loc", 2, "game", true))
 end}
 --// ---- PROFIL: Rhythm System V3 ----
 R = {Enabled = false, Input = "Auto", Lanes = 0, Keys = "", Preset = "Perfect", PerfectPct = 100, GreatPct = 0, GoodPct = 0,
@@ -4444,7 +4597,7 @@ loadProfile = function(p)
     X.profileName = p.name
     subLabel.Text = p.name
     p.build()
-    for _, n in ipairs({"Visual", "Fly"}) do
+    for _, n in ipairs({"Hack"}) do
         if Win.tabs[n] then Win.tabs[n].btn.Visible = p ~= PROFILES.rhythm end
     end
     for _, o in ipairs({"Home"}) do if Win.tabs[o] then Win.Select(o) break end end
@@ -4472,7 +4625,33 @@ do
     local pHome = Win.AddTab("Home", "home", 0)
     pHome:Section("Selamat Datang")
     userCard(pHome, 40)
-    pHome:Note("Tap island di atas layar buat info cepat. Tab di kiri: Player / NPC / Car = ESP, Helper = bukti + BOLO + aim, Lokasi = TP kejadian.", 52)
+    pHome:Note("Tap island di atas layar buat info cepat. Menu kiri: ESP = Player/NPC/Car, Patrol = kejadian + TP + bukti/BOLO/aim, Hack = radar/fly/speed, Akun = server + profil, Setelan = tema + simpan.", 52)
+    pHome:Section("Pesan Dev")
+    local msgList = pHome:List()
+    function X.adminRefresh()
+        for _, c in ipairs(msgList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        local n = 0
+        for i, m in ipairs(X.AdminMsgs or {}) do
+            n = n + 1
+            local f = make("Frame", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = i}, msgList)
+            make("Frame", {Size = UDim2.fromOffset(2, 30), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, f)
+            make("TextLabel", {Size = UDim2.new(1, -12, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1, Text = tostring(m), TextWrapped = true,
+                Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = C.Text, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Center}, f)
+        end
+        if n == 0 then
+            local f = make("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1}, msgList)
+            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "(belum ada pesan dari dev)", Font = Enum.Font.Gotham, TextSize = 10,
+                TextColor3 = C.Dim, TextXAlignment = LEFT}, f)
+        end
+    end
+    function X.adminMsg(text)
+        X.AdminMsgs = X.AdminMsgs or {}
+        table.insert(X.AdminMsgs, 1, os.date("%H:%M") .. "  " .. tostring(text))
+        while #X.AdminMsgs > 6 do table.remove(X.AdminMsgs) end
+        X.adminRefresh()
+    end
+    X.adminRefresh()
+    pHome:Button("HAPUS PESAN", function() X.AdminMsgs = {} X.adminRefresh() end)
     pHome:Section("Quick Toggle")
     pHome:Toggle("ESP (master)", G, "Enabled")
     pHome:Toggle("Radar", M, "Radar")
@@ -4500,7 +4679,7 @@ do
     pHome:Button("COPY PLACE ID", function() copy(tostring(game.PlaceId)) end)
 
     ---------------------------------------------------------------- VISUAL / FLY / MISC
-    local pVis = Win.AddTab("Visual", "visual", 20)
+    local pVis = Win.AddTab("Hack", "visual", 20, nil, true)
     pVis:Section("Radar")
     pVis:Toggle("Radar", M, "Radar")
     pVis:Slider("Ukuran radar", M, "RadarSize", 80, 300, 5)
@@ -4526,14 +4705,14 @@ do
     pVis:Slider("Time of Day", M, "TimeValue", 0, 24, 0.5)
     pVis:Toggle("Unlimited Zoom", M, "UnlimitedZoom", function(on) if not on then LP.CameraMaxZoomDistance = X.origZoom end end)
 
-    local pFly = Win.AddTab("Fly", "fly", 21)
+    local pFly = Win.AddTab("Hack", "visual", 20, nil, true)
     pFly:Section("Fly Hack")
     pFly:Toggle("Enable Fly", M, "Fly", function(on) notify(on and "Fly ON (tombol UP/DN muncul)" or "Fly OFF") end)
     pFly:Slider("Fly Speed", M, "FlySpeed", 20, 250, 1)
     pFly:Toggle("Noclip", M, "Noclip")
     pFly:Note("Joystick = arah terbang. Tombol UP/DN di kanan layar = naik/turun. PC: E/Space naik, Q/Shift turun.", 44)
 
-    local pMisc = Win.AddTab("Misc", "misc", 22)
+    local pMisc = Win.AddTab("Hack", "visual", 20, nil, true)
     pMisc:Section("Movement")
     pMisc:Toggle("Speed Hack", M, "Speed")
     pMisc:Segment("Metode Speed", M, "SpeedMode", {"CFrame", "Velocity", "WalkSpeed"})
@@ -4553,7 +4732,7 @@ do
     pMisc:Button("SERVER HOP", function() notify("Mencari server...") pcall(function() X.TeleportService:Teleport(game.PlaceId, LP) end) end)
 
     ---------------------------------------------------------------- SERVER
-    local pSrv = Win.AddTab("Server", "game", 23)
+    local pSrv = Win.AddTab("Akun", "profile", 23, nil, true)
     pSrv:Section("Info Server")
     local card = pSrv:Raw(56)
     local gicon = make("ImageLabel", {Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(0, 4), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
@@ -4599,7 +4778,7 @@ do
     end)
 
     ---------------------------------------------------------------- PROFILE
-    local pPro = Win.AddTab("Profile", "profile", 24)
+    local pPro = Win.AddTab("Akun", "profile", 23, nil, true)
     pPro:Section("Akun")
     userCard(pPro, 48)
     local pName, pUser, pId, pAge, pTeam = pPro:Info("Display name"), pPro:Info("Username"), pPro:Info("User ID"), pPro:Info("Umur akun"), pPro:Info("Team")
@@ -4615,28 +4794,7 @@ do
     X.maxThreat = 0
 
     ---------------------------------------------------------------- SETTINGS
-    ---------------------------------------------------------------- PESAN ADMIN
-    X.inbox = X.inbox or {}
-    local pMsg = Win.AddTab("Pesan", "config", 26)
-    pMsg:Section("Pesan dari admin")
-    pMsg:Note("Pesan dari admin muncul sebagai notifikasi dan tersimpan di sini selama script berjalan.", 28)
-    local msgList = pMsg:List()
-    X.inboxRender = function()
-        for _, c in ipairs(msgList:GetChildren()) do if c:IsA("TextLabel") then c:Destroy() end end
-        if #X.inbox == 0 then
-            make("TextLabel", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Text = "Belum ada pesan.", Font = Enum.Font.Gotham,
-                TextSize = 11, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 0}, msgList)
-            return
-        end
-        for i, m in ipairs(X.inbox) do
-            make("TextLabel", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextWrapped = true,
-                Text = os.date("%H:%M", m.t) .. "  [" .. m.who .. "]  " .. m.text, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.Text,
-                TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = i}, msgList)
-        end
-    end
-    X.inboxRender()
-
-    local pSet = Win.AddTab("Settings", "config", 25)
+    local pSet = Win.AddTab("Setelan", "config", 25, nil, true)
     pSet:Section("Antarmuka")
     pSet:Slider("UI Scale", M, "UIScale", 0.6, 1.5, 0.05, function(v) mscale.Scale = v end)
     pSet:Toggle("Dynamic Island", M, "Island", function(on) X.islandSet(on) end)
@@ -4780,12 +4938,12 @@ task.spawn(function()
         task.wait(4)
     end
 end)
+task.spawn(function() pcall(X.hookKtp) end)
 --// ===== DRAXX TELEMETRY -> PANEL =====
 X.TELE = {
     url = "https://bot-gist-manager.amirnendra001.workers.dev", -- alamat Worker (sama dengan yang tampil di tab Roblox panel)
     key = "",                                      -- isi sama persis dengan secret TELE_KEY di Cloudflare (kosongkan kalau tidak dipakai)
     debug = false,                                 -- tampilkan notif hasil kirim (ubah ke false kalau sudah beres)
-    version = "6.4",                               -- samakan dengan kolom Versi saat Publikasikan di panel
     every = 20,                                    -- detik antar heartbeat
     session = X.HttpService:GenerateGUID(false),
 }
@@ -4814,8 +4972,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = X.TELE.version,
-        cap = "cmd1",
+        version = "6.8",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -4849,54 +5006,31 @@ function X.teleSend(event)
     end)
 end
 
--- riwayat pesan admin (tampil di tab Pesan) + notifikasi
-X.inbox = X.inbox or {}
-function X.teleMsg(text, who)
-    table.insert(X.inbox, 1, {t = os.time(), text = tostring(text), who = who or "Admin"})
-    if #X.inbox > 30 then table.remove(X.inbox) end
-    if X.inboxRender then pcall(X.inboxRender) end
-    pcall(notify, "[" .. (who or "Admin") .. "] " .. tostring(text))
-    pcall(function()
-        game:GetService("StarterGui"):SetCore("SendNotification", {Title = who or "Pesan dari admin", Text = tostring(text), Duration = 10})
-    end)
-end
-
-function X.teleOff(name)
-    if name == "ESP" then G.Enabled = false
-    elseif name == "AIM" then if X.AIM then X.AIM.On = false end
-    elseif M[name] ~= nil then M[name] = false end
-end
-
--- jalankan balasan panel: blokir, kunci, pesan, perintah, fitur global, pengumuman, versi
+-- jalankan perintah dari panel (pesan, matikan fitur, rejoin, unload, blokir)
 function X.teleHandle(data)
     if data.blocked then
-        X.teleMsg(data.reason and data.reason ~= "" and ("Akses diblokir: " .. data.reason) or "Akses diblokir oleh admin", "Admin")
-        task.wait(1.5)
+        pcall(notify, "Akses diblokir oleh admin")
+        task.wait(1)
         if unload then unload() end
         return
-    end
-    for name, allowed in pairs(data.flags or {}) do
-        if allowed == false then X.teleOff(name) end
-    end
-    if data.motd and data.motd ~= "" then X.teleMsg(data.motd, "Pengumuman") end
-    if data.latest and data.latest ~= "" and data.latest ~= X.TELE.version and X.updSeen ~= data.latest then
-        X.updSeen = data.latest
-        pcall(notify, "Update script tersedia: v" .. data.latest .. ". Jalankan ulang loadstring.")
     end
     for _, c in ipairs(data.cmds or {}) do
         local t, a = c.type, tostring(c.arg or "")
         if t == "notice" then
-            X.teleMsg(a, "Admin")
+            pcall(notify, "[Admin] " .. a)
+            pcall(X.adminMsg, a)
         elseif t == "feature_off" then
-            X.teleOff(a)
+            if a == "ESP" then G.Enabled = false
+            elseif a == "AIM" then if X.AIM then X.AIM.On = false end
+            elseif M[a] ~= nil then M[a] = false end
             pcall(notify, "Admin mematikan fitur " .. a)
         elseif t == "rejoin" then
             pcall(notify, "Admin meminta rejoin")
             task.wait(1.5)
             pcall(function() X.TeleportService:Teleport(game.PlaceId, LP) end)
         elseif t == "unload" then
-            X.teleMsg(a == "blocked" and "Akses diblokir oleh admin" or "Script dihentikan oleh admin", "Admin")
-            task.wait(1.5)
+            pcall(notify, "Script dihentikan oleh admin")
+            task.wait(1)
             if unload then unload() end
             return
         end
@@ -4915,8 +5049,9 @@ task.spawn(function()
     local loaded = pcall(loadCfg, true) -- setelan terakhir dimuat otomatis SEBELUM menu dibangun
     local p = detectProfile()
     loadProfile(p)
+    if X.pendingAccent then pcall(setAccent, X.pendingAccent) end
     if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
-    notify("DRAXX v6.2 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
+    notify("DRAXX v6.8 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
     -- auto-save: tiap 4 detik, hanya nulis kalau ada yang berubah
     while running do
         task.wait(4)
