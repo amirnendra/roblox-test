@@ -75,7 +75,7 @@ S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {Island = true, IslandAuto = false, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -231,7 +231,7 @@ do
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
     make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
         Font = Enum.Font.GothamBlack, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v6.9",
+    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v7.0",
         Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
     reg(function(c) ver.TextColor3 = c end)
     subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
@@ -329,7 +329,8 @@ do
     local pg3 = make("Frame", {Size = UDim2.new(1, 0, 1, -22), Position = UDim2.fromOffset(0, 22), BackgroundTransparency = 1, Visible = false, ZIndex = 2}, eL)
     local pg4 = make("Frame", {Size = UDim2.new(1, 0, 1, -22), Position = UDim2.fromOffset(0, 22), BackgroundTransparency = 1, Visible = false, ZIndex = 2}, eL)
     local pg5 = make("Frame", {Size = UDim2.new(1, 0, 1, -22), Position = UDim2.fromOffset(0, 22), BackgroundTransparency = 1, Visible = false, ZIndex = 2}, eL)
-    local pgs = {pg1, pg2, pg3, pg4, pg5}
+    local pg6 = make("Frame", {Size = UDim2.new(1, 0, 1, -22), Position = UDim2.fromOffset(0, 22), BackgroundTransparency = 1, Visible = false, ZIndex = 2}, eL)
+    local pgs = {pg1, pg2, pg3, pg4, pg5, pg6}
     local ptab = {}
     local function smallBtn(parent, text, x, y, w, cb)
         local b = make("TextButton", {Size = UDim2.fromOffset(w, 20), Position = UDim2.fromOffset(x, y), BackgroundColor3 = Color3.fromRGB(30, 30, 33), Text = text,
@@ -348,9 +349,9 @@ do
         for k, t in ipairs(ptab) do t.b.TextColor3 = k == n and C.Accent or C.Dim t.st.Color = k == n and C.Accent or C.Border end
         if X.uiTick then X.uiTick() end
     end
-    for k, nm in ipairs({"INFO", "CALL", "UNIT", "ALAT", "ESP"}) do
-        local b, bs = smallBtn(eL, nm, 12 + (k - 1) * 62, 0, 58, function() setPage(k) end)
-        b.Size = UDim2.fromOffset(58, 18)
+    for k, nm in ipairs({"INFO", "CALL", "UNIT", "ALAT", "ESP", "AKSI"}) do
+        local b, bs = smallBtn(eL, nm, 10 + (k - 1) * 51, 0, 48, function() setPage(k) end)
+        b.Size = UDim2.fromOffset(48, 18)
         ptab[k] = {b = b, st = bs}
     end
     setPage(1)
@@ -413,6 +414,24 @@ do
     styleBtn.Size = UDim2.fromOffset(72, 22)
     eTog("FULLBRIGHT", X4(2), 54, {{M, "Fullbright"}}, function(on) if not on then X.restoreLighting() end end)
     eTog("NO FOG", X4(3), 54, {{M, "NoFog"}}, function(on) if not on then X.restoreLighting() end end)
+    -- halaman AKSI: god mode, tembus dinding, auto taser, ambil objek, spectator bebas
+    local abtn = {}
+    local function aBtn(text, x, y, getOn, cb)
+        local b, bs = smallBtn(pg6, text, x, y, 72, cb)
+        b.Size = UDim2.fromOffset(72, 22)
+        abtn[#abtn + 1] = {b = b, st = bs, get = getOn}
+    end
+    local AKo = function(k) return function() return X.AK and X.AK[k] end end
+    aBtn("GOD MODE", X4(1), 2, AKo("God"), function() X.AK.God = not X.AK.God notify(X.AK.God and "God Mode ON" or "God Mode OFF") end)
+    aBtn("TEMBUS", X4(2), 2, AKo("Wall"), function() X.AK.Wall = not X.AK.Wall notify(X.AK.Wall and "Tembus dinding ON" or "Tembus dinding OFF") end)
+    aBtn("AUTO TASER", X4(3), 2, AKo("Taser"), function() X.AK.Taser = not X.AK.Taser notify(X.AK.Taser and "Auto taser ON" or "Auto taser OFF") end)
+    aBtn("AMBIL OBJ", X4(4), 2, function() return X.grab ~= nil end, function() X.grabToggle() end)
+    aBtn("SPEC CALL", X4(1), 28, function() return X.SP and X.SP.on and X.SP.label ~= nil end, function() if X.SP.on then X.specStop() else X.specNearestInc() end end)
+    aBtn("SPEC UNIT", X4(2), 28, nil, function() X.specNearestUnit() end)
+    aBtn("OBJ BALIK", X4(3), 28, nil, function() X.grabRestore() end)
+    aBtn("STOP SPEC", X4(4), 28, nil, function() X.specStop() end)
+    local aInfo = islLbl(pg6, 14, 58, 290, 9, C.Dim)
+    local aInfo2 = islLbl(pg6, 14, 74, 290, 9, C.Dim)
     -- halaman ALAT: speedometer, kompas, koordinat + toggle cepat
     local a1, a2 = islLbl(pg4, 14, 2, 140, 13, Color3.new(1, 1, 1)), islLbl(pg4, 160, 2, 150, 13, Color3.new(1, 1, 1))
     local a3 = islLbl(pg4, 14, 22, 290, 9, C.Dim)
@@ -510,11 +529,32 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 6.9    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 7.0    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
-        nameL.Text = X.cut((gi and gi.Name) or "DRAXX", 20)
+        do
+            local tg = {}
+            local A = X.AK
+            if A then
+                if A.God then tg[#tg + 1] = "GOD" end
+                if A.Wall then tg[#tg + 1] = "WALL" end
+                if A.Taser then tg[#tg + 1] = "TASER" end
+            end
+            if X.grab then tg[#tg + 1] = "GRAB" end
+            if X.SP and X.SP.on then tg[#tg + 1] = "SPEC" end
+            nameL.Text = #tg > 0 and table.concat(tg, " ") or X.cut((gi and gi.Name) or "DRAXX", 20)
+        end
+        do -- island muncul sendiri kalau ada call baru
+            local niNow = X.Inc and #X.Inc.list or 0
+            local prev = X.islNi
+            X.islNi = niNow
+            if prev and niNow > prev and M.IslandPop ~= false and M.Island ~= false and os.clock() - (X.t0 or 0) > 20 then
+                X.islPop = tick()
+                setPage(2) setExpanded(true) idleAt = tick()
+            end
+            if X.islPop and expanded and tick() - X.islPop > 9 and idleAt <= X.islPop + 0.5 then X.islPop = nil setExpanded(false) return end
+        end
         if X.floatDot then X.floatDot.BackgroundColor3 = n > 0 and Color3.fromRGB(255, 70, 70) or C.Accent end
         if n > 0 then
             rightL.Text = n .. " ALERT" rightL.TextColor3 = Color3.fromRGB(255, 70, 70) idot.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
@@ -579,6 +619,14 @@ do
                 u4.Text = string.format("TERDEKAT  %s [%s]  %dm", X.cut(nu.DisplayName, 14), tm.full, math.floor((nu.Character.HumanoidRootPart.Position - rr.Position).Magnitude))
             else u4.Text = "TERDEKAT  -" end
             bkL.Text = nb > 0 and (nb .. " UNIT MINTA BACKUP") or ""
+        elseif page == 6 then
+            for _, t in ipairs(abtn) do
+                local on = t.get and t.get()
+                t.b.TextColor3 = on and C.Accent or C.Dim
+                t.st.Color = on and C.Accent or C.Border
+            end
+            aInfo.Text = X.grab and ("OBJEK: " .. X.cut(X.grab.name, 28)) or "OBJEK: arahkan crosshair lalu AMBIL OBJ"
+            aInfo2.Text = (X.SP and X.SP.on) and ("SPEC: " .. X.cut(X.SP.label or "-", 28) .. " (karakter tetap)") or "SPEC: mati"
         elseif page == 5 then
             for _, t in ipairs(etog) do
                 local on = t.t[1][t.t[2]]
@@ -2944,7 +2992,7 @@ X.AdminMsgs = {}
 local R -- state rhythm (di-define di bawah)
 function X.cfgData()
     return {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), R = R and flat(R) or nil, H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), U = X.getUI and X.getUI() or nil, Accent = {math.floor(C.Accent.R * 255 + 0.5), math.floor(C.Accent.G * 255 + 0.5), math.floor(C.Accent.B * 255 + 0.5)}, Msgs = X.AdminMsgs}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Accent = {math.floor(C.Accent.R * 255 + 0.5), math.floor(C.Accent.G * 255 + 0.5), math.floor(C.Accent.B * 255 + 0.5)}, Msgs = X.AdminMsgs}
 end
 local function saveCfg(silent)
     if not writefile then if silent ~= true then notify("writefile tidak support") end return end
@@ -2966,6 +3014,7 @@ local function loadCfg(silent)
     end
     apply(G, data.G) apply(M, data.M) apply(S.Player, data.Player) apply(S.NPC, data.NPC) apply(S.Car, data.Car) apply(R, data.R) apply(HLP, data.H) apply(HK, data.K)
     apply(X.AIM, data.AIM)
+    apply(X.AK, data.AK)
     X.AIM.On = false -- auto aim jangan nyala sendiri
     npcKw = parseKw(G.NpcKeywords) rebuildTagKw() evKw = parseKw(HLP.EvKw)
     for _, c in ipairs({S.Player, S.NPC, S.Car}) do pcall(function() X.applyStyle(c) end) end
@@ -3983,6 +4032,303 @@ function X.dumpKtp()
     copy(table.concat(out, "\n"))
     notify("Dump kartu ID di-copy (" .. #out .. " baris)")
 end
+--// ===== AKSI: God mode, Tembus dinding, Auto taser, Pindah objek, Spectator bebas =====
+--// Semua CLIENT-SIDE. God mode hanya efektif kalau damage dihitung di client; objek yang dipindah hanya terlihat di layar kamu
+--// (kecuali server memberi kamu network ownership atas part itu).
+X.AK = {God = false, Wall = false, Taser = false, TaserOnly = true, TaserClick = false, TaserRange = 120, TaserDelay = 0.6, GrabDist = 15, SpecDist = 14}
+X.wallOrig = setmetatable({}, {__mode = "k"})
+X.grab, X.SP = nil, {on = false, yaw = 0, pitch = 0.35}
+
+---------------------------------------------------------------- GOD MODE
+function X.godStep()
+    local A = X.AK
+    local ch = LP.Character
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    if not hum then return end
+    if A.God then
+        if X.godHum ~= hum then
+            X.godHum = hum
+            X.godMax = hum.MaxHealth
+            pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false) end)
+            conn(hum.HealthChanged, function()
+                if X.AK.God and hum.Parent and hum.Health < hum.MaxHealth then pcall(function() hum.Health = hum.MaxHealth end) end
+            end)
+        end
+        if hum.MaxHealth < 1e8 then pcall(function() hum.MaxHealth = 1e9 end) end
+        if hum.Health < hum.MaxHealth then pcall(function() hum.Health = hum.MaxHealth end) end
+        if not ch:FindFirstChild("DRAXXFF") then
+            local ff = Instance.new("ForceField") ff.Name = "DRAXXFF" ff.Visible = false ff.Parent = ch
+        end
+    elseif X.godHum then
+        X.godHum = nil
+        pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Dead, true) hum.MaxHealth = X.godMax or 100 hum.Health = math.min(hum.Health, X.godMax or 100) end)
+        local ff = ch:FindFirstChild("DRAXXFF")
+        if ff then ff:Destroy() end
+    end
+end
+
+---------------------------------------------------------------- TEMBUS DINDING
+function X.wallStep(dt)
+    local A = X.AK
+    local ch = LP.Character
+    if A.Wall and ch then
+        for _, p in ipairs(ch:GetDescendants()) do
+            if p:IsA("BasePart") and p.CanCollide then X.wallOrig[p] = true p.CanCollide = false end
+        end
+        local now = tick()
+        local car = X.myCar()
+        if car and (not X.wallCarT or now - X.wallCarT > 0.25) then
+            X.wallCarT = now
+            for _, p in ipairs(car:GetDescendants()) do
+                if p:IsA("BasePart") and p.CanCollide then X.wallOrig[p] = true p.CanCollide = false end
+            end
+        end
+        -- jangan jatuh menembus lantai: kalau ada tanah <3.6 studs di bawah, tahan kecepatan jatuh
+        local root = ch:FindFirstChild("HumanoidRootPart")
+        local hum = ch:FindFirstChildOfClass("Humanoid")
+        if root and hum and not M.Fly and not car then
+            local rp = X.wallRP
+            if not rp then rp = RaycastParams.new() rp.FilterType = Enum.RaycastFilterType.Exclude X.wallRP = rp end
+            rp.FilterDescendantsInstances = {ch, Camera}
+            local res = Workspace:Raycast(root.Position, Vector3.new(0, -3.6, 0), rp)
+            if res and root.AssemblyLinearVelocity.Y < 0 then
+                local v = root.AssemblyLinearVelocity
+                root.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
+            end
+        end
+        X.wallWas = true
+    elseif X.wallWas then
+        X.wallWas = false
+        for p in pairs(X.wallOrig) do
+            if p.Parent then p.CanCollide = true end
+            X.wallOrig[p] = nil
+        end
+    end
+end
+
+---------------------------------------------------------------- AUTO TASER
+--// Tembak (tool:Activate) otomatis begitu crosshair tepat di NPC. Cuma kalau pegang taser (bisa dimatikan), NPC yang belum diborgol.
+function X.crossHit(range)
+    local vp = Camera.ViewportSize
+    local ray = Camera:ViewportPointToRay(vp.X / 2, vp.Y / 2)
+    local rp = X.crossRP
+    if not rp then rp = RaycastParams.new() rp.FilterType = Enum.RaycastFilterType.Exclude X.crossRP = rp end
+    rp.FilterDescendantsInstances = {LP.Character, Camera}
+    return Workspace:Raycast(ray.Origin, ray.Direction * range, rp)
+end
+function X.taserStep()
+    local A = X.AK
+    if not A.Taser then return end
+    local now = tick()
+    if now - (X.taserT or 0) < A.TaserDelay then return end
+    local ch = LP.Character
+    local tool = ch and ch:FindFirstChildOfClass("Tool")
+    if not tool then return end
+    if A.TaserOnly then
+        local n = tool.Name:lower()
+        if not (n:find("taser", 1, true) or n:find("stun", 1, true) or n:find("x26", 1, true) or n:find("x2", 1, true)) then return end
+    end
+    local res = X.crossHit(A.TaserRange)
+    if not res then return end
+    local p, hit = res.Instance, nil
+    while p and p ~= Workspace do
+        local e = Ents[p]
+        if e and e.kind == "NPC" then hit = e break end
+        p = p.Parent
+    end
+    if not hit then return end
+    local t = hit.tags or {}
+    if t.Arrest or t.Down then return end
+    X.taserT = now
+    pcall(function() tool:Activate() end)
+    task.delay(0.12, function() pcall(function() tool:Deactivate() end) end)
+    if A.TaserClick and X.VIM then
+        local vp = Camera.ViewportSize
+        pcall(function() X.VIM:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, true, game, 0) end)
+        task.delay(0.08, function() pcall(function() X.VIM:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, false, game, 0) end) end)
+    end
+end
+
+---------------------------------------------------------------- PINDAH OBJEK
+function X.grabTarget(part)
+    local best = part
+    local p = part.Parent
+    while p and p ~= Workspace and p:IsA("Model") do
+        if Players:GetPlayerFromCharacter(p) then return nil end
+        local ok, sz = pcall(p.GetExtentsSize, p)
+        if ok and sz.Magnitude < 70 then best = p else break end
+        p = p.Parent
+    end
+    return best
+end
+function X.grabToggle()
+    if X.grab then
+        local g = X.grab
+        for part, an in pairs(g.anch) do if part.Parent then part.Anchored = an end end
+        X.grab = nil
+        notify("Objek dilepas: " .. g.name)
+        return
+    end
+    local res = X.crossHit(250)
+    if not res or res.Instance:IsA("Terrain") then notify("Arahkan crosshair ke objek") return end
+    local part = res.Instance
+    if part.Size.Magnitude > 160 and not part.Parent:IsA("Model") then notify("Objek terlalu besar") return end
+    local obj = X.grabTarget(part)
+    if not obj then notify("Tidak bisa ambil pemain") return end
+    local anch, n = {}, 0
+    local list = obj:IsA("Model") and obj:GetDescendants() or {obj}
+    for _, d in ipairs(list) do
+        if d:IsA("BasePart") and n < 400 then n = n + 1 anch[d] = d.Anchored d.Anchored = true end
+    end
+    local cf = obj:IsA("Model") and obj:GetPivot() or obj.CFrame
+    X.grab = {obj = obj, anch = anch, orig = cf, rot = cf - cf.Position, name = obj.Name}
+    notify("Objek diambil: " .. obj.Name .. " (atur jarak di slider)")
+end
+function X.grabRestore()
+    local g = X.grab
+    if not g then notify("Belum ada objek yang dipegang") return end
+    pcall(function() if g.obj:IsA("Model") then g.obj:PivotTo(g.orig) else g.obj.CFrame = g.orig end end)
+    for part, an in pairs(g.anch) do if part.Parent then part.Anchored = an end end
+    X.grab = nil
+    notify("Objek dikembalikan: " .. g.name)
+end
+function X.grabStep()
+    local g = X.grab
+    if not g then return end
+    if not g.obj.Parent then X.grab = nil return end
+    local pos = Camera.CFrame.Position + Camera.CFrame.LookVector * X.AK.GrabDist
+    local cf = CFrame.new(pos) * g.rot
+    pcall(function() if g.obj:IsA("Model") then g.obj:PivotTo(cf) else g.obj.CFrame = cf end end)
+end
+
+---------------------------------------------------------------- SPECTATOR BEBAS (karakter tetap di tempat)
+--// Kamera dipindah ke target (pemain / posisi / objek), karakter kamu TIDAK ikut. Area target di-stream supaya kelihatan.
+function X.specPos()
+    local g = X.SP.get
+    local v = g and g()
+    if typeof(v) == "Vector3" then return v end
+    if typeof(v) == "Instance" then
+        if v:IsA("Player") then
+            local h = v.Character and v.Character:FindFirstChild("HumanoidRootPart")
+            return h and h.Position
+        end
+        return X.instPos(v)
+    end
+end
+function X.specStart(label, getter)
+    local S2 = X.SP
+    S2.get, S2.label, S2.on = getter, label, true
+    S2.yaw = 0
+    Camera = Workspace.CurrentCamera
+    Camera.CameraType = Enum.CameraType.Scriptable
+    notify("Spectator: " .. label .. " (karakter tetap di sini)")
+end
+function X.specStop()
+    local S2 = X.SP
+    if not S2.on then return end
+    S2.on, S2.get = false, nil
+    Camera = Workspace.CurrentCamera
+    Camera.CameraType = Enum.CameraType.Custom
+    local own = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+    if own then Camera.CameraSubject = own end
+    notify("Spectator berhenti")
+end
+function X.specPlayer(p)
+    if X.SP.on and X.SP.label == p.DisplayName then X.specStop() return end
+    X.specStart(p.DisplayName, function() return p end)
+end
+function X.specStep()
+    local S2 = X.SP
+    if not S2.on then return end
+    local pos = X.specPos()
+    if not pos then return end
+    Camera = Workspace.CurrentCamera
+    if Camera.CameraType ~= Enum.CameraType.Scriptable then Camera.CameraType = Enum.CameraType.Scriptable end
+    local d = X.AK.SpecDist
+    local off = Vector3.new(math.sin(S2.yaw) * math.cos(S2.pitch), math.sin(S2.pitch), math.cos(S2.yaw) * math.cos(S2.pitch)) * d
+    Camera.CFrame = CFrame.lookAt(pos + off, pos + Vector3.new(0, 2, 0))
+    if Workspace.StreamingEnabled and (not S2.streamT or tick() - S2.streamT > 2) then
+        S2.streamT = tick()
+        task.spawn(function() pcall(function() LP:RequestStreamAroundAsync(pos, 1.5) end) end)
+    end
+end
+conn(UIS.InputChanged, function(i, gp)
+    if not X.SP.on or gp then return end
+    if i.UserInputType == Enum.UserInputType.Touch or (i.UserInputType == Enum.UserInputType.MouseMovement and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)) then
+        X.SP.yaw = X.SP.yaw - i.Delta.X * 0.012
+        X.SP.pitch = math.clamp(X.SP.pitch + i.Delta.Y * 0.008, -0.2, 1.3)
+    end
+end)
+function X.specNearestInc()
+    local e = X.nearestInc()
+    if not e then notify("Belum ada kejadian terdeteksi") return end
+    X.specStart(X.cut(e.label, 22), function() return (X.incPosFast(e)) end)
+end
+function X.specNearestUnit()
+    local pl = X.nearUnit()
+    if not pl then notify("Tidak ada unit polisi") return end
+    X.specPlayer(pl)
+end
+function X.specNearestEnt(kind)
+    local r = myRoot()
+    if not r then return end
+    local bm, bd
+    for m, e in pairs(Ents) do
+        if e.kind == kind and m.Parent then
+            local ok, cf = pcall(m.GetPivot, m)
+            if ok then local d = (cf.Position - r.Position).Magnitude if d > 5 and (not bd or d < bd) then bd, bm = d, m end end
+        end
+    end
+    if not bm then notify(kind .. " tidak ketemu") return end
+    X.specStart(kind .. " " .. X.cut(bm.Name, 14), function() return bm.Parent and bm or nil end)
+end
+
+---------------------------------------------------------------- loop
+conn(RunService.Stepped, function(_, dt) pcall(X.wallStep, dt) end)
+conn(RunService.Heartbeat, function()
+    pcall(X.godStep)
+    pcall(X.taserStep)
+end)
+RunService:BindToRenderStep("DRAXXAction", Enum.RenderPriority.Camera.Value + 3, function()
+    if not running then RunService:UnbindFromRenderStep("DRAXXAction") return end
+    pcall(X.specStep)
+    pcall(X.grabStep)
+end)
+function X.actionsOff()
+    X.AK.God, X.AK.Wall, X.AK.Taser = false, false, false
+    pcall(X.godStep) pcall(X.wallStep)
+    if X.grab then pcall(X.grabToggle) end
+    pcall(X.specStop)
+end
+
+---------------------------------------------------------------- UI (tab Hack > Aksi)
+function X.buildActions(T)
+    local A = X.AK
+    T:Section("Mode Karakter")
+    T:Toggle("God Mode (darah penuh terus)", A, "God", function(on) notify(on and "God Mode ON (client-side)" or "God Mode OFF") end)
+    T:Toggle("Tembus Dinding (karakter + mobil)", A, "Wall", function(on) notify(on and "Tembus dinding ON" or "Tembus dinding OFF") end)
+    T:Note("God Mode cuma efektif kalau damage dihitung di sisi client; kalau server yang menghitung, darah tetap bisa turun. Tembus Dinding menahan kamu supaya tidak jatuh menembus lantai.", 64)
+    T:Section("Auto Taser")
+    T:Toggle("Auto tembak saat crosshair di NPC", A, "Taser", function(on) notify(on and "Auto taser ON" or "Auto taser OFF") end)
+    T:Toggle("Hanya kalau pegang taser", A, "TaserOnly")
+    T:Toggle("Tambah klik layar (cadangan)", A, "TaserClick")
+    T:Slider("Jarak maksimal", A, "TaserRange", 20, 300, 5)
+    T:Slider("Jeda antar tembakan (dtk)", A, "TaserDelay", 0.2, 2, 0.1)
+    T:Note("Pegang taser, arahkan crosshair ke NPC: otomatis menembak. NPC yang sudah diborgol / roboh dilewati.", 44)
+    T:Section("Pindahkan Objek")
+    T:Button("AMBIL / LEPAS OBJEK (crosshair)", X.grabToggle, "primary")
+    T:Slider("Jarak objek dari kamera", A, "GrabDist", 5, 100, 1)
+    T:Button("KEMBALIKAN OBJEK KE TEMPAT ASAL", X.grabRestore)
+    T:Note("Arahkan crosshair ke mobil / lampu merah / pot dll lalu tekan AMBIL; objek ikut kamera. Perubahan terlihat di layar kamu saja (client-side).", 56)
+    T:Section("Spectator (karakter tetap)")
+    T:Button("SPEC KEJADIAN TERDEKAT", X.specNearestInc, "primary")
+    T:Button("SPEC UNIT POLISI TERDEKAT", X.specNearestUnit)
+    T:Button("SPEC NPC TERDEKAT", function() X.specNearestEnt("NPC") end)
+    T:Button("SPEC MOBIL TERDEKAT", function() X.specNearestEnt("Car") end)
+    T:Button("STOP SPECTATE", X.specStop)
+    T:Slider("Jarak kamera", A, "SpecDist", 4, 80, 1)
+    T:Note("Kamera pindah ke target tanpa memindahkan karakter kamu. Geser layar (HP) / tahan klik kanan + geser (PC) untuk memutar. Area target otomatis di-load.", 56)
+end
 --// Auto Aim ke target yg lagi dikejar: mobil dgn pursuit aktif, NPC yg lari (kabur) / panik / lawan
 X.AIM = {On = false, Range = 250, Smooth = 0.4, Part = "Head", Hold = false, Mode = "Pursuit/BOLO", FOV = 180, ShowFOV = true}
 function X.aimPoint(m, e)
@@ -4083,7 +4429,7 @@ local function buildTeleport(T)
         if res then tpPos(res.Position) notify("TP ke crosshair") else notify("Tidak ada target") end
     end)
     T:Toggle("Ctrl + Click TP (PC)", M, "ClickTP")
-    T:Button("STOP SPECTATE / FOLLOW", function() X.followTarget = nil if X.specTarget then spectate(nil) else notify("Stopped") end end)
+    T:Button("STOP SPECTATE / FOLLOW", function() X.followTarget = nil X.specStop() if X.specTarget then spectate(nil) end end)
     T:Section("Player List")
     local plist = T:List()
     local function rebuild()
@@ -4099,7 +4445,7 @@ local function buildTeleport(T)
                 local tmx = X.teamOf(p)
                 T:Lbl(r, p.DisplayName .. (tmx.key ~= "OTHER" and ("  [" .. tmx.full .. "]") or ""), UDim2.new(1, -170, 1, 0), UDim2.fromOffset(36, 0))
                 T:Small(r, "TP", -118, function() tpPlayer(p) end)
-                T:Small(r, "SPEC", -80, function() spectate(p) end)
+                T:Small(r, "SPEC", -80, function() X.specPlayer(p) end)
                 T:Small(r, "FLW", -42, function() follow(p) end)
             end
         end
@@ -4806,6 +5152,8 @@ do
 
     ---------------------------------------------------------------- VISUAL / FLY / MISC
     local pVis = Win.AddTab("Hack", "visual", 20)
+    pVis:Cat("Aksi")
+    X.buildActions(pVis)
     pVis:Cat("Radar & HUD")
     pVis:Section("Radar")
     pVis:Toggle("Radar", M, "Radar")
@@ -4931,6 +5279,7 @@ do
     pSet:Slider("UI Scale", M, "UIScale", 0.6, 1.5, 0.05, function(v) mscale.Scale = v end)
     pSet:Toggle("Dynamic Island", M, "Island", function(on) X.islandSet(on) end)
     pSet:Toggle("Island auto-tutup", M, "IslandAuto")
+    pSet:Toggle("Island muncul saat ada call baru", M, "IslandPop")
     pSet:Toggle("Tombol floating (DX)", M, "FloatBtn", function(on) if X.floatSet then X.floatSet(on) end end)
     pSet:Toggle("Notif join / leave", M, "JoinNotify")
     pSet:Toggle("Kirim data ke panel", M, "Telemetry")
@@ -5015,6 +5364,7 @@ do
 end
 unload = function()
     running = false
+    if X.actionsOff then pcall(X.actionsOff) end
     if X.teleSend then pcall(X.teleSend, "leave") end
     for _, c in ipairs(Conn) do pcall(function() c:Disconnect() end) end
     for _, c in ipairs(modConns) do pcall(function() c:Disconnect() end) end
@@ -5106,7 +5456,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "6.8",
+        version = "7.0",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -5185,7 +5535,7 @@ task.spawn(function()
     loadProfile(p)
     if X.pendingAccent then pcall(setAccent, X.pendingAccent) end
     if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
-    notify("DRAXX v6.9 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
+    notify("DRAXX v7.0 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
     -- auto-save: tiap 4 detik, hanya nulis kalau ada yang berubah
     while running do
         task.wait(4)
