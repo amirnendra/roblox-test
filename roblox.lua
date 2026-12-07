@@ -4615,6 +4615,27 @@ do
     X.maxThreat = 0
 
     ---------------------------------------------------------------- SETTINGS
+    ---------------------------------------------------------------- PESAN ADMIN
+    X.inbox = X.inbox or {}
+    local pMsg = Win.AddTab("Pesan", "config", 26)
+    pMsg:Section("Pesan dari admin")
+    pMsg:Note("Pesan dari admin muncul sebagai notifikasi dan tersimpan di sini selama script berjalan.", 28)
+    local msgList = pMsg:List()
+    X.inboxRender = function()
+        for _, c in ipairs(msgList:GetChildren()) do if c:IsA("TextLabel") then c:Destroy() end end
+        if #X.inbox == 0 then
+            make("TextLabel", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Text = "Belum ada pesan.", Font = Enum.Font.Gotham,
+                TextSize = 11, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 0}, msgList)
+            return
+        end
+        for i, m in ipairs(X.inbox) do
+            make("TextLabel", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextWrapped = true,
+                Text = os.date("%H:%M", m.t) .. "  [" .. m.who .. "]  " .. m.text, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.Text,
+                TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = i}, msgList)
+        end
+    end
+    X.inboxRender()
+
     local pSet = Win.AddTab("Settings", "config", 25)
     pSet:Section("Antarmuka")
     pSet:Slider("UI Scale", M, "UIScale", 0.6, 1.5, 0.05, function(v) mscale.Scale = v end)
@@ -4764,6 +4785,7 @@ X.TELE = {
     url = "https://bot-gist-manager.amirnendra001.workers.dev", -- alamat Worker (sama dengan yang tampil di tab Roblox panel)
     key = "",                                      -- isi sama persis dengan secret TELE_KEY di Cloudflare (kosongkan kalau tidak dipakai)
     debug = false,                                 -- tampilkan notif hasil kirim (ubah ke false kalau sudah beres)
+    version = "6.4",                               -- samakan dengan kolom Versi saat Publikasikan di panel
     every = 20,                                    -- detik antar heartbeat
     session = X.HttpService:GenerateGUID(false),
 }
@@ -4792,7 +4814,8 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "6.4",
+        version = X.TELE.version,
+        cap = "cmd1",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -4826,30 +4849,54 @@ function X.teleSend(event)
     end)
 end
 
--- jalankan perintah dari panel (pesan, matikan fitur, rejoin, unload, blokir)
+-- riwayat pesan admin (tampil di tab Pesan) + notifikasi
+X.inbox = X.inbox or {}
+function X.teleMsg(text, who)
+    table.insert(X.inbox, 1, {t = os.time(), text = tostring(text), who = who or "Admin"})
+    if #X.inbox > 30 then table.remove(X.inbox) end
+    if X.inboxRender then pcall(X.inboxRender) end
+    pcall(notify, "[" .. (who or "Admin") .. "] " .. tostring(text))
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {Title = who or "Pesan dari admin", Text = tostring(text), Duration = 10})
+    end)
+end
+
+function X.teleOff(name)
+    if name == "ESP" then G.Enabled = false
+    elseif name == "AIM" then if X.AIM then X.AIM.On = false end
+    elseif M[name] ~= nil then M[name] = false end
+end
+
+-- jalankan balasan panel: blokir, kunci, pesan, perintah, fitur global, pengumuman, versi
 function X.teleHandle(data)
     if data.blocked then
-        pcall(notify, "Akses diblokir oleh admin")
-        task.wait(1)
+        X.teleMsg(data.reason and data.reason ~= "" and ("Akses diblokir: " .. data.reason) or "Akses diblokir oleh admin", "Admin")
+        task.wait(1.5)
         if unload then unload() end
         return
+    end
+    for name, allowed in pairs(data.flags or {}) do
+        if allowed == false then X.teleOff(name) end
+    end
+    if data.motd and data.motd ~= "" then X.teleMsg(data.motd, "Pengumuman") end
+    if data.latest and data.latest ~= "" and data.latest ~= X.TELE.version and X.updSeen ~= data.latest then
+        X.updSeen = data.latest
+        pcall(notify, "Update script tersedia: v" .. data.latest .. ". Jalankan ulang loadstring.")
     end
     for _, c in ipairs(data.cmds or {}) do
         local t, a = c.type, tostring(c.arg or "")
         if t == "notice" then
-            pcall(notify, "[Admin] " .. a)
+            X.teleMsg(a, "Admin")
         elseif t == "feature_off" then
-            if a == "ESP" then G.Enabled = false
-            elseif a == "AIM" then if X.AIM then X.AIM.On = false end
-            elseif M[a] ~= nil then M[a] = false end
+            X.teleOff(a)
             pcall(notify, "Admin mematikan fitur " .. a)
         elseif t == "rejoin" then
             pcall(notify, "Admin meminta rejoin")
             task.wait(1.5)
             pcall(function() X.TeleportService:Teleport(game.PlaceId, LP) end)
         elseif t == "unload" then
-            pcall(notify, "Script dihentikan oleh admin")
-            task.wait(1)
+            X.teleMsg(a == "blocked" and "Akses diblokir oleh admin" or "Script dihentikan oleh admin", "Admin")
+            task.wait(1.5)
             if unload then unload() end
             return
         end
