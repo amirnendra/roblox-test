@@ -85,9 +85,9 @@ local M = {CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Cr
 --// GAYA ESP: pilih satu (Box / Biasa / Modern), tiap ESP (Player, NPC, Car) punya pilihan sendiri
 X.STYLES = {
     Box = {Box2D = true, Outline = true, Box3D = false, Corner = true, Card = false, Pulse = false, Arrow = false, Look = false, Fill = true, FillAlpha = 0.9, BoxCombo = true},
-    Biasa = {Holo = false, Box3D = true, Box2D = false, Corner = false, Outline = false, Card = false, Pulse = false, Arrow = false, Look = false, Fill = false, BoxCombo = false},
-    Holo = {Holo = true, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false},
-    Modern = {Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false},
+    Biasa = {Plain = true, Holo = false, Box3D = true, Box2D = false, Corner = false, Outline = false, Card = false, Pulse = false, Arrow = false, Look = false, Fill = false, BoxCombo = false},
+    Holo = {Plain = false, Holo = true, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false},
+    Modern = {Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false},
 }
 function X.applyStyle(cfg)
     if cfg.Style == "Box" or not X.STYLES[cfg.Style or ""] then cfg.Style = "Modern" end
@@ -411,9 +411,8 @@ do
         notify("Gaya ESP: " .. nxt)
     end)
     styleBtn.Size = UDim2.fromOffset(72, 22)
-    eTog("GRAFIK", X4(2), 54, {{M, "GfxOn"}}, function() if X.gfxApply then X.gfxApply() end end)
-    eTog("FULLBRIGHT", X4(3), 54, {{M, "Fullbright"}}, function(on) if not on then X.restoreLighting() end end)
-    eTog("NO FOG", X4(4), 54, {{M, "NoFog"}}, function(on) if not on then X.restoreLighting() end end)
+    eTog("FULLBRIGHT", X4(2), 54, {{M, "Fullbright"}}, function(on) if not on then X.restoreLighting() end end)
+    eTog("NO FOG", X4(3), 54, {{M, "NoFog"}}, function(on) if not on then X.restoreLighting() end end)
     -- halaman ALAT: speedometer, kompas, koordinat + toggle cepat
     local a1, a2 = islLbl(pg4, 14, 2, 140, 13, Color3.new(1, 1, 1)), islLbl(pg4, 160, 2, 150, 13, Color3.new(1, 1, 1))
     local a3 = islLbl(pg4, 14, 22, 290, 9, C.Dim)
@@ -1081,12 +1080,12 @@ function X.ensureExt(d)
     local x = {Corner = {}, Lines = {}}
     for i = 1, 8 do x.Corner[i] = draw("Line", {Visible = false}) end
     x.BoxOut = draw("Square", {Filled = false, Color = Color3.new(0, 0, 0), Visible = false})
-    x.CardBg = draw("Square", {Filled = true, Color = Color3.fromRGB(12, 12, 18), Transparency = 0.62, Visible = false})
+    x.CardBg = draw("Square", {Filled = true, Color = Color3.fromRGB(12, 12, 18), Transparency = 0.9, Visible = false})
     x.CardBar = draw("Square", {Filled = true, Visible = false})
     x.CardBorder = draw("Square", {Filled = false, Thickness = 1, Visible = false})
-    x.NameBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.4, Visible = false})
-    x.InfoBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.4, Visible = false})
-    x.ToolBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.4, Visible = false})
+    x.NameBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.8, Visible = false})
+    x.InfoBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.8, Visible = false})
+    x.ToolBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.8, Visible = false})
     for i = 1, 7 do x.Lines[i] = draw("Text", {Center = false, Outline = true, Visible = false}) end
     x.Look = draw("Line", {Visible = false})
     pcall(function() x.Arrow = draw("Triangle", {Filled = true, Visible = false}) end)
@@ -1238,7 +1237,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     local useCard = cfg.Name and ex.name and cfg.Card and not plain
     d.Name.Visible = cfg.Name and not useCard
     for _, t in ipairs(x.Lines) do t.Visible = false end
-    x.CardBg.Visible = false x.CardBar.Visible = false
+    x.CardBg.Visible = false x.CardBar.Visible = false x.Lead.Visible = false
     x.CardBorder.Visible = false x.NameBg.Visible = false x.InfoBg.Visible = false x.ToolBg.Visible = false
     if useCard then
         local rows = {{X.cut(ex.name, 30), Color3.new(1, 1, 1), ts + 1}}
@@ -1258,16 +1257,37 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
             if wb > maxW then maxW = wb end
             total = total + r[3] + 1
         end
-        local cw = maxW + 20
-        local top = math.max(2, y1 - (cfg.Holo and 11 or 4) - total)
-        x.CardBg.Position = Vector2.new(cx - cw / 2, top) x.CardBg.Size = Vector2.new(cw, total) x.CardBg.Transparency = 0.3 x.CardBg.Visible = true
-        x.CardBorder.Position = Vector2.new(cx - cw / 2, top) x.CardBorder.Size = Vector2.new(cw, total) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.55 x.CardBorder.Visible = true
-        x.CardBar.Position = Vector2.new(cx - cw / 2, top) x.CardBar.Size = Vector2.new(3, total) x.CardBar.Color = bcol x.CardBar.Visible = true
-        local yy = top + 2
-        for i = 1, nrows do
-            local t = x.Lines[i]
-            t.Position = Vector2.new(cx - rows[i].wt / 2 + 1.5, yy) t.Visible = true
-            yy = yy + rows[i][3] + 1
+        x.Lead.Visible = false
+        if cfg.Holo then
+            -- HOLO: panel di SAMPING kotak (bukan di atas), ada garis penghubung + strip aksen di atas, teks rata kiri
+            local cw = maxW + 22
+            local px, side = x2 + 18, 1
+            if px + cw > vp.X - 4 then px, side = x1 - 18 - cw, -1 end
+            local top = math.clamp(y1, 2, math.max(2, vp.Y - total - 6))
+            x.CardBg.Position = Vector2.new(px, top) x.CardBg.Size = Vector2.new(cw, total + 4) x.CardBg.Transparency = 0.93 x.CardBg.Visible = true
+            x.CardBorder.Position = Vector2.new(px, top) x.CardBorder.Size = Vector2.new(cw, total + 4) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.85 x.CardBorder.Visible = true
+            x.CardBar.Position = Vector2.new(px, top) x.CardBar.Size = Vector2.new(cw, 2) x.CardBar.Color = bcol x.CardBar.Visible = true
+            x.Lead.From = Vector2.new(side == 1 and x2 or x1, math.clamp(y1 + 10, top + 2, top + total))
+            x.Lead.To = Vector2.new(side == 1 and px or px + cw, math.clamp(y1 + 10, top + 2, top + total))
+            x.Lead.Color = bcol x.Lead.Transparency = 0.8 x.Lead.Thickness = 1 x.Lead.Visible = true
+            local yy = top + 5
+            for i = 1, nrows do
+                local t = x.Lines[i]
+                t.Position = Vector2.new(px + 9, yy) t.Visible = true
+                yy = yy + rows[i][3] + 1
+            end
+        else
+            local cw = maxW + 20
+            local top = math.max(2, y1 - 4 - total)
+            x.CardBg.Position = Vector2.new(cx - cw / 2, top) x.CardBg.Size = Vector2.new(cw, total) x.CardBg.Transparency = 0.92 x.CardBg.Visible = true
+            x.CardBorder.Position = Vector2.new(cx - cw / 2, top) x.CardBorder.Size = Vector2.new(cw, total) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.8 x.CardBorder.Visible = true
+            x.CardBar.Position = Vector2.new(cx - cw / 2, top) x.CardBar.Size = Vector2.new(3, total) x.CardBar.Color = bcol x.CardBar.Visible = true
+            local yy = top + 2
+            for i = 1, nrows do
+                local t = x.Lines[i]
+                t.Position = Vector2.new(cx - rows[i].wt / 2 + 1.5, yy) t.Visible = true
+                yy = yy + rows[i][3] + 1
+            end
         end
     elseif cfg.Name then
         local nm = X.cut(nameText, 46)
@@ -1367,7 +1387,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     if cfg.Holo then
         local sy = y1 + h * (0.5 + 0.5 * math.sin(now * 2.2 + cx * 0.013))
         x.Scan.From = Vector2.new(x1 + 3, sy) x.Scan.To = Vector2.new(x2 - 3, sy) x.Scan.Color = bcol x.Scan.Transparency = 0.55 x.Scan.Thickness = 1 x.Scan.Visible = true
-        x.Tri.PointA = Vector2.new(cx - 5, y1 - 8) x.Tri.PointB = Vector2.new(cx + 5, y1 - 8) x.Tri.PointC = Vector2.new(cx, y1 - 2) x.Tri.Color = bcol x.Tri.Visible = true
+        x.Tri.Visible = false
         x.Dot.Position = Vector2.new(cx, (y1 + y2) / 2) x.Dot.Color = bcol x.Dot.Radius = math.clamp(h / 40, 1.5, 3) x.Dot.Visible = true
         for i, l in ipairs(x.Tick) do
             if i <= 4 then
@@ -2470,7 +2490,7 @@ local function frame(dt)
             local mv = spd > 11 and "Lari" or (spd > 2.5 and "Jalan" or "Diam")
             local act = e.act
             if not act and spd > 11 then act = "Berlari" elseif not act and spd > 2.5 then act = "Jalan" elseif not act then act = "Berdiri" end
-            local nm = pname or act
+            local nm = pname or m.Name
             local col = rainbow or cfg.Color
             local t = e.tags or {}
             local parts, lines = {}, {}
@@ -2514,7 +2534,7 @@ local function frame(dt)
             elseif HLP.Tags and t.Bolo then col = CL.purple end
             if rainbow then col = rainbow end
             local ex = {name = nm, lines = lines, threat = threat, arrow = threat >= 1 and cfg.ShowArmed}
-            ex.sub = (pname and (act .. " · ") or ((e.group or "NPC") .. " · ")) .. mv
+            ex.sub = act .. " · " .. mv
             ex.subCol = spd > 11 and CL.orange or CL.grey
             if threat >= 1 then ex.subCol = col end
             if cfg.ShowArmed and e.armed then
@@ -2894,7 +2914,11 @@ local function buildCharTab(T, cfg, title, npc)
     T:Section(title)
     T:Toggle("Enable", cfg, "Enabled")
     T:Segment("Gaya ESP (pilih satu)", cfg, "Style", {"Biasa", "Modern", "Holo"}, function() X.applyStyle(cfg) end)
-    T:Note("Biasa = 3D box + teks klasik | Modern = corner box + kartu nama + badge + panah ancaman", 40)
+    T:Note("Biasa = teks klasik tanpa latar | Modern = kartu nama di atas kotak | Holo = panel di samping + pemindai", 40)
+    T:Section("Kotak ESP (kustom, bebas kombinasi)")
+    T:Toggle("Box 2D (kotak penuh)", cfg, "Box2D") T:Toggle("Box 3D", cfg, "Box3D") T:Toggle("Corner box", cfg, "Corner")
+    T:Toggle("Isi kotak (fill)", cfg, "Fill") T:Toggle("Outline hitam", cfg, "Outline")
+    T:Note("Memilih gaya ESP akan mereset pilihan kotak ke bawaan gaya itu; atur lagi setelahnya.", 30)
     if npc then
         T:Toggle("Hide Dead NPC", cfg, "HideDead")
         T:Toggle("Tandai NPC bersenjata", cfg, "ShowArmed")
@@ -3695,142 +3719,6 @@ function X.buildIncidents(T)
         end
     end)
 end
-
---// ===== GRAFIK / SHADER MOD (efek Lighting: Bloom, ColorCorrection, SunRays, DepthOfField, Atmosphere, Blur + letterbox) =====
---// Semua efek dibuat sendiri (nama DRAXX_*) dan dibuang lagi saat dimatikan; properti Lighting/Atmosphere asli dikembalikan.
-X.GFXP = {
-    Cinematic = {GfxBloomInt = 0.6, GfxBloomSize = 30, GfxBloomThr = 1.8, GfxSat = -0.1, GfxCon = 0.25, GfxBri = -0.02, GfxTint = Color3.fromRGB(255, 240, 225),
-        GfxSun = 0.15, GfxExpo = -0.1, GfxDof = 0, GfxFog = 0.25, GfxHaze = 1.2, GfxBlur = 0, GfxShadow = 0.3, GfxBars = true},
-    Vivid = {GfxBloomInt = 0.8, GfxBloomSize = 24, GfxBloomThr = 1.4, GfxSat = 0.5, GfxCon = 0.2, GfxBri = 0, GfxTint = Color3.fromRGB(255, 255, 255),
-        GfxSun = 0.25, GfxExpo = 0.1, GfxDof = 0, GfxFog = 0.15, GfxHaze = 0.5, GfxBlur = 0, GfxShadow = 0.2, GfxBars = false},
-    Realistic = {GfxBloomInt = 0.35, GfxBloomSize = 20, GfxBloomThr = 2.2, GfxSat = 0.05, GfxCon = 0.12, GfxBri = 0, GfxTint = Color3.fromRGB(255, 250, 240),
-        GfxSun = 0.12, GfxExpo = 0, GfxDof = 0, GfxFog = 0.22, GfxHaze = 1.5, GfxBlur = 0, GfxShadow = 0.15, GfxBars = false},
-    Noir = {GfxBloomInt = 0.4, GfxBloomSize = 20, GfxBloomThr = 2, GfxSat = -1, GfxCon = 0.5, GfxBri = -0.03, GfxTint = Color3.fromRGB(255, 255, 255),
-        GfxSun = 0.05, GfxExpo = -0.1, GfxDof = 0, GfxFog = 0.2, GfxHaze = 1, GfxBlur = 0, GfxShadow = 0.4, GfxBars = true},
-    Sunset = {GfxBloomInt = 0.7, GfxBloomSize = 28, GfxBloomThr = 1.5, GfxSat = 0.2, GfxCon = 0.15, GfxBri = 0, GfxTint = Color3.fromRGB(255, 200, 160),
-        GfxSun = 0.35, GfxExpo = 0.05, GfxDof = 0, GfxFog = 0.3, GfxHaze = 2, GfxBlur = 0, GfxShadow = 0.2, GfxBars = false},
-    Cyber = {GfxBloomInt = 1.2, GfxBloomSize = 40, GfxBloomThr = 1.0, GfxSat = 0.4, GfxCon = 0.3, GfxBri = 0, GfxTint = Color3.fromRGB(160, 200, 255),
-        GfxSun = 0.1, GfxExpo = -0.1, GfxDof = 0, GfxFog = 0.2, GfxHaze = 1, GfxBlur = 0, GfxShadow = 0.2, GfxBars = false},
-    Dreamy = {GfxBloomInt = 1.5, GfxBloomSize = 50, GfxBloomThr = 0.8, GfxSat = 0.2, GfxCon = -0.05, GfxBri = 0.03, GfxTint = Color3.fromRGB(255, 225, 245),
-        GfxSun = 0.3, GfxExpo = 0, GfxDof = 0.2, GfxFog = 0.3, GfxHaze = 3, GfxBlur = 0, GfxShadow = 0.1, GfxBars = false},
-}
-X.GFXNAMES = {"Custom", "Cinematic", "Vivid", "Realistic", "Noir", "Sunset", "Cyber", "Dreamy"}
-X.fx = {}
-X.gfxOrig = nil
-function X.gfxInst(cls, name)
-    local o = X.fx[name]
-    if not o or not o.Parent then
-        o = Instance.new(cls)
-        o.Name = "DRAXX_" .. name
-        o.Parent = Lighting
-        X.fx[name] = o
-    end
-    return o
-end
-function X.gfxOff()
-    for k, o in pairs(X.fx) do pcall(function() o:Destroy() end) X.fx[k] = nil end
-    local g = X.gfxOrig
-    if g then
-        pcall(function() Lighting.ExposureCompensation = g.expo Lighting.ShadowSoftness = g.shadow end)
-        if g.atmo and g.atmo.o and g.atmo.o.Parent then
-            for k, v in pairs(g.atmo.p) do pcall(function() g.atmo.o[k] = v end) end
-        end
-        X.gfxOrig = nil
-    end
-    if X.gfxBars then for _, f in ipairs(X.gfxBars) do pcall(function() f:Destroy() end) end X.gfxBars = nil end
-end
-function X.gfxApply()
-    if not M.GfxOn then X.gfxOff() return end
-    if not X.gfxOrig then
-        X.gfxOrig = {expo = Lighting.ExposureCompensation, shadow = Lighting.ShadowSoftness}
-    end
-    local bl = X.gfxInst("BloomEffect", "Bloom")
-    bl.Intensity, bl.Size, bl.Threshold = M.GfxBloomInt, M.GfxBloomSize, M.GfxBloomThr
-    bl.Enabled = M.GfxBloomInt > 0.01
-    local cc = X.gfxInst("ColorCorrectionEffect", "Color")
-    cc.Saturation, cc.Contrast, cc.Brightness, cc.TintColor = M.GfxSat, M.GfxCon, M.GfxBri, M.GfxTint
-    local sr = X.gfxInst("SunRaysEffect", "Sun")
-    sr.Intensity, sr.Spread = M.GfxSun, 0.6
-    sr.Enabled = M.GfxSun > 0.01
-    local df = X.gfxInst("DepthOfFieldEffect", "Dof")
-    df.FarIntensity, df.FocusDistance, df.InFocusRadius, df.NearIntensity = M.GfxDof, M.GfxDofDist, 40, 0
-    df.Enabled = M.GfxDof > 0.01
-    local bu = X.gfxInst("BlurEffect", "Blur")
-    bu.Size = M.GfxBlur
-    bu.Enabled = M.GfxBlur > 0.1
-    pcall(function() Lighting.ExposureCompensation = M.GfxExpo Lighting.ShadowSoftness = M.GfxShadow end)
-    -- Atmosphere: pakai punya game kalau ada (nilai asli disimpan), kalau tidak buat sendiri
-    local at = Lighting:FindFirstChildOfClass("Atmosphere")
-    if at and not at.Name:find("^DRAXX_") then
-        if not X.gfxOrig.atmo then
-            X.gfxOrig.atmo = {o = at, p = {Density = at.Density, Haze = at.Haze, Offset = at.Offset}}
-        end
-    else
-        at = X.gfxInst("Atmosphere", "Atmo")
-    end
-    if M.GfxFog > 0.001 or X.gfxOrig.atmo then
-        at.Density, at.Haze = M.GfxFog, M.GfxHaze
-    end
-    -- letterbox sinematik
-    if M.GfxBars then
-        if not X.gfxBars then
-            X.gfxBars = {}
-            for k = 1, 2 do
-                X.gfxBars[k] = make("Frame", {Size = UDim2.new(1, 0, 0.09, 0), Position = UDim2.fromScale(0, k == 1 and 0 or 0.91), BackgroundColor3 = Color3.new(0, 0, 0),
-                    BorderSizePixel = 0, ZIndex = 1}, gui)
-            end
-        end
-    elseif X.gfxBars then
-        for _, f in ipairs(X.gfxBars) do f:Destroy() end
-        X.gfxBars = nil
-    end
-end
-function X.gfxPreset(name)
-    local p = X.GFXP[name]
-    if not p then return end
-    for k, v in pairs(p) do M[k] = v end
-    M.GfxOn = true
-    X.gfxApply()
-    notify("Grafik: " .. name .. " (buka lagi tab Grafik buat refresh slider)")
-end
-function X.buildGfx(T)
-    local ap = function() X.gfxApply() end
-    T:Section("Shader / Grafik")
-    T:Toggle("Aktifkan grafik mod", M, "GfxOn", ap)
-    T:Cycle("Preset", M, "GfxPreset", X.GFXNAMES, function(v) if v ~= "Custom" then X.gfxPreset(v) end end)
-    T:Note("Pilih preset lalu atur sendiri di bawah. Matikan toggle di atas untuk kembali ke grafik asli game.", 40)
-    T:Section("Bloom (cahaya menyala)")
-    T:Slider("Intensitas", M, "GfxBloomInt", 0, 3, 0.05, ap)
-    T:Slider("Ukuran", M, "GfxBloomSize", 0, 56, 1, ap)
-    T:Slider("Threshold", M, "GfxBloomThr", 0, 4, 0.05, ap)
-    T:Section("Warna")
-    T:Slider("Saturasi", M, "GfxSat", -1, 1.5, 0.05, ap)
-    T:Slider("Kontras", M, "GfxCon", -0.5, 1, 0.05, ap)
-    T:Slider("Kecerahan", M, "GfxBri", -0.3, 0.3, 0.01, ap)
-    T:Slider("Exposure", M, "GfxExpo", -2, 2, 0.05, ap)
-    T:Colors("Tint warna", M, "GfxTint")
-    T:Section("Cahaya dan Atmosfer")
-    T:Slider("Sun Rays", M, "GfxSun", 0, 1, 0.05, ap)
-    T:Slider("Kabut (density)", M, "GfxFog", 0, 0.6, 0.01, ap)
-    T:Slider("Haze", M, "GfxHaze", 0, 10, 0.1, ap)
-    T:Slider("Kelembutan bayangan", M, "GfxShadow", 0, 1, 0.05, ap)
-    T:Section("Lensa")
-    T:Slider("Depth of Field", M, "GfxDof", 0, 1, 0.05, ap)
-    T:Slider("Jarak fokus", M, "GfxDofDist", 10, 300, 5, ap)
-    T:Slider("Blur", M, "GfxBlur", 0, 24, 1, ap)
-    T:Toggle("Letterbox sinematik", M, "GfxBars", ap)
-    T:Button("RESET GRAFIK", function()
-        for k, v in pairs(X.GFXP.Realistic) do M[k] = v end
-        M.GfxOn = false M.GfxBars = false M.GfxPreset = "Custom"
-        X.gfxApply()
-        notify("Grafik dikembalikan ke asli")
-    end)
-end
-
-for k, v in pairs(X.GFXP.Realistic) do if M[k] == nil then M[k] = v end end
-if M.GfxOn == nil then M.GfxOn = false end
-if M.GfxPreset == nil then M.GfxPreset = "Custom" end
-if M.GfxDofDist == nil then M.GfxDofDist = 80 end
 --// Auto Aim ke target yg lagi dikejar: mobil dgn pursuit aktif, NPC yg lari (kabur) / panik / lawan
 X.AIM = {On = false, Range = 250, Smooth = 0.4, Part = "Head", Hold = false, Mode = "Pursuit/BOLO", FOV = 180, ShowFOV = true}
 function X.aimPoint(m, e)
@@ -4099,10 +3987,13 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     tc:Section("Car ESP")
     tc:Toggle("Enabled", S.Car, "Enabled")
     tc:Segment("Gaya ESP (pilih satu)", S.Car, "Style", {"Biasa", "Modern", "Holo"}, function() X.applyStyle(S.Car) end)
+    tc:Section("Kotak ESP (kustom)")
+    tc:Toggle("Box 2D (kotak penuh)", S.Car, "Box2D") tc:Toggle("Box 3D", S.Car, "Box3D") tc:Toggle("Corner box", S.Car, "Corner")
+    tc:Toggle("Isi kotak (fill)", S.Car, "Fill")
     tc:Section("Info")
     for _, k in ipairs({"Name", "Distance", "Speed", "Flags", "ShowPolice"}) do tc:Toggle(k, S.Car, k) end
     tc:Section("Extras")
-    for _, k in ipairs({"Tracer", "Chams", "ThreatChams", "Fill"}) do tc:Toggle(k, S.Car, k) end
+    for _, k in ipairs({"Tracer", "Chams", "ThreatChams"}) do tc:Toggle(k, S.Car, k) end
     tc:Section("Lanjutan (override gaya)", true)
     for _, k in ipairs({"Arrow", "Pulse", "Outline"}) do tc:Toggle(k, S.Car, k) end
     tc:Colors("Color", S.Car, "Color")
@@ -4635,7 +4526,6 @@ do
     pVis:Slider("Time of Day", M, "TimeValue", 0, 24, 0.5)
     pVis:Toggle("Unlimited Zoom", M, "UnlimitedZoom", function(on) if not on then LP.CameraMaxZoomDistance = X.origZoom end end)
 
-    X.buildGfx(Win.AddTab("Grafik", "visual", 20))
     local pFly = Win.AddTab("Fly", "fly", 21)
     pFly:Section("Fly Hack")
     pFly:Toggle("Enable Fly", M, "Fly", function(on) notify(on and "Fly ON (tombol UP/DN muncul)" or "Fly OFF") end)
@@ -4820,7 +4710,7 @@ unload = function()
     for m in pairs(Ents) do removeEnt(m) end
     for _, l in ipairs(cross) do l:Remove() end
     for _, o in ipairs(X.radarDots) do o:Remove() end
-    X.radarBG:Remove() X.radarOut:Remove() X.radarH:Remove() X.radarV:Remove() X.radarSelf:Remove() X.radarRing:Remove() X.radarSweep:Remove() if X.gfxOff then X.gfxOff() end
+    X.radarBG:Remove() X.radarOut:Remove() X.radarH:Remove() X.radarV:Remove() X.radarSelf:Remove() X.radarRing:Remove() X.radarSweep:Remove()
     wm:Remove()
     if X.hud then X.killDraw(X.hud) end
     for _, t in ipairs(evText) do t:Remove() end
@@ -4878,12 +4768,5 @@ task.spawn(function()
         task.wait(4)
         local okE, json = pcall(function() return X.HttpService:JSONEncode(X.cfgData()) end)
         if okE and json ~= X.lastSaved then pcall(saveCfg, true) end
-    end
-end)
---// grafik mod: pasang ulang tiap 2 detik (game kadang mereset Lighting)
-task.spawn(function()
-    while running do
-        if M.GfxOn then pcall(X.gfxApply) end
-        task.wait(2)
     end
 end)
