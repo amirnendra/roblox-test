@@ -1,4 +1,4 @@
---// DRAXX v8.2 | Multi-Game Hub + Patrol Helper (Delta)
+--// DRAXX v8.3 | Multi-Game Hub + Patrol Helper (Delta)
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -19,125 +19,65 @@ pcall(function() X.VIM = game:GetService("VirtualInputManager") end)
 local LP = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
---// LOADING SCREEN (gaya sama dengan UI utama: kotak, gelap, sidebar + header + footer, aksen hijau)
+--// LOADING SCREEN (tampil sebelum script selesai dimuat)
 X.loadUI = function() end
 X.loadDone = function() end
-X.ready = false
-X.readyHooks = {}
-function X.setReady()
-    if X.ready then return end
-    X.ready = true
-    pcall(function() if X.guiRoot then X.guiRoot.Enabled = true end end) -- UI + ESP + semua fitur baru aktif SETELAH loading selesai
-    for _, fn in ipairs(X.readyHooks) do pcall(fn) end
-end
 pcall(function()
-    local TS = game:GetService("TweenService")
-    local ACC, BG, PANEL = Color3.fromRGB(40, 235, 70), Color3.fromRGB(14, 14, 14), Color3.fromRGB(20, 20, 20)
-    local ITEM2, BORDER = Color3.fromRGB(42, 42, 42), Color3.fromRGB(52, 52, 52)
-    local TXT, DIM = Color3.fromRGB(226, 226, 226), Color3.fromRGB(130, 130, 130)
-    local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
-    local function mk(class, props, parent)
-        local o = Instance.new(class)
-        for k, v in pairs(props) do o[k] = v end
-        o.Parent = parent
-        return o
-    end
-    local g = mk("ScreenGui", {Name = "DRAXXLoad", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1000}, nil)
+    local g = Instance.new("ScreenGui")
+    g.Name = "DRAXXLoad" g.ResetOnSpawn = false g.IgnoreGuiInset = true g.DisplayOrder = 1000
     g.Parent = (gethui and gethui()) or game:GetService("CoreGui")
-    local SW, HH, FH = 108, 50, 22
-    local dim = mk("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.12, Active = true, BorderSizePixel = 0}, g)
-    local card = mk("Frame", {Size = UDim2.fromOffset(400, 150), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-        BackgroundColor3 = BG, BorderSizePixel = 0, ClipsDescendants = true}, dim)
-    mk("UIStroke", {Color = BORDER:Lerp(ACC, 0.25), Thickness = 1}, card)
-    -- sidebar (sama seperti menu utama)
-    local side = mk("Frame", {Size = UDim2.new(0, SW, 1, 0), BackgroundColor3 = PANEL, BorderSizePixel = 0}, card)
-    mk("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = BORDER, BorderSizePixel = 0}, side)
-    local logo = mk("ImageLabel", {Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(10, 11), BackgroundColor3 = ITEM2, BorderSizePixel = 0,
-        Image = "rbxthumb://type=AvatarHeadShot&id=" .. LP.UserId .. "&w=150&h=150"}, side)
-    mk("UIStroke", {Color = ACC, Thickness = 1.5}, logo)
-    mk("TextLabel", {Size = UDim2.new(1, -48, 0, 28), Position = UDim2.fromOffset(44, 11), BackgroundTransparency = 1, Text = "DRAXX",
-        Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = TXT, TextXAlignment = LEFT}, side)
-    local sdot = mk("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -16), BackgroundColor3 = ACC, BorderSizePixel = 0}, side)
-    -- header
-    mk("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(SW + 14, 8), BackgroundTransparency = 1, Text = "DRAXX",
-        Font = Enum.Font.GothamBlack, TextSize = 17, TextColor3 = TXT, TextXAlignment = LEFT}, card)
-    mk("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(SW + 80, 7), BackgroundTransparency = 1, Text = "v8.3",
-        Font = Enum.Font.Code, TextSize = 9, TextColor3 = ACC, TextXAlignment = LEFT}, card)
-    local sub = mk("TextLabel", {Size = UDim2.new(1, -(SW + 28), 0, 12), Position = UDim2.fromOffset(SW + 14, 29), BackgroundTransparency = 1, Text = "LOADING...",
-        Font = Enum.Font.Code, TextSize = 9, TextColor3 = DIM, TextXAlignment = LEFT}, card)
-    mk("Frame", {Size = UDim2.new(1, -SW, 0, 1), Position = UDim2.fromOffset(SW, HH - 1), BackgroundColor3 = BORDER, BorderSizePixel = 0}, card)
-    -- isi
-    local t2 = mk("TextLabel", {Size = UDim2.new(1, -(SW + 80), 0, 16), Position = UDim2.fromOffset(SW + 14, 64), BackgroundTransparency = 1, Text = "Memuat",
-        Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = TXT, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, card)
-    local pct = mk("TextLabel", {Size = UDim2.fromOffset(52, 16), Position = UDim2.new(1, -66, 0, 64), BackgroundTransparency = 1, Text = "0%",
-        Font = Enum.Font.Code, TextSize = 11, TextColor3 = ACC, TextXAlignment = RIGHT}, card)
-    local track = mk("Frame", {Size = UDim2.new(1, -(SW + 28), 0, 3), Position = UDim2.fromOffset(SW + 14, 92), BackgroundColor3 = ITEM2, BorderSizePixel = 0}, card)
-    local fill = mk("Frame", {Size = UDim2.fromScale(0.05, 1), BackgroundColor3 = ACC, BorderSizePixel = 0}, track)
-    mk("TextLabel", {Size = UDim2.new(1, -(SW + 28), 0, 12), Position = UDim2.fromOffset(SW + 14, 104), BackgroundTransparency = 1,
-        Text = "ESP dan semua fitur aktif setelah loading selesai", Font = Enum.Font.Code, TextSize = 9, TextColor3 = DIM, TextXAlignment = LEFT,
-        TextTruncate = Enum.TextTruncate.AtEnd}, card)
-    -- footer
-    local foot = mk("Frame", {Size = UDim2.new(1, -SW, 0, FH), Position = UDim2.new(0, SW, 1, -FH), BackgroundColor3 = PANEL, BorderSizePixel = 0}, card)
-    mk("Frame", {Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = BORDER, BorderSizePixel = 0}, foot)
-    local fdot = mk("Frame", {Size = UDim2.fromOffset(5, 5), Position = UDim2.fromOffset(10, 9), BackgroundColor3 = ACC, BorderSizePixel = 0}, foot)
-    mk("TextLabel", {Size = UDim2.fromOffset(70, FH), Position = UDim2.fromOffset(20, 0), BackgroundTransparency = 1, Text = "LOADING",
-        Font = Enum.Font.Code, TextSize = 9, TextColor3 = ACC, TextXAlignment = LEFT}, foot)
-    mk("TextLabel", {Size = UDim2.new(1, -100, 1, 0), Position = UDim2.fromOffset(90, 0), BackgroundTransparency = 1, Text = "Build: 8.3",
-        Font = Enum.Font.Code, TextSize = 9, TextColor3 = DIM, TextXAlignment = RIGHT}, foot)
-    task.spawn(function()
-        local t = 0
-        while g.Parent do
-            t = t + 0.05
-            local a = 0.6 * (0.5 + 0.5 * math.sin(t * 6))
-            pcall(function() sdot.BackgroundTransparency = a fdot.BackgroundTransparency = a end)
-            task.wait(0.05)
-        end
-    end)
+    local dim = Instance.new("Frame", g)
+    dim.Size = UDim2.fromScale(1, 1) dim.BackgroundColor3 = Color3.new(0, 0, 0) dim.BackgroundTransparency = 0.06 dim.Active = true dim.BorderSizePixel = 0
+    local card = Instance.new("Frame", dim)
+    card.Size = UDim2.fromOffset(300, 124) card.AnchorPoint = Vector2.new(0.5, 0.5) card.Position = UDim2.fromScale(0.5, 0.5)
+    card.BackgroundColor3 = Color3.fromRGB(12, 12, 16) card.BorderSizePixel = 0
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
+    local st = Instance.new("UIStroke", card) st.Color = Color3.fromRGB(60, 60, 70) st.Thickness = 1
+    local t1 = Instance.new("TextLabel", card)
+    t1.Size = UDim2.new(1, 0, 0, 34) t1.Position = UDim2.fromOffset(0, 12) t1.BackgroundTransparency = 1 t1.Text = "DRAXX"
+    t1.Font = Enum.Font.Gotham t1.TextSize = 24 t1.TextColor3 = Color3.fromRGB(235, 235, 240)
+    local t2 = Instance.new("TextLabel", card)
+    t2.Size = UDim2.new(1, -24, 0, 16) t2.Position = UDim2.fromOffset(12, 58) t2.BackgroundTransparency = 1 t2.Text = "Memuat..."
+    t2.Font = Enum.Font.Gotham t2.TextSize = 11 t2.TextColor3 = Color3.fromRGB(150, 150, 160)
+    local track = Instance.new("Frame", card)
+    track.Size = UDim2.new(1, -36, 0, 6) track.Position = UDim2.fromOffset(18, 92) track.BackgroundColor3 = Color3.fromRGB(34, 34, 40) track.BorderSizePixel = 0
+    Instance.new("UICorner", track).CornerRadius = UDim.new(0, 3)
+    local fill = Instance.new("Frame", track)
+    fill.Size = UDim2.fromScale(0.05, 1) fill.BackgroundColor3 = Color3.fromRGB(220, 220, 228) fill.BorderSizePixel = 0
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 3)
     X.loadUI = function(p, txt)
         pcall(function()
-            p = math.clamp(p, 0, 1)
-            t2.Text = txt or ""
-            pct.Text = math.floor(p * 100) .. "%"
-            sub.Text = p >= 1 and "READY" or "LOADING..."
-            TS:Create(fill, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromScale(p, 1)}):Play()
+            t2.Text = (txt or "") .. "  " .. math.floor(math.clamp(p, 0, 1) * 100) .. "%"
+            fill:TweenSize(UDim2.fromScale(math.clamp(p, 0, 1), 1), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true)
         end)
     end
     X.loadStart = os.clock()
-    task.delay(30, function() X.setReady() pcall(function() g:Destroy() end) end) -- jaga-jaga kalau build error, UI tetap muncul
+    task.delay(30, function() pcall(function() if X.guiRoot then X.guiRoot.Enabled = true end g:Destroy() end) end) -- jaga-jaga kalau build error, UI tetap muncul
     X.loadDone = function()
         local left = 1.4 - (os.clock() - X.loadStart)
         if left > 0 then task.wait(left) end
-        X.setReady()
+        pcall(function() if X.guiRoot then X.guiRoot.Enabled = true end end) -- UI utama baru tampil SETELAH loading selesai
         pcall(function()
-            local ti = TweenInfo.new(0.3)
-            for _, o in ipairs(g:GetDescendants()) do
-                if o:IsA("UIStroke") then
-                    TS:Create(o, ti, {Transparency = 1}):Play()
-                elseif o:IsA("GuiObject") then
-                    local pr = {BackgroundTransparency = 1}
-                    if o:IsA("TextLabel") then pr.TextTransparency = 1 end
-                    if o:IsA("ImageLabel") then pr.ImageTransparency = 1 end
-                    TS:Create(o, ti, pr):Play()
-                end
-            end
+            for _, o in ipairs({dim, card, t1, t2, track, fill}) do pcall(function() game:GetService("TweenService"):Create(o, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play() end) end
+            game:GetService("TweenService"):Create(t1, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
+            game:GetService("TweenService"):Create(t2, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
             task.delay(0.4, function() g:Destroy() end)
         end)
     end
     X.loadUI(0.1, "Memulai")
 end)
-if not X.loadStart then X.loadDone = function() X.setReady() end end
 task.wait()
 
 X.RS = game:GetService("ReplicatedStorage")
 --// THEME (kotak, gelap, aksen hijau ala Phantom)
 local C = {
-    BG = Color3.fromRGB(14, 14, 14), Panel = Color3.fromRGB(20, 20, 20),
-    Item = Color3.fromRGB(27, 27, 27), Item2 = Color3.fromRGB(42, 42, 42),
-    Border = Color3.fromRGB(52, 52, 52), Accent = Color3.fromRGB(40, 235, 70),
-    Text = Color3.fromRGB(226, 226, 226), Dim = Color3.fromRGB(130, 130, 130),
+    BG = Color3.fromRGB(10, 15, 25), Panel = Color3.fromRGB(14, 21, 34),
+    Item = Color3.fromRGB(19, 28, 44), Item2 = Color3.fromRGB(29, 41, 62),
+    Border = Color3.fromRGB(38, 54, 80), Accent = Color3.fromRGB(40, 205, 230),
+    Text = Color3.fromRGB(226, 233, 243), Dim = Color3.fromRGB(125, 140, 162),
 }
 local THEMES = {
-    {"Phantom", Color3.fromRGB(40, 235, 70)}, {"Crimson", Color3.fromRGB(235, 60, 90)},
+    {"DRAXX", Color3.fromRGB(40, 205, 230)}, {"Phantom", Color3.fromRGB(40, 235, 70)}, {"Crimson", Color3.fromRGB(235, 60, 90)},
     {"Violet", Color3.fromRGB(150, 100, 255)}, {"Ocean", Color3.fromRGB(60, 150, 255)},
     {"Cyan", Color3.fromRGB(40, 210, 230)}, {"Sunset", Color3.fromRGB(255, 140, 50)},
     {"Gold", Color3.fromRGB(255, 205, 50)}, {"Pink", Color3.fromRGB(255, 100, 200)},
@@ -182,7 +122,7 @@ S.Player.VisCheck = true
 S.NPC.Health = false
 S.NPC.Tool = true
 S.NPC.Box3D = false
-local G = {CardAlpha = 0.92, CardColor = Color3.fromRGB(12, 12, 18), Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
+local G = {CardAlpha = 0.92, CardColor = Color3.fromRGB(10, 17, 30), Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
 local M = {ProfilePick = "Auto", APFloat = true, TextOutline = false, Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 15, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
@@ -264,6 +204,7 @@ make("UIListLayout", {Padding = UDim.new(0, 5), HorizontalAlignment = Enum.Horiz
     SortOrder = Enum.SortOrder.LayoutOrder}, toastHost)
 local toastN = 0
 local function notify(text)
+    X.lastNote = tostring(text)
     toastN = toastN + 1
     local t = make("CanvasGroup", {Size = UDim2.fromOffset(240, 30), BackgroundColor3 = C.Panel, BorderSizePixel = 0,
         GroupTransparency = 1, LayoutOrder = toastN}, toastHost)
@@ -423,40 +364,27 @@ do
 
     ---------------------------------------------------------------- DYNAMIC ISLAND (bisa digeser, tap = buka/tutup info)
     local IW, IH, EW, EH = 176, 30, 322, 180
-    local CW, CH = 66, 56
+    local CW, CH = 168, 54
     local ipage = 1
     local isl = make("Frame", {Name = "Island", Size = UDim2.fromOffset(CW, CH), AnchorPoint = Vector2.new(0.5, 0),
         Position = UDim2.fromOffset(CW / 2 + 12, 150), BackgroundColor3 = Color3.fromRGB(6, 6, 8), BorderSizePixel = 0,
         ClipsDescendants = true, ZIndex = 40}, gui)
-    X.floatFrames = X.floatFrames or {} X.floatFrames.isl = isl
-    local icorner = make("UICorner", {CornerRadius = UDim.new(0, 14)}, isl)
-    make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(24, 24, 34), Color3.fromRGB(7, 7, 11)), Rotation = 90}, isl)
-    local ist = make("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.1}, isl)
-    local istG = make("UIGradient", {Rotation = 0}, ist)
-    local function paintIstroke(c)
-        istG.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, c), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(46, 46, 58)), ColorSequenceKeypoint.new(1, c)})
-    end
-    paintIstroke(C.Accent)
-    reg(function(c) if not X.islAlert then paintIstroke(c) end end)
-    local shim = make("Frame", {Size = UDim2.new(1, -24, 0, 2), Position = UDim2.fromOffset(12, 3), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 4}, isl)
-    local shimG = make("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1)})}, shim)
-    reg(function(c) if not X.islAlert then shim.BackgroundColor3 = c end end)
+    local icorner = make("UICorner", {CornerRadius = UDim.new(0, 10)}, isl)
+    local ist = make("UIStroke", {Color = C.Border, Thickness = 1, Transparency = 0.1}, isl)
+    reg(function(c) ist.Color = C.Border:Lerp(c, 0.35) end)
     local ihit = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 1}, isl)
     local cL = make("Frame", {Size = UDim2.new(1, 0, 0, IH), BackgroundTransparency = 1, ZIndex = 2, Visible = false}, isl)
     -- chip ringkas (keadaan tertutup): kotak kecil dengan angka besar + caption, bar warna di kiri
     local chipF = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2}, isl)
-    local chipBar = make("Frame", {Size = UDim2.fromOffset(7, 7), Position = UDim2.fromOffset(CW - 15, 9), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 3}, chipF)
-    make("UICorner", {CornerRadius = UDim.new(1, 0)}, chipBar)
-    reg(function(c) if not X.islAlert then chipBar.BackgroundColor3 = c end end)
-    local chipTrack = make("Frame", {Size = UDim2.new(1, -20, 0, 3), Position = UDim2.new(0, 10, 1, -9), BackgroundColor3 = Color3.fromRGB(40, 40, 50), BorderSizePixel = 0, ZIndex = 3}, chipF)
-    make("UICorner", {CornerRadius = UDim.new(1, 0)}, chipTrack)
-    local chipFill = make("Frame", {Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 4}, chipTrack)
-    make("UICorner", {CornerRadius = UDim.new(1, 0)}, chipFill)
-    reg(function(c) if not X.islAlert then chipFill.BackgroundColor3 = c end end)
-    local chipCap = make("TextLabel", {Size = UDim2.new(1, -16, 0, 12), Position = UDim2.fromOffset(10, 9), BackgroundTransparency = 1, Text = "SMART", Font = Enum.Font.Gotham,
-        TextSize = 8, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3}, chipF)
-    local chipVal = make("TextLabel", {Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(10, 20), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Gotham,
-        TextSize = 20, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3}, chipF)
+    local chipBar = make("Frame", {Size = UDim2.new(0, 3, 1, -14), Position = UDim2.fromOffset(6, 7), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 3}, chipF)
+    make("UICorner", {CornerRadius = UDim.new(0, 2)}, chipBar)
+    reg(function(c) chipBar.BackgroundColor3 = c end)
+    local chipCap = make("TextLabel", {Size = UDim2.new(1, -18, 0, 12), Position = UDim2.fromOffset(14, 5), BackgroundTransparency = 1, Text = "DRAXX", Font = Enum.Font.Gotham,
+        TextSize = 9, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3}, chipF)
+    local chipVal = make("TextLabel", {Size = UDim2.new(1, -18, 0, 18), Position = UDim2.fromOffset(14, 17), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Gotham,
+        TextSize = 14, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3}, chipF)
+    local chipAP = make("TextLabel", {Size = UDim2.new(1, -18, 0, 13), Position = UDim2.fromOffset(14, 36), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Gotham,
+        TextSize = 9, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3}, chipF)
     local idot = make("Frame", {Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(13, 11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, cL)
     make("UICorner", {CornerRadius = UDim.new(0, 4)}, idot)
     local nameL = make("TextLabel", {Size = UDim2.new(1, -92, 1, 0), Position = UDim2.fromOffset(28, 0), BackgroundTransparency = 1, Text = "DRAXX",
@@ -477,10 +405,7 @@ do
     local function smallBtn(parent, text, x, y, w, cb)
         local b = make("TextButton", {Size = UDim2.fromOffset(w, 20), Position = UDim2.fromOffset(x, y), BackgroundColor3 = Color3.fromRGB(30, 30, 33), Text = text,
             Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 5}, parent)
-        make("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
         local bs = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
-        b.MouseEnter:Connect(function() tw(b, {BackgroundColor3 = Color3.fromRGB(46, 46, 56)}, 0.1) end)
-        b.MouseLeave:Connect(function() tw(b, {BackgroundColor3 = Color3.fromRGB(30, 30, 33)}, 0.12) end)
         b.MouseButton1Click:Connect(function() idleAt = tick() cb() if X.uiTick then X.uiTick() end end)
         return b, bs
     end
@@ -498,11 +423,6 @@ do
         local b, bs = smallBtn(eL, nm, 10 + (k - 1) * 51, 0, 48, function() setPage(k) end)
         b.Size = UDim2.fromOffset(48, 18)
         ptab[k] = {b = b, st = bs}
-    end
-    do
-        local dv = make("Frame", {Size = UDim2.new(1, -20, 0, 1), Position = UDim2.fromOffset(10, 21), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 3}, eL)
-        make("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.5), NumberSequenceKeypoint.new(0.85, 0.5), NumberSequenceKeypoint.new(1, 1)})}, dv)
-        reg(function(c) dv.BackgroundColor3 = c end)
     end
     setPage(1)
     -- halaman CALL: 4 call terdekat + tombol TP tiap baris
@@ -603,14 +523,6 @@ do
         local rr = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
         if rr and X.waypoints then table.insert(X.waypoints, {name = "WP" .. (#X.waypoints + 1), pos = rr.Position}) notify("Waypoint ditambah") end
     end)
-    local apB, apS = smallBtn(pg4, "AUTOPILOT", 14, 102, 92, function()
-        local AP = X.AP
-        if not AP then return end
-        AP.On = not AP.On AP.idx = nil AP.pathT = nil
-        if AP.On then X.apInit() else X.apStop() AP.status = "OFF" end
-        notify(AP.On and "Autopilot ON" or "Autopilot OFF")
-    end)
-    local apFB, apFS = smallBtn(pg4, "AP FLOAT", 112, 102, 92, function() M.APFloat = not (M.APFloat ~= false) end)
     make("TextLabel", {Size = UDim2.fromOffset(30, 14), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Text = "MAP", Font = Enum.Font.Code,
         TextSize = 8, TextColor3 = C.Dim, TextXAlignment = LEFT}, pg1)
     local mapV = make("TextLabel", {Size = UDim2.new(1, -62, 0, 14), Position = UDim2.fromOffset(44, 0), BackgroundTransparency = 1, Text = "-",
@@ -637,7 +549,7 @@ do
     for i, df in ipairs(defs) do
         local b = make("TextButton", {Size = UDim2.fromOffset(65, 22), Position = UDim2.fromOffset(14 + (i - 1) * 70, 86), BackgroundColor3 = Color3.fromRGB(30, 30, 33),
             Text = df[1], Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 5}, pg1)
-        make("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
+        corner(b, 2)
         local bs = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
         b.MouseButton1Click:Connect(function() idleAt = tick() df[2]() if X.uiTick then X.uiTick() end end)
         ibtn[i] = {b = b, st = bs, get = df[3]}
@@ -651,7 +563,7 @@ do
         local nx = math.clamp(isl.Position.X.Offset, w / 2 + 6, vp.X - w / 2 - 6)
         local ny = math.clamp(isl.Position.Y.Offset, 4, math.max(4, vp.Y - h - 4))
         tw(isl, {Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(nx, ny)}, 0.34, Enum.EasingStyle.Back)
-        tw(icorner, {CornerRadius = UDim.new(0, v and 16 or 14)}, 0.25)
+        tw(icorner, {CornerRadius = UDim.new(0, v and 8 or 10)}, 0.25)
         if v then
             task.delay(0.1, function() if expanded then eL.Visible = true end end)
             if X.uiTick then X.uiTick() end
@@ -680,29 +592,21 @@ do
     end)
     task.spawn(function()
         while running do
-            task.wait(0.3)
-            pcall(function()
+            task.wait(0.6)
+            if isl.Visible and chipF.Visible then pcall(function()
+                local AP = X.AP
+                chipCap.Text = tostring(GI.Name):sub(1, 20) .. "  |  " .. getPing()
                 local t = rightL.Text or ""
-                local num, cap = t:match("^(%S+)%s*(.*)$")
-                chipVal.Text = num or "-"
-                chipCap.Text = (cap and cap ~= "") and cap or "SMART"
+                chipVal.Text = (t ~= "" and t) or "Siap"
                 chipVal.TextColor3 = rightL.TextColor3 == C.Dim and Color3.new(1, 1, 1) or rightL.TextColor3
-            end)
-        end
-    end)
-    task.spawn(function()
-        local t = 0
-        while running do
-            task.wait(0.04)
-            if isl.Visible and X.ready then
-                t = t + 0.04
-                pcall(function()
-                    istG.Rotation = (t * 70) % 360
-                    shimG.Offset = Vector2.new((t * 0.8) % 2 - 1, 0)
-                    local pl = 0.5 + 0.5 * math.sin(t * (X.islAlert and 12 or 4))
-                    chipBar.BackgroundTransparency = 0.55 * (1 - pl)
-                end)
-            end
+                if AP and AP.On then
+                    chipAP.Text = "AP " .. tostring(AP.status or ""):sub(1, 18) .. " | " .. math.floor(AP.spdNow or 0) .. " st/s"
+                    chipAP.TextColor3 = C.Accent
+                else
+                    chipAP.Text = X.activeCount() .. " fitur aktif" .. (X.lastNote and ("  |  " .. X.lastNote:sub(1, 16)) or "")
+                    chipAP.TextColor3 = C.Dim
+                end
+            end) end
         end
     end)
     function X.islandSet(on) isl.Visible = on and true or false end
@@ -715,7 +619,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 8.3    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 8.1    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -742,17 +646,6 @@ do
             if X.islPop and expanded and tick() - X.islPop > 9 and idleAt <= X.islPop + 0.5 then X.islPop = nil setExpanded(false) return end
         end
         if X.floatDot then X.floatDot.BackgroundColor3 = n > 0 and Color3.fromRGB(255, 70, 70) or C.Accent end
-        do
-            local al = n > 0
-            if al ~= (X.islAlert or false) then
-                X.islAlert = al
-                local c = al and Color3.fromRGB(255, 70, 70) or C.Accent
-                paintIstroke(c) chipBar.BackgroundColor3 = c chipFill.BackgroundColor3 = c shim.BackgroundColor3 = c
-            end
-            local ni2 = X.Inc and #X.Inc.list or 0
-            local ratio = al and 1 or (ni2 > 0 and math.min(1, 0.3 + ni2 * 0.14) or math.clamp(fpsv / 60, 0.05, 1))
-            chipFill.Size = UDim2.fromScale(ratio, 1)
-        end
         if n > 0 then
             rightL.Text = n .. " ALERT" rightL.TextColor3 = Color3.fromRGB(255, 120, 120) idot.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
         else
@@ -848,10 +741,6 @@ do
                 tb.b.TextColor3 = on and C.Accent or C.Dim
                 tb.st.Color = on and C.Accent or C.Border
             end
-            local apOn = X.AP and X.AP.On
-            apB.TextColor3 = apOn and C.Accent or C.Dim apS.Color = apOn and C.Accent or C.Border
-            local fo = M.APFloat ~= false
-            apFB.TextColor3 = fo and C.Accent or C.Dim apFS.Color = fo and C.Accent or C.Border
         end
     end
 
@@ -886,7 +775,6 @@ do
         local fb = make("TextButton", {Name = "FloatBtn", Size = UDim2.fromOffset(FS, FS), Position = UDim2.new(0, 8, 0.5, -23), BackgroundColor3 = Color3.fromRGB(8, 8, 10),
             BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 30, Visible = M.FloatBtn ~= false}, gui)
         local fst = make("UIStroke", {Color = C.Accent, Thickness = 1.5}, fb)
-        X.floatFrames = X.floatFrames or {} X.floatFrames.fb = fb
         local fav = make("ImageLabel", {Size = UDim2.fromOffset(FS - 8, FS - 18), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
             Image = headshot(LP.UserId), ImageTransparency = 0.12, ZIndex = 31}, fb)
         local ftag = make("TextLabel", {Size = UDim2.fromOffset(FS - 8, 11), Position = UDim2.fromOffset(4, FS - 14), BackgroundColor3 = C.Accent, BorderSizePixel = 0,
@@ -913,41 +801,6 @@ do
             end)
         end)
         function X.floatSet(on) fb.Visible = on and true or false end
-    end
-    -- rapikan 3 widget floating (smart / DX / AP) supaya tidak saling tumpuk
-    function X.dockFix()
-        local F = X.floatFrames or {}
-        local vp = Camera.ViewportSize
-        local list = {}
-        for _, k in ipairs({"isl", "fb", "ap"}) do
-            local o = F[k]
-            if o and o.Parent and o.Visible then
-                local s, p = o.Size, o.Position
-                local w, h = s.X.Offset, s.Y.Offset
-                local x = p.X.Offset + p.X.Scale * vp.X
-                local y = p.Y.Offset + p.Y.Scale * vp.Y
-                if k == "isl" then x = x - w / 2 end
-                list[#list + 1] = {x = x, y = y, w = w, h = h, o = o, k = k}
-            end
-        end
-        local bad = false
-        for i = 1, #list do
-            local a = list[i]
-            if a.x < -4 or a.y < -4 or a.x + a.w > vp.X + 4 or a.y + a.h > vp.Y + 4 then bad = true end
-            for j = i + 1, #list do
-                local b = list[j]
-                if a.x < b.x + b.w + 4 and b.x < a.x + a.w + 4 and a.y < b.y + b.h + 4 and b.y < a.y + a.h + 4 then bad = true end
-            end
-        end
-        if not bad then return end
-        local cx, cy, colW = 12, 64, 0
-        for _, r in ipairs(list) do
-            if cy + r.h > vp.Y - 8 then cx = cx + colW + 10 cy = 64 colW = 0 end
-            if r.k == "isl" then r.o.Position = UDim2.fromOffset(cx + r.w / 2, cy) else r.o.Position = UDim2.fromOffset(cx, cy) end
-            if r.k == "ap" then M.APX, M.APY = cx, cy end
-            cy = cy + r.h + 10
-            colW = math.max(colW, r.w)
-        end
     end
     layout(false)
     task.defer(function() setOpen(true) end)
@@ -3166,7 +3019,6 @@ function X.speedTick(dt, physics)
 end
 
 conn(RunService.Heartbeat, function(dt)
-    if not X.ready then return end
     if X.specTarget then
         local h = X.specTarget.Character and X.specTarget.Character:FindFirstChildOfClass("Humanoid")
         if h and Camera.CameraSubject ~= h then Camera.CameraSubject = h end
@@ -3204,7 +3056,6 @@ conn(RunService.Heartbeat, function(dt)
     elseif X.flyBV then X.stopFly() end
 end)
 conn(RunService.Stepped, function(_, dt)
-    if not X.ready then return end
     if M.Speed and M.SpeedMode == "WalkSpeed" then X.speedTick(dt, false) end
     if M.Noclip and LP.Character then
         for _, p in ipairs(LP.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
@@ -3270,7 +3121,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Accent = {math.floor(C.Accent.R * 255 + 0.5), math.floor(C.Accent.G * 255 + 0.5), math.floor(C.Accent.B * 255 + 0.5)}, Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "8.3", Accent = {math.floor(C.Accent.R * 255 + 0.5), math.floor(C.Accent.G * 255 + 0.5), math.floor(C.Accent.B * 255 + 0.5)}, Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -3313,6 +3164,7 @@ local function loadCfg(silent)
     npcKw = parseKw(G.NpcKeywords) rebuildTagKw() evKw = parseKw(HLP.EvKw)
     for _, c in ipairs({S.Player, S.NPC, S.Car}) do if not X.STYLES[c.Style or ""] then c.Style = "Modern" end end
     X.cfgLoaded = true
+    if data.Ver ~= "8.3" then data.Accent = nil end -- tema baru DRAXX (navy/cyan) jadi bawaan, setelan lama tidak menimpa
     X.pendingUI = data.U
     if type(data.Accent) == "table" and data.Accent[1] then X.pendingAccent = Color3.fromRGB(data.Accent[1], data.Accent[2] or 0, data.Accent[3] or 0) end
     if type(data.Msgs) == "table" then X.AdminMsgs = data.Msgs end
@@ -4428,30 +4280,61 @@ function X.crossHit(range)
     rp.FilterDescendantsInstances = {LP.Character, Camera}
     return Workspace:Raycast(ray.Origin, ray.Direction * range, rp)
 end
+function X.taserFind(range)
+    -- 1) ray tepat di crosshair; 2) cadangan: NPC terdekat dari crosshair (<= 48 px) dengan garis pandang bersih
+    local res = X.crossHit(range)
+    if res then
+        local p = res.Instance
+        while p and p ~= Workspace do
+            local e = Ents[p]
+            if e and e.kind == "NPC" then return p, e end
+            p = p.Parent
+        end
+    end
+    local vp = Camera.ViewportSize
+    local cp = Camera.CFrame.Position
+    local bm, be, bd
+    for m, e in pairs(Ents) do
+        if e.kind == "NPC" and m.Parent then
+            local pos = X.aimPoint(m, e)
+            if pos and (pos - cp).Magnitude <= range then
+                local sp, on = Camera:WorldToViewportPoint(pos)
+                if on and sp.Z > 0 then
+                    local d = (Vector2.new(sp.X, sp.Y) - vp / 2).Magnitude
+                    if d <= 48 and (not bd or d < bd) then bm, be, bd = m, e, d end
+                end
+            end
+        end
+    end
+    if bm then
+        local pos = X.aimPoint(bm, be)
+        local rp = X.crossRP
+        rp.FilterDescendantsInstances = {LP.Character, Camera}
+        local los = Workspace:Raycast(cp, pos - cp, rp)
+        if not los or los.Instance:IsDescendantOf(bm) then return bm, be end
+    end
+end
 function X.taserStep()
     local A = X.AK
-    if not A.Taser then return end
+    if not A.Taser then X.taserStatus = "OFF" return end
     local now = tick()
     if now - (X.taserT or 0) < A.TaserDelay then return end
     local ch = LP.Character
     local tool = ch and ch:FindFirstChildOfClass("Tool")
-    if not tool then return end
+    if not tool then X.taserStatus = "menunggu: belum pegang tool" return end
     if A.TaserOnly then
         local n = tool.Name:lower()
-        if not (n:find("taser", 1, true) or n:find("stun", 1, true) or n:find("x26", 1, true) or n:find("x2", 1, true)) then return end
+        if not (n:find("taser", 1, true) or n:find("stun", 1, true) or n:find("x26", 1, true) or n:find("x2 ", 1, true)) then X.taserStatus = "menunggu: bukan taser" return end
     end
-    local res = X.crossHit(A.TaserRange)
-    if not res then return end
-    local p, hit = res.Instance, nil
-    while p and p ~= Workspace do
-        local e = Ents[p]
-        if e and e.kind == "NPC" then hit = e break end
-        p = p.Parent
-    end
-    if not hit then return end
+    local m, hit = X.taserFind(A.TaserRange)
+    if not hit then X.taserStatus = "siaga" return end
     local t = hit.tags or {}
-    if t.Arrest or t.Down then return end
+    if t.Arrest or t.Down or t.Surrender then X.taserStatus = "target sudah aman" return end
+    X.taserLast = X.taserLast or {}
+    if (X.taserLast[m] or 0) > now - 2.5 then return end -- jangan tembak target yang sama berulang sebelum statusnya sempat berubah
+    X.taserLast[m] = now
     X.taserT = now
+    X.taserStatus = "tembak"
     pcall(function() tool:Activate() end)
     task.delay(0.12, function() pcall(function() tool:Deactivate() end) end)
     if A.TaserClick and X.VIM then
@@ -4742,15 +4625,13 @@ function X.specNearestEnt(kind)
 end
 
 ---------------------------------------------------------------- loop
-conn(RunService.Stepped, function(_, dt) if X.ready then pcall(X.wallStep, dt) end end)
+conn(RunService.Stepped, function(_, dt) pcall(X.wallStep, dt) end)
 conn(RunService.Heartbeat, function()
-    if not X.ready then return end
     pcall(X.godStep)
     pcall(X.taserStep)
 end)
 RunService:BindToRenderStep("DRAXXAction", Enum.RenderPriority.Camera.Value + 3, function()
     if not running then RunService:UnbindFromRenderStep("DRAXXAction") return end
-    if not X.ready then return end
     pcall(X.specStep)
     pcall(X.grabStep)
 end)
@@ -4774,7 +4655,7 @@ function X.buildActions(T)
     T:Toggle("Tambah klik layar (cadangan)", A, "TaserClick")
     T:Slider("Jarak maksimal", A, "TaserRange", 20, 300, 5)
     T:Slider("Jeda antar tembakan (dtk)", A, "TaserDelay", 0.2, 2, 0.1)
-    T:Note("Pegang taser, arahkan crosshair ke NPC: otomatis menembak. NPC yang sudah diborgol / roboh dilewati.", 44)
+    T:Note("Pegang taser, arahkan crosshair ke NPC (toleransi 48 px): otomatis menembak. NPC yang sudah diborgol / menyerah / roboh dilewati, dan target yang sama tidak ditembak berulang dalam 2,5 dtk.", 56)
     T:Section("Pindahkan Objek")
     T:Toggle("Mode pilih objek (tap / sentuh)", X.OBJ, "pick", function(on) notify(on and "Tap atau sentuh objek untuk memilih" or "Mode pilih OFF") end)
     T:Button("PILIH OBJEK DI CROSSHAIR / TUTUP", X.grabToggle, "primary")
@@ -4830,26 +4711,53 @@ function X.aimStep()
     local now = tick()
     local mine = X.myCar()
     local psus = X.pursuitTarget()
-    local best, bd, bpos
-    local function consider(m, e)
-        if m == mine or not m.Parent then return end
-        if not X.isChased(m, e, now, psus) then return end
-        local pos = X.aimPoint(m, e)
-        if not pos or (pos - r.Position).Magnitude > A.Range then return end
-        local sp, on = Camera:WorldToViewportPoint(pos)
-        if not (on and sp.Z > 0) then return end
-        local d = (Vector2.new(sp.X, sp.Y) - vp / 2).Magnitude
-        if d > A.FOV then return end
-        if m == X.aimTarget then d = d * 0.6 end -- lengket ke target lama biar nggak loncat-loncat
-        if not bd or d < bd then bd, best, bpos = d, m, pos end
+    local cp = Camera.CFrame.Position
+    -- pilih target maks 10x/dtk dan kunci minimal 0.6 dtk (tidak loncat antar target tanpa alasan)
+    if now - (X.aimPickT or 0) > 0.1 then
+        X.aimPickT = now
+        local lock = X.aimLock
+        local function inView(m, e)
+            if not m.Parent then return false end
+            local pos = X.aimPoint(m, e)
+            if not pos or (pos - r.Position).Magnitude > A.Range * 1.1 then return false end
+            local sp, on = Camera:WorldToViewportPoint(pos)
+            if not (on and sp.Z > 0) then return false end
+            return (Vector2.new(sp.X, sp.Y) - vp / 2).Magnitude <= A.FOV * 1.25, pos, (Vector2.new(sp.X, sp.Y) - vp / 2).Magnitude
+        end
+        local keep
+        if lock and lock.m ~= mine and Ents[lock.m] and X.isChased(lock.m, Ents[lock.m], now, psus) then
+            local okv = inView(lock.m, Ents[lock.m])
+            if okv then keep = lock.m end
+        end
+        if keep and now - lock.t < 0.6 then
+            X.aimTarget = keep
+        else
+            local best, bd
+            for m, e in pairs(Ents) do
+                if (e.kind == "NPC" or e.kind == "Car") and m ~= mine and m.Parent and X.isChased(m, e, now, psus) then
+                    local okv, pos, d = inView(m, e)
+                    if okv and d <= A.FOV then
+                        if m == keep then d = d * 0.5 end
+                        if not bd or d < bd then bd, best = d, m end
+                    end
+                end
+            end
+            if best ~= X.aimTarget then X.aimLock = best and {m = best, t = now} or nil end
+            X.aimTarget = best
+        end
     end
-    for m, e in pairs(Ents) do
-        if e.kind == "NPC" or e.kind == "Car" then consider(m, e) end
-    end
-    X.aimTarget = best
-    if bpos then
-        local cp = Camera.CFrame.Position
-        Camera.CFrame = Camera.CFrame:Lerp(CFrame.lookAt(cp, bpos), math.clamp(A.Smooth, 0.05, 1))
+    local tm = X.aimTarget
+    if tm and (not tm.Parent or not Ents[tm]) then X.aimTarget = nil tm = nil end
+    if tm then
+        local bpos = X.aimPoint(tm, Ents[tm])
+        if bpos then
+            local want = CFrame.lookAt(cp, bpos)
+            local ang = math.acos(math.clamp(Camera.CFrame.LookVector:Dot((bpos - cp).Unit), -1, 1))
+            if ang > 0.008 then -- deadzone ~0.5 derajat: kamera tidak bergetar saat sudah pas
+                local a = 1 - (1 - math.clamp(A.Smooth, 0.05, 1)) ^ (math.min(X.aimDt or 0.016, 0.1) * 60)
+                Camera.CFrame = Camera.CFrame:Lerp(want, a)
+            end
+        end
     end
 end
 function X.aimStart()
@@ -4859,10 +4767,11 @@ function X.aimStart()
         local okc, c = pcall(Drawing.new, "Circle")
         if okc then c.NumSides = 64 c.Thickness = 1 c.Filled = false c.Transparency = 0.8 c.Visible = false X.aimCircle = c end
     end
-    RunService:BindToRenderStep("DRAXXAim", Enum.RenderPriority.Camera.Value + 1, function()
+    RunService:BindToRenderStep("DRAXXAim", Enum.RenderPriority.Camera.Value + 1, function(dt)
         if not running then
             RunService:UnbindFromRenderStep("DRAXXAim") X.aimBound = false return
         end
+        X.aimDt = dt
         pcall(X.aimStep)
     end)
 end
@@ -5393,7 +5302,7 @@ PROFILES.lifeguard = {name = "Lifeguard", match = {"lifeguard"}, ids = {10776249
         end
     end)
     table.insert(modConns, RunService.Heartbeat:Connect(function()
-        if X.ready and S2.Breath then
+        if S2.Breath then
             pcall(function() if (LP:GetAttribute("Breath") or 1) < 1 then LP:SetAttribute("Breath", 1) end end)
         end
         if S2.Stamina then
@@ -5857,6 +5766,7 @@ function X.apStep(dt)
     local cf = seat.CFrame
     local vel = seat.AssemblyLinearVelocity
     local spd = Vector3.new(vel.X, 0, vel.Z).Magnitude
+    AP.spdNow = spd
     if X.apManual() then AP.manualUntil = tick() + 1.2 end
     if tick() < (AP.manualUntil or 0) then
         AP.status = "MANUAL - lo yang nyetir (autopilot lanjut 1 dtk setelah dilepas)"
@@ -5981,17 +5891,14 @@ function X.apFloat()
     local AP = X.AP
     if X.apFloatUI then return end
     local f = make("Frame", {Name = "APFloat", Size = UDim2.fromOffset(120, 34), Position = UDim2.fromOffset(M.APX or 10, M.APY or 120),
-        BackgroundColor3 = Color3.fromRGB(10, 10, 14), BorderSizePixel = 0, ZIndex = 42, Visible = M.APFloat ~= false}, gui)
-    make("UICorner", {CornerRadius = UDim.new(0, 10)}, f)
+        BackgroundColor3 = Color3.fromRGB(10, 10, 14), BorderSizePixel = 0, ZIndex = 35, Visible = M.APFloat ~= false}, gui)
     local fs = make("UIStroke", {Color = C.Accent, Thickness = 1}, f)
-    X.floatFrames = X.floatFrames or {} X.floatFrames.ap = f
     reg(function(c) fs.Color = c end)
     local main = make("TextButton", {Size = UDim2.fromOffset(70, 34), BackgroundTransparency = 1, Text = "AP OFF", Font = Enum.Font.Gotham, TextSize = 11,
-        TextColor3 = C.Dim, AutoButtonColor = false, ZIndex = 43}, f)
+        TextColor3 = C.Dim, AutoButtonColor = false, ZIndex = 36}, f)
     local function mini(txt, x, cb)
         local b = make("TextButton", {Size = UDim2.fromOffset(22, 26), Position = UDim2.fromOffset(x, 4), BackgroundColor3 = Color3.fromRGB(28, 28, 32), Text = txt,
-            Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 43}, f)
-        make("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
+            Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 36}, f)
         b.MouseButton1Click:Connect(cb)
     end
     mini("-", 72, function() AP.Speed = math.max(20, AP.Speed - 5) end)
@@ -6078,7 +5985,7 @@ function X.buildAutopilot(T)
     end)
 end
 conn(RunService.Heartbeat, function(dt)
-    if X.ready and X.AP.On then pcall(X.apStep, dt) end
+    if X.AP.On then pcall(X.apStep, dt) end
 end)
 
 --// ---- deteksi game ----
@@ -6107,15 +6014,22 @@ loadProfile = function(p)
     for _, n in ipairs({"Hack"}) do
         if Win.tabs[n] then Win.tabs[n].btn.Visible = true end
     end
-    for _, o in ipairs({"Home"}) do if Win.tabs[o] then Win.Select(o) break end end
+    for _, o in ipairs({"HOME", "Home"}) do if Win.tabs[o] then Win.Select(o) break end end
     notify("Profil: " .. p.name)
 end
 
 --// ===== AVATAR FULL BODY + DAFTAR PLAYER + ISI TAS =====
+function X.isShown(o)
+    while o and o:IsA("GuiObject") do
+        if not o.Visible then return false end
+        o = o.Parent
+    end
+    return o ~= nil
+end
 function X.gameAvatar(parent, w, h, pos, who)
     who = who or LP
     local base = make("ImageLabel", {Size = UDim2.fromOffset(w, h), Position = pos or UDim2.fromOffset(0, 0), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
-        Image = "rbxthumb://type=Avatar&id=" .. who.UserId .. "&w=420&h=420", ScaleType = Enum.ScaleType.Fit}, parent)
+        Image = "rbxthumb://type=Avatar&id=" .. who.UserId .. "&w=420&h=420", ScaleType = Enum.ScaleType.Fit, ClipsDescendants = true}, parent)
     make("UICorner", {CornerRadius = UDim.new(0, 6)}, base)
     local vf = make("ViewportFrame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 2,
         Ambient = Color3.fromRGB(200, 200, 205), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-0.6, -0.8, -0.6)}, base)
@@ -6125,14 +6039,7 @@ function X.gameAvatar(parent, w, h, pos, who)
     vf.CurrentCamera = cam
     local wm = Instance.new("WorldModel")
     wm.Parent = vf
-    local function shown()
-        local o = base
-        while o and o:IsA("GuiObject") do
-            if not o.Visible then return false end
-            o = o.Parent
-        end
-        return o ~= nil
-    end
+    local function shown() return X.isShown(base) end
     local function refresh()
         local ch = who.Character
         local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
@@ -6155,6 +6062,7 @@ function X.gameAvatar(parent, w, h, pos, who)
         cl.Parent = wm
         cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.9, -11), Vector3.new(0, 0.35, 0))
         vf.Visible = true
+        base.ImageTransparency = 1 -- pakai SATU avatar saja: foto akun disembunyikan begitu tampilan in-game siap (tidak numpuk)
         return true
     end
     task.spawn(function()
@@ -6259,6 +6167,61 @@ function X.buildPlayerList(T, ingame)
     sig = (function() local n = {} for _, p in ipairs(Players:GetPlayers()) do n[#n + 1] = p.UserId end table.sort(n) return table.concat(n, ",") end)()
     return rebuild
 end
+--// HOME dashboard: latar + thumbnail game, profil pemain, info game & DRAXX (dibuat sekali, teks diperbarui tiap 2 dtk hanya kalau terlihat)
+function X.activeCount()
+    local n = 0
+    for _, k in ipairs({"Speed", "Fly", "Noclip", "InfJump", "Radar", "Fullbright", "NoFog", "TimeOn", "FOV", "ClickTP", "JumpOn", "GravityOn", "Crosshair"}) do if M[k] then n = n + 1 end end
+    if G.Enabled then for _, c in ipairs({S.Player, S.NPC, S.Car}) do if c.Enabled then n = n + 1 end end end
+    if X.AIM and X.AIM.On then n = n + 1 end
+    if X.AP and X.AP.On then n = n + 1 end
+    if X.AK then for _, k in ipairs({"God", "Wall", "Taser"}) do if X.AK[k] then n = n + 1 end end end
+    return n
+end
+function X.homeCard(T)
+    local r = T:Raw(168)
+    r.ClipsDescendants = true
+    local gid = game.GameId
+    local icon = "rbxthumb://type=GameIcon&id=" .. tostring(gid) .. "&w=256&h=256"
+    local bg = make("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Panel, BorderSizePixel = 0, Image = icon, ImageTransparency = 0.45, ScaleType = Enum.ScaleType.Crop, ZIndex = 1}, r)
+    local ov = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.BG, BackgroundTransparency = 0.28, BorderSizePixel = 0, ZIndex = 2}, r)
+    task.delay(7, function() if bg.Parent and not bg.IsLoaded then bg.Image = "" ov.BackgroundTransparency = 0 end end) -- gambar gagal dimuat: polos saja
+    local ic = make("ImageLabel", {Size = UDim2.fromOffset(78, 78), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = C.Item2, BorderSizePixel = 0, Image = icon, ScaleType = Enum.ScaleType.Crop, ZIndex = 3}, r)
+    make("UICorner", {CornerRadius = UDim.new(0, 8)}, ic)
+    make("UIStroke", {Color = C.Accent, Thickness = 1, Transparency = 0.4}, ic)
+    local function L(txt, y, sz, col, x, w, font)
+        return make("TextLabel", {Size = UDim2.new(1, -(x + 10) - (w or 0), 0, sz + 4), Position = UDim2.fromOffset(x, y), BackgroundTransparency = 1, Text = txt, Font = font or Enum.Font.Gotham,
+            TextSize = sz, TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4}, r)
+    end
+    local tName = L(GI.Name, 10, 15, C.Text, 98)
+    local tId = L("Place " .. tostring(game.PlaceId), 32, 10, C.Dim, 98)
+    local tSrv = L("", 48, 10, C.Accent, 98)
+    local tNote = L("", 64, 10, C.Dim, 98)
+    -- profil pemain (avatar akun: headshot, bukan full body in-game)
+    local hs = make("ImageLabel", {Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(10, 100), BackgroundColor3 = C.Item2, BorderSizePixel = 0, Image = headshot(LP.UserId), ZIndex = 3}, r)
+    make("UICorner", {CornerRadius = UDim.new(1, 0)}, hs)
+    L(LP.DisplayName, 100, 12, C.Text, 58)
+    L("@" .. LP.Name, 117, 10, C.Dim, 58)
+    local tDx = L("", 134, 10, C.Dim, 10)
+    local tAct = L("", 100, 11, C.Accent, 150)
+    tAct.TextXAlignment = Enum.TextXAlignment.Right tAct.Position = UDim2.new(0, 150, 0, 100) tAct.Size = UDim2.new(1, -160, 0, 15)
+    local function upd()
+        tName.Text = GI.Name
+        local pl, mx = #Players:GetPlayers(), Players.MaxPlayers
+        tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
+        local pn = tonumber((getPing():match("%d+"))) or 0
+        tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
+        tDx.Text = "DRAXX v8.3  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tAct.Text = X.activeCount() .. " fitur aktif"
+    end
+    pcall(upd)
+    task.spawn(function()
+        while r.Parent and running do
+            task.wait(2)
+            if X.isShown(r) then pcall(upd) end
+        end
+    end)
+    return r
+end
 function X.bodyCard(T, mode)
     local r = T:Raw(160)
     local w = 92
@@ -6300,8 +6263,10 @@ do
     end
 
     ---------------------------------------------------------------- HOME
-    local pHome = Win.AddTab("Home", "home", 0)
-    pHome:Section("Selamat Datang")
+    local pHome = Win.AddTab("HOME", "home", 0)
+    pHome:Section("HOME")
+    X.homeCard(pHome)
+    pHome:Section("Karakter (tampilan in-game)")
     X.bodyCard(pHome, "game")
     pHome:Note("Tap Smart Floating (pil kecil, bisa digeser) buat info cepat. Menu kiri: ESP = Player/NPC/Car, Patrol = kejadian + TP + bukti/BOLO/aim, Hack = radar/fly/speed, Akun = server + profil, Setelan = tema + simpan.", 52)
     pHome:Section("Pesan Dev")
@@ -6600,7 +6565,6 @@ conn(Players.PlayerAdded, addPlayer)
 conn(Players.PlayerRemoving, removePlayer)
 local warned = false
 conn(RunService.RenderStepped, function(dt)
-    if not X.ready then return end
     if M.Speed and M.SpeedMode == "WalkSpeed" then pcall(X.speedTick, dt, false) end
     local ok, err = pcall(frame, dt)
     if not ok and not warned then warned = true warn("[DRAXX] " .. tostring(err)) end
@@ -6633,7 +6597,6 @@ X.TELE = {
     url = "https://bot-gist-manager.amirnendra001.workers.dev", -- alamat Worker (sama dengan yang tampil di tab Roblox panel)
     key = "",                                      -- isi sama persis dengan secret TELE_KEY di Cloudflare (kosongkan kalau tidak dipakai)
     debug = false,                                 -- tampilkan notif hasil kirim (ubah ke false kalau sudah beres)
-    version = "8.2",                               -- samakan dengan kolom Versi saat Publikasikan di panel
     every = 20,                                    -- detik antar heartbeat
     session = X.HttpService:GenerateGUID(false),
 }
@@ -6662,8 +6625,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = X.TELE.version,
-        cap = "cmd1",
+        version = "7.0",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -6697,54 +6659,31 @@ function X.teleSend(event)
     end)
 end
 
--- pesan admin: masuk ke "Pesan Dev" di tab Home + notifikasi
-X.inbox = X.inbox or {}
-function X.teleMsg(text, who)
-    table.insert(X.inbox, 1, {t = os.time(), text = tostring(text), who = who or "Admin"})
-    if #X.inbox > 30 then table.remove(X.inbox) end
-    if X.adminMsg then pcall(X.adminMsg, tostring(text)) end
-    pcall(notify, "[" .. (who or "Admin") .. "] " .. tostring(text))
-    pcall(function()
-        game:GetService("StarterGui"):SetCore("SendNotification", {Title = who or "Pesan dari admin", Text = tostring(text), Duration = 10})
-    end)
-end
-
-function X.teleOff(name)
-    if name == "ESP" then G.Enabled = false
-    elseif name == "AIM" then if X.AIM then X.AIM.On = false end
-    elseif M[name] ~= nil then M[name] = false end
-end
-
--- jalankan balasan panel: blokir, kunci, pesan, perintah, fitur global, pengumuman, versi
+-- jalankan perintah dari panel (pesan, matikan fitur, rejoin, unload, blokir)
 function X.teleHandle(data)
     if data.blocked then
-        X.teleMsg(data.reason and data.reason ~= "" and ("Akses diblokir: " .. data.reason) or "Akses diblokir oleh admin", "Admin")
-        task.wait(1.5)
+        pcall(notify, "Akses diblokir oleh admin")
+        task.wait(1)
         if unload then unload() end
         return
-    end
-    for name, allowed in pairs(data.flags or {}) do
-        if allowed == false then X.teleOff(name) end
-    end
-    if data.motd and data.motd ~= "" then X.teleMsg(data.motd, "Pengumuman") end
-    if data.latest and data.latest ~= "" and data.latest ~= X.TELE.version and X.updSeen ~= data.latest then
-        X.updSeen = data.latest
-        pcall(notify, "Update script tersedia: v" .. data.latest .. ". Jalankan ulang loadstring.")
     end
     for _, c in ipairs(data.cmds or {}) do
         local t, a = c.type, tostring(c.arg or "")
         if t == "notice" then
-            X.teleMsg(a, "Admin")
+            pcall(notify, "[Admin] " .. a)
+            pcall(X.adminMsg, a)
         elseif t == "feature_off" then
-            X.teleOff(a)
+            if a == "ESP" then G.Enabled = false
+            elseif a == "AIM" then if X.AIM then X.AIM.On = false end
+            elseif M[a] ~= nil then M[a] = false end
             pcall(notify, "Admin mematikan fitur " .. a)
         elseif t == "rejoin" then
             pcall(notify, "Admin meminta rejoin")
             task.wait(1.5)
             pcall(function() X.TeleportService:Teleport(game.PlaceId, LP) end)
         elseif t == "unload" then
-            X.teleMsg(a == "blocked" and "Akses diblokir oleh admin" or "Script dihentikan oleh admin", "Admin")
-            task.wait(1.5)
+            pcall(notify, "Script dihentikan oleh admin")
+            task.wait(1)
             if unload then unload() end
             return
         end
@@ -6758,10 +6697,6 @@ task.spawn(function()
         task.wait(math.max(15, X.TELE.every))
         X.teleSend("heartbeat")
     end
-end)
-table.insert(X.readyHooks, function()
-    pcall(X.apFloat)
-    task.delay(0.3, function() pcall(X.dockFix) end)
 end)
 task.spawn(function()
     X.loadUI(0.55, "Membaca setelan tersimpan")
