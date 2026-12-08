@@ -1,4 +1,4 @@
---// DRAXX v8.3 | Multi-Game Hub + Patrol Helper (Delta)
+--// DRAXX v8.4 | Multi-Game Hub + Patrol Helper (Delta)
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -265,6 +265,7 @@ do
     W, H = calcSize()
     main = make("Frame", {Name = "Main", Size = UDim2.fromOffset(W, H), AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = C.BG, BorderSizePixel = 0, ClipsDescendants = true, Visible = false}, gui)
+    make("UICorner", {CornerRadius = UDim.new(0, 8)}, main)
     local mstroke = make("UIStroke", {Color = C.Border, Thickness = 1}, main)
     reg(function(c) mstroke.Color = C.Border:Lerp(c, 0.25) end)
     mscale = make("UIScale", {Scale = M.UIScale}, main)
@@ -289,7 +290,7 @@ do
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
     make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
         Font = Enum.Font.GothamMedium, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v8.3",
+    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v8.4",
         Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
     reg(function(c) ver.TextColor3 = c end)
     subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
@@ -1514,17 +1515,25 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
             x.Dia.PointA = Vector2.new(ax, y1 - 4) x.Dia.PointB = Vector2.new(ax + 4, y1) x.Dia.PointC = Vector2.new(ax, y1 + 4) x.Dia.PointD = Vector2.new(ax - 4, y1)
             x.Dia.Color = bcol x.Dia.Transparency = 1 x.Dia.Visible = true
         else
-            local cw = maxW + 20
-            local top = math.max(2, y1 - 4 - total)
-            x.CardBg.Position = Vector2.new(cx - cw / 2, top) x.CardBg.Size = Vector2.new(cw, total) x.CardBg.Transparency = cardA x.CardBg.Visible = true
-            x.CardBorder.Position = Vector2.new(cx - cw / 2, top) x.CardBorder.Size = Vector2.new(cw, total) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.8 x.CardBorder.Visible = true
-            x.CardBar.Position = Vector2.new(cx - cw / 2, top) x.CardBar.Size = Vector2.new(3, total) x.CardBar.Color = bcol x.CardBar.Visible = true
+            -- KARTU DRAXX: persegi panjang rata kiri sejajar kotak, lebar minimum seragam, bar status di kiri, garis pemisah di bawah nama
+            local cw = math.max(maxW + 22, 116)
+            local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
+            local top = math.max(2, y1 - 5 - total)
+            x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, total) x.CardBg.Transparency = cardA x.CardBg.Visible = true
+            x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, total) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.88 x.CardBorder.Visible = true
+            x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(3, total) x.CardBar.Color = bcol x.CardBar.Visible = true
             local yy = top + 2
             for i = 1, nrows do
                 local t = x.Lines[i]
-                t.Position = Vector2.new(cx - rows[i].wt / 2 + 1.5, yy) t.Visible = true
+                t.Position = Vector2.new(left + 9, yy) t.Visible = true
                 yy = yy + rows[i][3] + 1
+                if i == 1 and nrows > 1 then
+                    x.Lead.From = Vector2.new(left + 8, yy + 1) x.Lead.To = Vector2.new(left + cw - 6, yy + 1)
+                    x.Lead.Color = C.Accent x.Lead.Transparency = 0.7 x.Lead.Thickness = 1 x.Lead.Visible = true
+                    yy = yy + 3
+                end
             end
+            x.CardBg.Size = Vector2.new(cw, yy - top + 2) x.CardBorder.Size = x.CardBg.Size x.CardBar.Size = Vector2.new(3, yy - top + 2)
         end
     elseif cfg.Name then
         local nm = X.cut(nameText, 46)
@@ -5948,6 +5957,7 @@ function X.buildAutopilot(T)
         notify(on and "Autopilot ON - pasang tujuan GPS, duduk di mobil" or "Autopilot OFF")
     end)
     local st = T:Info("Status")
+    local stRoute, stCar, stTrip = T:Info("Rute"), T:Info("Kendaraan"), T:Info("Perjalanan")
     T:Toggle("Gas otomatis (auto gas)", AP, "AutoGas")
     T:Toggle("Hindari mobil / bangunan di depan", AP, "Avoid")
     T:Toggle("Anti injak rumput (tetap di aspal)", AP, "StayRoad")
@@ -5980,7 +5990,25 @@ function X.buildAutopilot(T)
     task.spawn(function()
         while running do
             task.wait(0.4)
-            pcall(function() st.Text = AP.status end)
+            pcall(function()
+                st.Text = AP.status
+                local n = AP.path and #AP.path or 0
+                stRoute.Text = n > 0 and (n .. " titik rute | sumber " .. tostring(AP.src or "-")) or "belum ada rute (pasang tujuan GPS)"
+                local ch = LP.Character
+                local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+                local seat = hum and hum.SeatPart
+                local car = seat and seat:FindFirstAncestorOfClass("Model")
+                stCar.Text = seat and ((car and car.Name or seat.Name) .. " | " .. math.floor((AP.spdNow or 0) * 0.9) .. " km/j") or "tidak di mobil"
+                local mode = not AP.On and "OFF" or (tick() < (AP.manualUntil or 0) and "manual" or "otomatis")
+                stTrip.Text = mode .. " | maks " .. math.floor(AP.Speed * 0.9) .. " km/j | " .. (AP.StayRoad and "anti rumput" or "bebas") .. (AP.Avoid and " | hindari halangan" or "")
+            end)
+            -- notifikasi masalah (sekali per kejadian, jeda 8 dtk)
+            local s0 = tostring(AP.status or "")
+            local key = s0:find("TERHALANG", 1, true) and "halang" or (s0:find("rute tidak ketemu", 1, true) and "rute" or (s0:find("mundur", 1, true) and "macet" or nil))
+            if AP.On and key and key ~= AP.lastIssue and tick() - (AP.issueT or 0) > 8 then
+                AP.lastIssue, AP.issueT = key, tick()
+                notify(key == "halang" and "Autopilot: jalan terhalang" or (key == "rute" and "Autopilot: rute GPS tidak ketemu" or "Autopilot: tersangkut, mundur"))
+            elseif not key then AP.lastIssue = nil end
         end
     end)
 end
@@ -6210,7 +6238,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v8.3  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v8.4  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -6717,7 +6745,7 @@ task.spawn(function()
     X.loadUI(1, "Siap")
     task.wait(0.25)
     X.loadDone()
-    notify("DRAXX v8.3 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
+    notify("DRAXX v8.4 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
