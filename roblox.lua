@@ -237,7 +237,7 @@ do
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
     make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
         Font = Enum.Font.GothamMedium, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v7.6",
+    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v7.7",
         Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
     reg(function(c) ver.TextColor3 = c end)
     subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
@@ -535,7 +535,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 7.6    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 7.7    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -5227,14 +5227,35 @@ function X.apRoutePath()
     local mm = pg and pg:FindFirstChild("Minimap")
     local rt = mm and mm:FindFirstChild("Route", true)
     if not rt then return nil end
-    local nodes = {}
+    local fills, ws = {}, {}
     for _, p in ipairs(rt:GetChildren()) do
-        if p:IsA("BasePart") then
-            local c, s = p.Color, p.Size
-            local d = {s.X, s.Y, s.Z}
+        if p:IsA("BasePart") and p.Color.B > p.Color.R + 0.25 then
+            fills[#fills + 1] = p
+            local d = {p.Size.X, p.Size.Y, p.Size.Z}
             table.sort(d)
-            -- titik belok = bulatan tipis (dua sisi besar sama), warna biru (isi), bukan outline abu-abu
-            if c.B > c.R + 0.25 and d[1] < 0.8 and math.abs(d[2] - d[3]) < 0.3 then nodes[#nodes + 1] = p.Position end
+            ws[#ws + 1] = d[2]
+        end
+    end
+    table.sort(ws)
+    local w = ws[math.ceil(#ws / 2)] or 7
+    local nodes = {}
+    local function push(v)
+        local last = nodes[#nodes]
+        if last and Vector3.new(v.X - last.X, 0, v.Z - last.Z).Magnitude < 2 then return end
+        nodes[#nodes + 1] = v
+    end
+    for _, p in ipairs(fills) do
+        local s0 = p.Size
+        local m = math.max(s0.X, s0.Y, s0.Z)
+        if m > w + 0.4 then
+            -- ruas lurus: pakai kedua ujungnya (diurutkan supaya nyambung dengan titik sebelumnya)
+            local ax = (s0.X == m) and p.CFrame.RightVector or ((s0.Y == m) and p.CFrame.UpVector or p.CFrame.LookVector)
+            local a, b = p.Position - ax * (m / 2), p.Position + ax * (m / 2)
+            local last = nodes[#nodes]
+            if last and (b - last).Magnitude < (a - last).Magnitude then a, b = b, a end
+            push(a) push(b)
+        else
+            push(p.Position)
         end
     end
     if #nodes >= 2 then AP.path = nodes end
@@ -5330,7 +5351,16 @@ function X.apWalk(path, pos, look, ribbon)
         if d < bd then bi, bt, bd = i, t, d end
     end
     if not bi or bd > 250 then AP.idx = nil return nil, bd end
+    -- sudah lewat ujung ruas -> pindah ke ruas berikutnya (jangan terus membidik titik di belakang)
+    if bt > 0.96 and bi < #path - 1 then
+        bi = bi + 1
+        local a, b = path[bi], path[bi + 1]
+        local abx, abz = b.X - a.X, b.Z - a.Z
+        local l2 = abx * abx + abz * abz
+        bt = l2 > 0 and math.clamp(((pos.X - a.X) * abx + (pos.Z - a.Z) * abz) / l2, 0, 1) or 0
+    end
     if not ribbon then AP.idx = bi end
+    if bd > 14 then look = math.max(8, look * 0.55) end -- jauh dari jalur: bidik dekat supaya balik ke jalur
     local cur = path[bi] + (path[bi + 1] - path[bi]) * bt
     local remain, i, walked = look, bi, 0
     while true do
@@ -5349,7 +5379,8 @@ function X.apWalk(path, pos, look, ribbon)
         if a.Magnitude > 0.5 and b.Magnitude > 0.5 then
             local ang = math.acos(math.clamp(a.Unit:Dot(b.Unit), -1, 1))
             local dnode = Vector3.new(path[i].X - pos.X, 0, path[i].Z - pos.Z).Magnitude
-            if ang > 0.4 and dnode > 8 then
+            local ahead = Vector3.new(path[i].X - pos.X, 0, path[i].Z - pos.Z):Dot(a.Unit)
+            if ang > 0.4 and dnode > 8 and ahead > 4 then
                 AP.cornerAng, AP.cornerDist = ang, dnode
                 return Vector3.new(path[i].X, pos.Y, path[i].Z), bd
             end
@@ -5541,7 +5572,7 @@ function X.apStep(dt)
         local oc, ol, orr = X.apOff(pr), X.apOff(pr - rightV0 * 3.5), X.apOff(pr + rightV0 * 3.5)
         if oc or ol or orr then
             local bias = (ol and not orr) and 1 or ((orr and not ol) and -1 or 0)
-            steerRaw = math.clamp(steerRaw + bias * 0.75, -1, 1)
+            steerRaw = math.clamp(steerRaw + bias * 0.45, -1, 1)
             roadSlow = 0.55
         end
     end
@@ -6178,7 +6209,7 @@ task.spawn(function()
     if X.pendingAccent then pcall(setAccent, X.pendingAccent) end
     if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
     X.loadedOK = true
-    notify("DRAXX v7.6 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
+    notify("DRAXX v7.7 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
