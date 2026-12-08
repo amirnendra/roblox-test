@@ -75,7 +75,7 @@ S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {CardAlpha = 0.92, CardColor = Color3.fromRGB(12, 12, 18), Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {TextOutline = false, Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {APFloat = true, TextOutline = false, Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -237,7 +237,7 @@ do
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
     make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
         Font = Enum.Font.GothamMedium, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v7.3",
+    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v7.4",
         Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
     reg(function(c) ver.TextColor3 = c end)
     subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
@@ -535,7 +535,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 7.3    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 7.4    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -5161,7 +5161,7 @@ PROFILES.lifeguard = {name = "Lifeguard", match = {"lifeguard"}, ids = {10776249
 end}
 
 --// ================= AUTOPILOT MOBIL (ikut garis hijau di jalan) =================
-X.AP = {On = false, Speed = 55, Look = 20, Mode = "Auto", Color = true, status = "OFF", dots = {}, set = {}, beams = {}}
+X.AP = {On = false, Speed = 55, Look = 20, Mode = "Auto", Color = true, AutoGas = true, Avoid = true, Safe = 10, Smooth = 6, steer = 0, status = "OFF", dots = {}, set = {}, beams = {}}
 function X.apIsGreen(p)
     local c = p.Color
     return c.G > 0.45 and c.G > c.R * 1.5 and c.G > c.B * 1.3
@@ -5269,87 +5269,246 @@ function X.apWalk(path, pos, look)
         if i >= #path then return Vector3.new(path[#path].X, pos.Y, path[#path].Z), bd, true end
     end
 end
-function X.apStep()
+function X.apRays(seat, spd)
+    local AP = X.AP
+    local cf = seat.CFrame
+    local fl = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+    if fl.Magnitude < 0.01 then return 1e9, 1e9, 1e9, 60 end
+    local fwd = fl.Unit
+    local rightV = fwd:Cross(Vector3.yAxis)
+    local range = math.clamp(14 + spd * 0.9, 20, 90)
+    local ch = LP.Character
+    local ex = {}
+    if ch then ex[#ex + 1] = ch end
+    local car = X.myCar()
+    if car then ex[#ex + 1] = car end
+    local seatModel = seat:FindFirstAncestorOfClass("Model")
+    if seatModel and seatModel ~= car then ex[#ex + 1] = seatModel end
+    local rp = AP.rp
+    if not rp then rp = RaycastParams.new() rp.FilterType = Enum.RaycastFilterType.Exclude AP.rp = rp end
+    rp.FilterDescendantsInstances = ex
+    local origin = cf.Position + Vector3.new(0, 1.4, 0) + fwd * 3
+    local function cast(deg)
+        local r = math.rad(deg)
+        local dir = (fwd * math.cos(r) + rightV * math.sin(r)) * range
+        local hit = Workspace:Raycast(origin, dir, rp)
+        local guard = 0
+        while hit and guard < 4 do
+            local ins = hit.Instance
+            -- abaikan permukaan datar (jalan/rumput), part tembus, dan part transparan; sisanya = penghalang
+            local solid = ins.CanCollide and ins.Transparency < 0.95 and math.abs(hit.Normal.Y) < 0.65
+            if solid then return hit.Distance end
+            guard = guard + 1
+            ex[#ex + 1] = ins
+            rp.FilterDescendantsInstances = ex
+            hit = Workspace:Raycast(origin, dir, rp)
+        end
+        return range
+    end
+    local c = math.min(cast(0), cast(5), cast(-5))
+    local l = math.min(cast(-14), cast(-30))
+    local r = math.min(cast(14), cast(30))
+    return c, l, r, range
+end
+function X.apKeys(thr, steer)
+    local AP = X.AP
+    local vim = X.VIM
+    if not vim then return end
+    AP.keys = AP.keys or {}
+    local pwm = (tick() % 0.25) / 0.25
+    local want = {W = thr > 0.15, S = thr < -0.15, A = steer < -0.2 and pwm < -steer, D = steer > 0.2 and pwm < steer}
+    for k, on in pairs(want) do
+        if (AP.keys[k] or false) ~= on then
+            AP.keys[k] = on
+            pcall(function() vim:SendKeyEvent(on, Enum.KeyCode[k], false, game) end)
+        end
+    end
+end
+function X.apReleaseKeys()
+    local AP = X.AP
+    if AP.keys and X.VIM then
+        for k, on in pairs(AP.keys) do if on then pcall(function() X.VIM:SendKeyEvent(false, Enum.KeyCode[k], false, game) end) end end
+    end
+    AP.keys = {}
+end
+function X.apStep(dt)
+    dt = dt or 0.016
     local AP = X.AP
     local ch = LP.Character
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
     local seat = hum and hum.SeatPart
-    if not seat then AP.status = "ON - masuk mobil dulu" return end
+    if not seat then AP.status = "ON - masuk mobil dulu" X.apReleaseKeys() return end
     local cf = seat.CFrame
+    local vel = seat.AssemblyLinearVelocity
+    local spd = Vector3.new(vel.X, 0, vel.Z).Magnitude
     local best, bd
     local path = X.apRoutePath()
     local pts = {}
+    local look = AP.Look + spd * 0.35 -- makin cepat makin jauh melihat ke depan (anti zig-zag)
+    local arrived = false
     if path then
-        local tgt, off, done = X.apWalk(path, cf.Position, AP.Look)
-        if done and (cf.Position - tgt).Magnitude < 14 then
-            AP.status = "SAMPAI tujuan" AP.target = nil
-            if seat:IsA("VehicleSeat") then pcall(function() seat.ThrottleFloat = -1 seat.SteerFloat = 0 end) end
-            return
-        end
-        if tgt then best = tgt AP.src = "rute GPS (" .. #path .. " titik, " .. math.floor(off) .. "m dari jalur)" else AP.src = "rute GPS terlalu jauh dari mobil" end
+        local tgt, off, done = X.apWalk(path, cf.Position, look)
+        if done and tgt and (cf.Position - tgt).Magnitude < 14 then arrived = true end
+        if tgt then best = tgt AP.src = "rute GPS (" .. math.floor(off) .. "m dari jalur)" else AP.src = "rute GPS terlalu jauh dari mobil" end
     end
     if not best then pts = X.apPoints(cf.Position) AP.src = "garis hijau/titik (" .. #pts .. ")" end
     for _, p in ipairs(pts) do
         local rel = cf:PointToObjectSpace(p)
         local d = (p - cf.Position).Magnitude
         if rel.Z < -3 and d > 5 and d < 160 then
-            local score = math.abs(d - AP.Look)
+            local score = math.abs(d - look)
             if not bd or score < bd then best, bd = p, score end
         end
     end
-    if not best then AP.status = "ON - rute tidak ketemu: pasang tujuan di GPS/peta dulu (" .. (AP.src or "-") .. ")" AP.target = nil
-        if seat:IsA("VehicleSeat") and AP.Mode ~= "Fisika" then pcall(function() seat.ThrottleFloat = 0 seat.SteerFloat = 0 end) end
+    local seatDrive = seat:IsA("VehicleSeat") and AP.Mode ~= "Fisika" and AP.Mode ~= "Tombol"
+    local function drive(thr, steer)
+        if seatDrive then
+            pcall(function() seat.SteerFloat = steer if AP.AutoGas then seat.ThrottleFloat = thr end end)
+        elseif AP.Mode == "Tombol" then
+            X.apKeys(AP.AutoGas and thr or 0, steer)
+        else
+            local root = seat.AssemblyRootPart or seat
+            local fl = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+            if fl.Magnitude > 0.01 then
+                fl = fl.Unit
+                local rate = steer * 1.7 * math.clamp(spd / 18, 0.25, 1)
+                root.AssemblyAngularVelocity = Vector3.new(0, -rate, 0)
+                if AP.AutoGas then
+                    local sp = thr >= 0 and math.min(AP.Speed, spd + 26 * dt * thr) or math.max(0, spd - 55 * dt * -thr)
+                    root.AssemblyLinearVelocity = Vector3.new(fl.X * sp, vel.Y, fl.Z * sp)
+                end
+            end
+        end
+    end
+    if arrived then
+        AP.status = "SAMPAI tujuan" AP.target = nil
+        drive(spd > 2 and -1 or 0, 0) X.apReleaseKeys()
+        return
+    end
+    if not best then
+        AP.status = "ON - rute tidak ketemu: pasang tujuan di GPS/peta dulu (" .. (AP.src or "-") .. ")" AP.target = nil
+        drive(0, 0)
         return
     end
     AP.target = best
+    -- sudut ke target (+ = kanan)
     local rel = cf:PointToObjectSpace(best)
-    local steer = math.clamp(rel.X / math.max(1, -rel.Z) * 2.2, -1, 1)
-    local want = AP.Speed * (1 - 0.55 * math.abs(steer))
-    local vel = seat.AssemblyLinearVelocity
-    local spd = vel.Magnitude
-    AP.status = string.format("%d km/j | %s", math.floor(spd * 0.9), AP.src or "-")
-    local useSeat = seat:IsA("VehicleSeat") and AP.Mode ~= "Fisika"
-    if useSeat then
-        pcall(function()
-            seat.SteerFloat = steer
-            seat.ThrottleFloat = spd < want and 1 or (spd > want * 1.25 and -0.4 or 0)
-        end)
+    local ang = math.atan2(rel.X, -rel.Z)
+    local steerRaw = math.clamp(ang / 0.6, -1, 1)
+    -- sensor rintangan (mobil lain, bangunan, tembok)
+    local cD, lD, rD, range = 1e9, 1e9, 1e9, 60
+    if AP.Avoid then cD, lD, rD, range = X.apRays(seat, spd) end
+    local stopD = AP.Safe + spd * 0.35
+    if cD < range or lD < range * 0.6 or rD < range * 0.6 then
+        local bias = math.clamp((math.min(rD, range) - math.min(lD, range)) / range, -1, 1)
+        local urgency = 1 - math.clamp(cD / range, 0, 1)
+        steerRaw = math.clamp(steerRaw + bias * (0.35 + urgency * 0.9), -1, 1)
     end
-    if not useSeat or AP.Mode == "Fisika" then
-        -- cadangan: dorong fisika (mobil custom tanpa VehicleSeat)
-        local dir = (best - cf.Position) * Vector3.new(1, 0, 1)
-        if dir.Magnitude > 0.1 then
-            local look = cf.LookVector * Vector3.new(1, 0, 1)
-            local nl = look.Magnitude > 0.01 and look.Unit or dir.Unit
-            local blend = (nl + (dir.Unit - nl) * 0.18).Unit
-            local root = seat.AssemblyRootPart or seat
-            local cur = root.CFrame
-            root.CFrame = CFrame.lookAt(cur.Position, cur.Position + blend, Vector3.yAxis)
-            local sp = math.min(want, spd + 2.5)
-            root.AssemblyLinearVelocity = Vector3.new(blend.X * sp, vel.Y, blend.Z * sp)
-        end
+    AP.steer = (AP.steer or 0) + (steerRaw - (AP.steer or 0)) * math.clamp(dt * AP.Smooth, 0, 1)
+    local steer = AP.steer
+    local want = AP.Speed * (1 - 0.6 * math.abs(steer)) * (1 - 0.35 * math.clamp(math.abs(ang) / 1.2, 0, 1))
+    local blocked = false
+    if AP.Avoid and cD < range then
+        if cD <= stopD then want, blocked = 0, true
+        else want = math.min(want, want * (cD - stopD) / math.max(1, range - stopD)) end
     end
+    -- anti macet / nabrak: kalau mau jalan tapi tak bergerak -> mundur sebentar sambil belok
+    local now = tick()
+    if AP.revUntil and now < AP.revUntil then
+        drive(-0.8, -(AP.revSteer or 0))
+        AP.status = "mundur (lepas dari halangan)"
+        return
+    end
+    if (want > 6 or blocked) and spd < 1.2 then AP.stuckT = AP.stuckT or now else AP.stuckT = nil end
+    if AP.stuckT and now - AP.stuckT > (blocked and 4 or 2.5) then
+        AP.stuckT = nil AP.revUntil = now + 1.3 AP.revSteer = (lD > rD) and -1 or 1
+    end
+    local thr = math.clamp((want - spd) / 8, -1, 1)
+    if want <= 0.5 and spd < 2 then thr = 0 end
+    drive(thr, steer)
+    AP.status = string.format("%d km/j (maks %d) | %s%s", math.floor(spd * 0.9), math.floor(AP.Speed * 0.9), AP.src or "-",
+        blocked and " | TERHALANG" or (cD < range and " | menghindar" or ""))
 end
 function X.apStop()
+    X.apReleaseKeys()
     local ch = LP.Character
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
     local seat = hum and hum.SeatPart
     if seat and seat:IsA("VehicleSeat") then pcall(function() seat.SteerFloat = 0 seat.ThrottleFloat = 0 end) end
+    X.AP.steer = 0 X.AP.stuckT = nil X.AP.revUntil = nil
+end
+function X.apFloat()
+    local AP = X.AP
+    if X.apFloatUI then return end
+    local f = make("Frame", {Name = "APFloat", Size = UDim2.fromOffset(120, 34), Position = UDim2.fromOffset(M.APX or 10, M.APY or 120),
+        BackgroundColor3 = Color3.fromRGB(10, 10, 14), BorderSizePixel = 0, ZIndex = 35, Visible = M.APFloat ~= false}, gui)
+    local fs = make("UIStroke", {Color = C.Accent, Thickness = 1}, f)
+    reg(function(c) fs.Color = c end)
+    local main = make("TextButton", {Size = UDim2.fromOffset(70, 34), BackgroundTransparency = 1, Text = "AP OFF", Font = Enum.Font.GothamMedium, TextSize = 11,
+        TextColor3 = C.Dim, AutoButtonColor = false, ZIndex = 36}, f)
+    local function mini(txt, x, cb)
+        local b = make("TextButton", {Size = UDim2.fromOffset(22, 26), Position = UDim2.fromOffset(x, 4), BackgroundColor3 = Color3.fromRGB(28, 28, 32), Text = txt,
+            Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 36}, f)
+        b.MouseButton1Click:Connect(cb)
+    end
+    mini("-", 72, function() AP.Speed = math.max(20, AP.Speed - 5) end)
+    mini("+", 96, function() AP.Speed = math.min(140, AP.Speed + 5) end)
+    local down, moved, sp0, fp0
+    main.InputBegan:Connect(function(i)
+        if isPress(i) then down, moved, sp0, fp0 = true, false, i.Position, f.Position end
+    end)
+    conn(UIS.InputChanged, function(i)
+        if down and isMove(i) then
+            local d = i.Position - sp0
+            if d.Magnitude > 6 then moved = true end
+            if moved then
+                local vp = Camera.ViewportSize
+                f.Position = UDim2.fromOffset(math.clamp(fp0.X.Offset + d.X, 0, vp.X - 120), math.clamp(fp0.Y.Offset + d.Y, 0, vp.Y - 34))
+            end
+        end
+    end)
+    conn(UIS.InputEnded, function(i)
+        if down and isPress(i) then
+            down = false
+            if moved then M.APX, M.APY = f.Position.X.Offset, f.Position.Y.Offset
+            else
+                AP.On = not AP.On AP.idx = nil AP.pathT = nil
+                if AP.On then X.apInit() else X.apStop() AP.status = "OFF" end
+            end
+        end
+    end)
+    X.apFloatUI = f
+    task.spawn(function()
+        while running do
+            task.wait(0.25)
+            pcall(function()
+                f.Visible = M.APFloat ~= false
+                main.Text = AP.On and ("AP " .. math.floor(AP.Speed * 0.9)) or "AP OFF"
+                main.TextColor3 = AP.On and C.Accent or C.Dim
+            end)
+        end
+    end)
 end
 function X.buildAutopilot(T)
     local AP = X.AP
-    T:Section("Autopilot Mobil (ikut garis hijau)")
+    T:Section("Autopilot Mobil (ikut rute GPS)")
     T:Toggle("Autopilot ON", AP, "On", function(on)
         if on then X.apInit() else X.apStop() AP.status = "OFF" end
         AP.idx = nil AP.pathT = nil
         notify(on and "Autopilot ON - pasang tujuan GPS, duduk di mobil" or "Autopilot OFF")
     end)
     local st = T:Info("Status")
+    T:Toggle("Gas otomatis (auto gas)", AP, "AutoGas")
+    T:Toggle("Hindari mobil / bangunan di depan", AP, "Avoid")
+    T:Toggle("Tombol floating AP di layar", M, "APFloat")
     T:Slider("Kecepatan maksimum", AP, "Speed", 20, 140, 5)
+    T:Slider("Jarak aman rem (stud)", AP, "Safe", 4, 30, 1)
     T:Slider("Jarak lihat ke depan", AP, "Look", 8, 50, 1)
-    T:Segment("Mode kendali", AP, "Mode", {"Auto", "Fisika"})
+    T:Slider("Kehalusan setir (besar = tajam)", AP, "Smooth", 2, 14, 1)
+    T:Segment("Mode kendali", AP, "Mode", {"Auto", "Fisika", "Tombol"})
     T:Toggle("Cadangan: deteksi part hijau", AP, "Color")
-    T:Note("Patrol Sim: pasang tujuan di peta/GPS game, duduk di mobil, nyalakan. Autopilot membaca rute GPS di minimap (titik belok) lalu menyetir mengikutinya sampai tujuan. Cadangan: Beam/part hijau. Auto = gas+setir kursi; Fisika = dorong mobil langsung (pakai kalau mobil tidak bergerak).", 76)
+    T:Note("Pasang tujuan di peta/GPS game, duduk di mobil, nyalakan. Setir diperhalus dan jarak pandang ikut kecepatan. Sensor depan (5 sinar) bikin mobil melambat, menghindar, atau berhenti kalau ada mobil/bangunan; kalau macet dia mundur sendiri. Mode: Auto = gas+setir kursi; Fisika = dorong mobil langsung; Tombol = menekan W/A/S/D otomatis (buat mobil custom).", 112)
+    X.apFloat()
     task.spawn(function()
         while running do
             task.wait(0.4)
@@ -5357,8 +5516,8 @@ function X.buildAutopilot(T)
         end
     end)
 end
-conn(RunService.Heartbeat, function()
-    if X.AP.On then pcall(X.apStep) end
+conn(RunService.Heartbeat, function(dt)
+    if X.AP.On then pcall(X.apStep, dt) end
 end)
 
 --// ---- deteksi game ----
@@ -5857,7 +6016,7 @@ task.spawn(function()
     if X.pendingAccent then pcall(setAccent, X.pendingAccent) end
     if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
     X.loadedOK = true
-    notify("DRAXX v7.3 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
+    notify("DRAXX v7.4 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
