@@ -1,4 +1,4 @@
---// DRAXX v8.0 | Multi-Game Hub + Patrol Helper (Delta)
+--// DRAXX v8.2 | Multi-Game Hub + Patrol Helper (Delta)
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -27,9 +27,9 @@ pcall(function()
     g.Name = "DRAXXLoad" g.ResetOnSpawn = false g.IgnoreGuiInset = true g.DisplayOrder = 1000
     g.Parent = (gethui and gethui()) or game:GetService("CoreGui")
     local dim = Instance.new("Frame", g)
-    dim.Size = UDim2.fromScale(1, 1) dim.BackgroundColor3 = Color3.new(0, 0, 0) dim.BackgroundTransparency = 0.45 dim.BorderSizePixel = 0
+    dim.Size = UDim2.fromScale(1, 1) dim.BackgroundColor3 = Color3.new(0, 0, 0) dim.BackgroundTransparency = 0.06 dim.Active = true dim.BorderSizePixel = 0
     local card = Instance.new("Frame", dim)
-    card.Size = UDim2.fromOffset(270, 110) card.AnchorPoint = Vector2.new(0.5, 0.5) card.Position = UDim2.fromScale(0.5, 0.5)
+    card.Size = UDim2.fromOffset(300, 124) card.AnchorPoint = Vector2.new(0.5, 0.5) card.Position = UDim2.fromScale(0.5, 0.5)
     card.BackgroundColor3 = Color3.fromRGB(12, 12, 16) card.BorderSizePixel = 0
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
     local st = Instance.new("UIStroke", card) st.Color = Color3.fromRGB(60, 60, 70) st.Thickness = 1
@@ -37,21 +37,26 @@ pcall(function()
     t1.Size = UDim2.new(1, 0, 0, 34) t1.Position = UDim2.fromOffset(0, 12) t1.BackgroundTransparency = 1 t1.Text = "DRAXX"
     t1.Font = Enum.Font.Gotham t1.TextSize = 24 t1.TextColor3 = Color3.fromRGB(235, 235, 240)
     local t2 = Instance.new("TextLabel", card)
-    t2.Size = UDim2.new(1, -24, 0, 16) t2.Position = UDim2.fromOffset(12, 50) t2.BackgroundTransparency = 1 t2.Text = "Memuat..."
+    t2.Size = UDim2.new(1, -24, 0, 16) t2.Position = UDim2.fromOffset(12, 58) t2.BackgroundTransparency = 1 t2.Text = "Memuat..."
     t2.Font = Enum.Font.Gotham t2.TextSize = 11 t2.TextColor3 = Color3.fromRGB(150, 150, 160)
     local track = Instance.new("Frame", card)
-    track.Size = UDim2.new(1, -36, 0, 6) track.Position = UDim2.fromOffset(18, 78) track.BackgroundColor3 = Color3.fromRGB(34, 34, 40) track.BorderSizePixel = 0
+    track.Size = UDim2.new(1, -36, 0, 6) track.Position = UDim2.fromOffset(18, 92) track.BackgroundColor3 = Color3.fromRGB(34, 34, 40) track.BorderSizePixel = 0
     Instance.new("UICorner", track).CornerRadius = UDim.new(0, 3)
     local fill = Instance.new("Frame", track)
     fill.Size = UDim2.fromScale(0.05, 1) fill.BackgroundColor3 = Color3.fromRGB(220, 220, 228) fill.BorderSizePixel = 0
     Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 3)
     X.loadUI = function(p, txt)
         pcall(function()
-            t2.Text = txt or ""
+            t2.Text = (txt or "") .. "  " .. math.floor(math.clamp(p, 0, 1) * 100) .. "%"
             fill:TweenSize(UDim2.fromScale(math.clamp(p, 0, 1), 1), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true)
         end)
     end
+    X.loadStart = os.clock()
+    task.delay(30, function() pcall(function() if X.guiRoot then X.guiRoot.Enabled = true end g:Destroy() end) end) -- jaga-jaga kalau build error, UI tetap muncul
     X.loadDone = function()
+        local left = 1.4 - (os.clock() - X.loadStart)
+        if left > 0 then task.wait(left) end
+        pcall(function() if X.guiRoot then X.guiRoot.Enabled = true end end) -- UI utama baru tampil SETELAH loading selesai
         pcall(function()
             for _, o in ipairs({dim, card, t1, t2, track, fill}) do pcall(function() game:GetService("TweenService"):Create(o, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play() end) end
             game:GetService("TweenService"):Create(t1, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
@@ -119,7 +124,7 @@ S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {CardAlpha = 0.92, CardColor = Color3.fromRGB(12, 12, 18), Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {ProfilePick = "Auto", APFloat = true, TextOutline = false, Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 4, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {ProfilePick = "Auto", APFloat = true, TextOutline = false, Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 15, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -189,6 +194,7 @@ local gui = make("ScreenGui", {Name = "DRAXX", ResetOnSpawn = false, IgnoreGuiIn
 local okp = pcall(function() gui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
 if not okp or not gui.Parent then gui.Parent = LP:WaitForChild("PlayerGui") end
 X.guiRoot = gui
+gui.Enabled = false -- disembunyikan sampai loading selesai
 local ChamFolder = make("Folder", {Name = "Chams"}, gui)
 
 --// NOTIFICATIONS (stack, fade)
@@ -282,7 +288,7 @@ do
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
     make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
         Font = Enum.Font.GothamMedium, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v8.0",
+    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v8.2",
         Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
     reg(function(c) ver.TextColor3 = c end)
     subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
@@ -603,7 +609,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 8.0    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 8.1    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -2441,7 +2447,7 @@ local function scan()
         for _, v in ipairs(Workspace:GetDescendants()) do
             if not running then break end
             n = n + 1
-            if n % 1500 == 0 then task.wait() end
+            if n % 500 == 0 then task.wait() end
             pcall(consider, v)
         end
     end)
@@ -3146,7 +3152,8 @@ local function loadCfg(silent)
     if X.OBJ and type(data.OBJ) == "table" then X.OBJ.pick = data.OBJ.pick == true end
     if M.TextOutline ~= nil and X.texts then for o in pairs(X.texts) do pcall(function() o.Outline = M.TextOutline == true end) end end
     npcKw = parseKw(G.NpcKeywords) rebuildTagKw() evKw = parseKw(HLP.EvKw)
-    for _, c in ipairs({S.Player, S.NPC, S.Car}) do pcall(function() X.applyStyle(c) end) end
+    for _, c in ipairs({S.Player, S.NPC, S.Car}) do if not X.STYLES[c.Style or ""] then c.Style = "Modern" end end
+    X.cfgLoaded = true
     X.pendingUI = data.U
     if type(data.Accent) == "table" and data.Accent[1] then X.pendingAccent = Color3.fromRGB(data.Accent[1], data.Accent[2] or 0, data.Accent[3] or 0) end
     if type(data.Msgs) == "table" then X.AdminMsgs = data.Msgs end
@@ -4965,7 +4972,7 @@ end
 PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {99890824883215}, build = function()
     X.STRICT = true
     for m, e in pairs(Ents) do removeEnt(m) end -- buang entity hasil deteksi profil lain, scan ulang pakai aturan persis
-    G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = true S.Car.Enabled = true
+    if not X.cfgLoaded then G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = true S.Car.Enabled = true end
     local te = Win.AddTab("ESP", "player", 1, "game")
     te:Cat("Player")
     buildCharTab(te, S.Player, "Player ESP")
@@ -5013,7 +5020,7 @@ end}
 --// ---- PROFIL: Universal ----
 PROFILES.universal = {name = "Universal", match = {}, ids = {}, build = function()
     X.STRICT = false
-    G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = false S.Car.Enabled = false
+    if not X.cfgLoaded then G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = false S.Car.Enabled = false end
     local te = Win.AddTab("ESP", "player", 1, "game")
     te:Cat("Player")
     buildCharTab(te, S.Player, "Player ESP")
@@ -5118,7 +5125,7 @@ end
 
 PROFILES.lifeguard = {name = "Lifeguard", match = {"lifeguard"}, ids = {10776249452}, build = function()
     X.STRICT = false
-    G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = false S.Car.Enabled = false
+    if not X.cfgLoaded then G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = false S.Car.Enabled = false end
     local token = modToken
     local L, S2 = X.LG, X.LGS
     local te = Win.AddTab("ESP", "player", 1, "game")
@@ -5593,7 +5600,7 @@ function X.apPlan(seat, cf, fwd, spd, ang)
     local cD, cOff = d0, off0
     if math.abs(phi0) > 0.05 then cD, cOff = X.apProbe(cf, fwd, right, 0, L, range, origin) end
     local safe = AP.Safe + spd * 0.2
-    local clean = off0 == 0 and d0 > math.max(range * 0.6, safe * 2)
+    local clean = off0 == 0 and d0 > math.max(range * 0.35, safe * 1.5)
     local plan = {phi = phi0, clean = clean, cD = cD, lD = range, rD = range, range = range, off = off0, cOff = cOff, bias = 0}
     if not clean then
         if AP.commit and now < AP.commit.t then
@@ -5601,14 +5608,15 @@ function X.apPlan(seat, cf, fwd, spd, ang)
         else
             local best, bs = phi0, -1e9
             local lastPhi = AP.lastPhi or phi0
-            for k = -5, 5 do
-                local phi = math.rad(k * 9)
+            for k = -4, 4 do
+                local phi = math.rad(k * 8)
                 local dObs, off = X.apProbe(cf, fwd, right, phi, L, range, origin)
-                local sc = math.cos(phi - phi0) * 1.2 + (dObs / range) * 0.9 - off * 1.4 - math.abs(phi - lastPhi) * 0.6
+                local sc = math.cos(phi - phi0) * 2.4 + (dObs / range) * 0.9 - off * 1.4 - math.abs(phi - lastPhi) * 0.6 - math.abs(phi - phi0) * 0.8
                 if dObs < safe then sc = sc - 2 end
                 if sc > bs then bs, best = sc, phi end
                 if k < 0 then plan.lD = math.min(plan.lD, dObs) elseif k > 0 then plan.rD = math.min(plan.rD, dObs) end
             end
+            if bs < 1.0 or (off0 > 0 and d0 > safe * 1.5 and select(2, X.apProbe(cf, fwd, right, best, L, range, origin)) >= off0) then best = phi0 end -- jalan sempit: nggak ada alternatif lebih baik, tetap ikuti rute
             plan.phi = best
             AP.commit = {phi = best, t = now + 0.4}
         end
@@ -5621,8 +5629,7 @@ function X.apPlan(seat, cf, fwd, spd, ang)
         local pr = cf.Position + fwd * (5 + spd * 0.3)
         local wl = (X.apOff(pr - right * 2.6) and 1 or 0) + (X.apOff(pr - right * 5.2) and 0.5 or 0)
         local wr = (X.apOff(pr + right * 2.6) and 1 or 0) + (X.apOff(pr + right * 5.2) and 0.5 or 0)
-        plan.bias = math.clamp(wl - wr, -1.5, 1.5) * 0.35
-        if wl > 0 or wr > 0 then plan.off = math.max(plan.off, 1) end
+        if wl > 0 and wr == 0 then plan.bias = 0.12 elseif wr > 0 and wl == 0 then plan.bias = -0.12 end -- satu sisi rumput: geser tipis ke aspal. dua sisi rumput = jalan sempit, jangan goyang
     end
     AP.plan = plan
     return plan
@@ -5762,12 +5769,13 @@ function X.apStep(dt)
     local stopD = AP.Safe + spd * 0.35
     -- PD controller: P = sudut ke rute (makin cepat makin lembut), D = laju putar mobil (redam goyang kanan-kiri)
     local yaw = seat.AssemblyAngularVelocity.Y
-    local kp = 1 / (0.5 + spd * 0.012)
-    local kd = 0.25 / (1 + spd * 0.02)
+    local kp = 1.1 / (0.6 + spd * 0.014)
+    local kd = 0.3 / (1 + spd * 0.02)
     local steerRaw = math.clamp(plan.phi * kp + plan.bias + yaw * kd, -1, 1)
     if math.abs(steerRaw) < 0.04 then steerRaw = 0 end
     local roadSlow = 1
-    if plan.off > 0 then roadSlow = 0.6 elseif plan.cOff > 0 then roadSlow = 0.75 end
+    if plan.off > 0 then roadSlow = 0.75 elseif plan.cOff > 0 then roadSlow = 0.85 end
+    if math.abs(plan.phi) > 0.35 then roadSlow = roadSlow * 0.8 end
     local cur = AP.steer or 0
     local delta = (steerRaw - cur) * math.clamp(dt * AP.Smooth, 0, 1)
     delta = math.clamp(delta, -5 * dt, 5 * dt)
@@ -5942,23 +5950,37 @@ end
 --// ===== AVATAR FULL BODY + DAFTAR PLAYER + ISI TAS =====
 function X.gameAvatar(parent, w, h, pos, who)
     who = who or LP
-    local vf = make("ViewportFrame", {Size = UDim2.fromOffset(w, h), Position = pos or UDim2.fromOffset(0, 0), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
-        Ambient = Color3.fromRGB(200, 200, 205), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-0.6, -0.8, -0.6)}, parent)
-    make("UICorner", {CornerRadius = UDim.new(0, 6)}, vf)
+    local base = make("ImageLabel", {Size = UDim2.fromOffset(w, h), Position = pos or UDim2.fromOffset(0, 0), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
+        Image = "rbxthumb://type=Avatar&id=" .. who.UserId .. "&w=420&h=420", ScaleType = Enum.ScaleType.Fit}, parent)
+    make("UICorner", {CornerRadius = UDim.new(0, 6)}, base)
+    local vf = make("ViewportFrame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 2,
+        Ambient = Color3.fromRGB(200, 200, 205), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-0.6, -0.8, -0.6)}, base)
     local cam = Instance.new("Camera")
     cam.FieldOfView = 34
     cam.Parent = vf
     vf.CurrentCamera = cam
     local wm = Instance.new("WorldModel")
     wm.Parent = vf
+    local function shown()
+        local o = base
+        while o and o:IsA("GuiObject") do
+            if not o.Visible then return false end
+            o = o.Parent
+        end
+        return o ~= nil
+    end
     local function refresh()
         local ch = who.Character
-        if not (ch and ch:FindFirstChild("HumanoidRootPart")) then return end
+        local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+        if not (ch and hrp and ch:FindFirstChild("Head")) then return false end
+        local n = 0
+        for _, d in ipairs(ch:GetChildren()) do if d:IsA("BasePart") then n = n + 1 end end
+        if n < 6 then return false end -- karakter belum lengkap / ke-stream out -> pakai foto akun
         local old = ch.Archivable
         ch.Archivable = true
         local okc, cl = pcall(function() return ch:Clone() end)
         ch.Archivable = old
-        if not okc or not cl then return end
+        if not okc or not cl then return false end
         for _, d in ipairs(cl:GetDescendants()) do
             if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("Tool") or d:IsA("BillboardGui") or d:IsA("Highlight") or d:IsA("ForceField") then d:Destroy() end
         end
@@ -5968,15 +5990,22 @@ function X.gameAvatar(parent, w, h, pos, who)
         for _, o in ipairs(wm:GetChildren()) do o:Destroy() end
         cl.Parent = wm
         cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.9, -11), Vector3.new(0, 0.35, 0))
+        vf.Visible = true
+        return true
     end
     task.spawn(function()
-        local token = modToken
-        while vf.Parent and running do
-            pcall(refresh)
-            task.wait(6)
+        local ok = false
+        while base.Parent and running do
+            local wait = 2
+            if shown() then
+                local okc, r = pcall(refresh)
+                ok = okc and r
+                if ok then wait = 25 end
+            end
+            task.wait(wait)
         end
     end)
-    return vf
+    return base
 end
 function X.playerTools(p)
     local held, list, seen = nil, {}, {}
@@ -6018,7 +6047,7 @@ function X.buildPlayerList(T, ingame)
         for idx, p in ipairs(arr) do
             local r = make("Frame", {Size = UDim2.new(1, 0, 0, 92), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = idx}, list)
             local chr = p.Character
-            if ingame and chr and chr:FindFirstChild("HumanoidRootPart") then
+            if ingame then
                 X.gameAvatar(r, 62, 86, UDim2.fromOffset(4, 3), p)
             else
                 make("ImageLabel", {Size = UDim2.fromOffset(62, 86), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = C.Item, BorderSizePixel = 0,
@@ -6055,7 +6084,7 @@ function X.buildPlayerList(T, ingame)
             task.wait(3)
             pcall(function()
                 local names = {}
-                for _, p in ipairs(Players:GetPlayers()) do names[#names + 1] = p.UserId .. ((ingame and p.Character and p.Character:FindFirstChild("HumanoidRootPart")) and "c" or "n") end
+                for _, p in ipairs(Players:GetPlayers()) do names[#names + 1] = p.UserId end
                 table.sort(names)
                 local s = table.concat(names, ",")
                 if s ~= sig then sig = s rebuild() end
@@ -6063,7 +6092,7 @@ function X.buildPlayerList(T, ingame)
             end)
         end
     end)
-    sig = (function() local n = {} for _, p in ipairs(Players:GetPlayers()) do n[#n + 1] = p.UserId .. ((ingame and p.Character and p.Character:FindFirstChild("HumanoidRootPart")) and "c" or "n") end table.sort(n) return table.concat(n, ",") end)()
+    sig = (function() local n = {} for _, p in ipairs(Players:GetPlayers()) do n[#n + 1] = p.UserId end table.sort(n) return table.concat(n, ",") end)()
     return rebuild
 end
 function X.bodyCard(T, mode)
@@ -6416,7 +6445,7 @@ conn(Workspace.DescendantAdded, function(v) pcall(consider, v) end)
 task.spawn(function()
     while running do
         if M.AutoScan and (S.NPC.Enabled or S.Car.Enabled) then scan() end
-        task.wait(math.max(2, tonumber(M.ScanEvery) or 4))
+        task.wait(math.max(8, tonumber(M.ScanEvery) or 15)) -- objek baru sudah ditangkap DescendantAdded, scan penuh cuma buat jaga-jaga
     end
 end)
 --// scan kejadian OTOMATIS (tanpa buka MDT) + dengar event dispatch
@@ -6424,7 +6453,7 @@ task.spawn(function()
     pcall(X.hookDispatch)
     while running do
         if M.AutoScan ~= false then pcall(X.scanIncidents) end
-        task.wait(3)
+        task.wait(6)
     end
 end)
 task.spawn(function()
@@ -6559,7 +6588,7 @@ task.spawn(function()
     X.loadUI(1, "Siap")
     task.wait(0.25)
     X.loadDone()
-    notify("DRAXX v8.0 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
+    notify("DRAXX v8.2 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
