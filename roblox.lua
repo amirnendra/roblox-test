@@ -2,7 +2,8 @@
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
-local X = {STRICT = false, boloNorm = "", t0 = os.clock()} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
+local X = {STRICT = false, boloNorm = "", t0 = os.clock()}
+X.B = (getgenv and getgenv().DRAXX_B) or {place=false} -- [bisect] flag uji: place / scan / cfg = false untuk mematikan bagian itu -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -1729,6 +1730,7 @@ function X.rectHit(d, myDist, uid, fid, l, t, w, h, maxX, maxY)
     return false
 end
 function X.placeCard(d, left, top, w, h)
+    if X.B.place == false then return left, top end
     local t0 = os.clock()
     local vp = Camera.ViewportSize
     if not d.uid then X.uidN = (X.uidN or 0) + 1 d.uid = X.uidN end
@@ -1782,6 +1784,7 @@ end
 --// CONNECTOR GLOBAL: garis dari kartu ke kotak target (semua desain kartu memakai x.Lead).
 --// Gaya yang punya garis sendiri (Holo/Neon) dilewati. Tidak digambar bila kartu menempel.
 function X.connect(x, d, x1, y1, x2, y2, col)
+    if X.B.place == false then x.Lead.Visible = false return end
     local r = d.regRect
     if not r or d.placedFrame ~= X.frameId then x.Lead.Visible = false return end
     local tcx, tcy = (r.x + r.w / 2), (r.y + r.h / 2)
@@ -3230,6 +3233,7 @@ local function updateBolo()
 end
 
 local function consider(v)
+    if X.B.scan == false then return end
     if HLP.Evidence then pcall(trackEvidence, v) end
     if v.Name == "NpcMuzzle" then markShoot(v) end
     if v:IsA("Humanoid") then
@@ -4004,6 +4008,7 @@ local function saveCfg(silent)
     if silent ~= true then notify(ok and ("Config disimpan (" .. #json .. " byte)") or "Gagal simpan (writefile/JSON)") end
 end
 local function loadCfg(silent)
+    if X.B.cfg == false then return false end
     X.cfgStatus = nil
     if not readfile then X.cfgStatus = "executor tidak punya readfile" return false end
     local data, existed, bad
@@ -7604,7 +7609,7 @@ conn(RunService.Heartbeat, function(dt)
     local log = X.spikeLog
     log[#log + 1] = line
     if #log > 40 then table.remove(log, 1) end
-    X.spikeBtn.Text = "LAG (ketuk=copy)\n" .. table.concat(log, "\n", math.max(1, #log - 5), #log)
+    X.spikeBtn.Text = "LAG v9.5 B=" .. tostring(X.B.place) .. "/" .. tostring(X.B.scan) .. "/" .. tostring(X.B.cfg) .. " (ketuk=copy)\n" .. table.concat(log, "\n", math.max(1, #log - 5), #log)
     X.spikeBtn.Visible = true
     pcall(function() if appendfile then appendfile("DRAXX_lag.txt", line .. "\n") end end)
 end)
