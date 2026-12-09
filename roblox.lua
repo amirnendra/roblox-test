@@ -3,7 +3,7 @@
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
 local X = {STRICT = false, boloNorm = "", t0 = os.clock()}
-X.B = (getgenv and getgenv().DRAXX_B) or {scan=false} -- [bisect] flag uji: place / scan / cfg = false untuk mematikan bagian itu -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
+X.B = (getgenv and getgenv().DRAXX_B) or {cfg=false} -- [bisect] flag uji: place / scan / cfg = false untuk mematikan bagian itu -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
