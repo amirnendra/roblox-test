@@ -7666,17 +7666,30 @@ end)
 --// [PERF-FIX] DescendantAdded dulu memanggil consider() sinkron untuk SETIAP objek baru (burst streaming = ribuan panggilan/frame).
 --// Sekarang hanya dimasukkan antrean; pengolahnya di Heartbeat dibatasi ~2 ms per frame.
 X.dq, X.dqH, X.dqT = {}, 1, 0
---// [v9.4] penjaga lonjakan: kalau satu frame >120 ms, catat penyebab yang sedang aktif (traversal / build ESP / antrean)
+--// [v9.4] penjaga lonjakan: frame >80 ms dicatat ke panel kecil (kiri bawah, ketuk = copy semua) + file DRAXX_lag.txt
+X.spikeLog = {}
+X.spikeBtn = make("TextButton", {Size = UDim2.fromOffset(330, 96), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8),
+    BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Text = "", AutoButtonColor = false,
+    TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+    Font = Enum.Font.Code, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), Visible = false, ZIndex = 60}, gui)
+X.spikeBtn.Activated:Connect(function() copy(table.concat(X.spikeLog, "\n")) end)
 conn(RunService.Heartbeat, function(dt)
-    if dt < 0.12 then return end
+    if dt < 0.08 then return end
     local t = os.clock()
-    if t - (X.spikeT or -99) < 8 then return end
+    if t - (X.spikeT or -99) < 2 then return end
     X.spikeT = t
     X.spikeN = (X.spikeN or 0) + 1
-    notify(string.format("Lonjakan %dms | walk=%s | build=%s | antrean=%d | ent=%d",
-        math.floor(dt * 1000), X.walkBusy and tostring(X.walkName) or "-",
-        (X.buildF and (X.frameId or 0) - X.buildF < 3) and "ya" or "tidak",
-        math.max(0, X.dqT - X.dqH + 1), (function() local c = 0 for _ in pairs(Ents) do c = c + 1 end return c end)()))
+    local ec = 0 for _ in pairs(Ents) do ec = ec + 1 end
+    local line = string.format("#%d %dms w=%s b=%s q=%d e=%d t=%ds", X.spikeN, math.floor(dt * 1000),
+        X.walkBusy and tostring(X.walkName) or "-", (X.buildF and (X.frameId or 0) - X.buildF < 3) and "y" or "n",
+        math.max(0, X.dqT - X.dqH + 1), ec, math.floor(t))
+    local log = X.spikeLog
+    log[#log + 1] = line
+    if #log > 40 then table.remove(log, 1) end
+    local from = math.max(1, #log - 5)
+    X.spikeBtn.Text = "LAG (ketuk=copy)\n" .. table.concat(log, "\n", from, #log)
+    X.spikeBtn.Visible = true
+    pcall(function() if appendfile then appendfile("DRAXX_lag.txt", line .. "\n") end end)
 end)
 conn(Workspace.DescendantAdded, function(v)
     if X.dqT - X.dqH >= 30000 then return end -- antrean penuh: sisanya ditangkap scan berkala
