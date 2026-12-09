@@ -1,5 +1,4 @@
---// [PERF-FIX] lazy Drawing alloc, antrean DescendantAdded, anggaran refresh per frame, cache part karakter, prune koneksi
---// DRAXX v9.4 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
+--// DRAXX v9.0 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -193,7 +192,7 @@ S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {CardAlpha = 0.92, CardColor = Color3.fromRGB(10, 17, 30), Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {Theme = "DRAXX", PerfHud = false, Banner = true, ProfilePick = "Auto", APFloat = false, TextOutline = false, Island = false, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = false, AutoScan = true, ScanEvery = 15, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {Theme = "DRAXX", PerfHud = false, Banner = true, ProfilePick = "Auto", APFloat = true, TextOutline = false, Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 15, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -253,54 +252,7 @@ S.Player.Look = true S.NPC.Look = false
 
 local Conn = {}
 local running = true
-local function conn(sig, fn)
-    local c = sig:Connect(fn)
-    Conn[#Conn + 1] = c
-    if #Conn >= (X.connGC or 300) then -- buang koneksi yg sudah putus (instance dihancurkan) supaya tabel tidak membengkak
-        local k = 0
-        for i = 1, #Conn do local cc = Conn[i] if cc.Connected then k = k + 1 Conn[k] = cc end end
-        for i = #Conn, k + 1, -1 do Conn[i] = nil end
-        X.connGC = math.max(300, #Conn * 2)
-    end
-    return c
-end
---// ANTI-FREEZE: traversal iteratif dengan anggaran waktu per frame (pengganti GetDescendants() utuh
---// yang membuat tabel ratusan ribu objek dalam satu frame). Berhenti sendiri saat DRAXX di-unload.
-function X.walkRun(root, fn, budget)
-    budget = budget or 0.0015
-    local stack, sp, n, t0 = {root}, 1, 0, os.clock()
-    while sp > 0 and running do
-        local o = stack[sp] stack[sp] = nil sp = sp - 1
-        if o ~= root then pcall(fn, o) end
-        local ok, kids = pcall(o.GetChildren, o)
-        if ok then for i = #kids, 1, -1 do sp = sp + 1 stack[sp] = kids[i] end end
-        n = n + 1
-        if n % 8 == 0 and os.clock() - t0 > budget then
-            task.wait()
-            -- backpressure: kalau frame sedang berat, traversal ikut mengalah
-            local guard = 0
-            while running and (X.lastDt or 0) > 0.045 and guard < 20 do task.wait() guard = guard + 1 end
-            t0 = os.clock()
-        end
-    end
-end
---// [v9.4] SATU traversal pada satu waktu. Sebelumnya 5-8 traversal (scan NPC, indeks nama, GPS, RS, PlayerGui) jalan
---// bersamaan dan tiap-tiapnya memakai jatah waktu sendiri per frame -> total jatah menumpuk dan game terasa freeze.
-function X.walk(root, fn, budget)
-    local w = 0
-    while X.walkBusy and running and w < 600 do task.wait(0.1) w = w + 1 end
-    if not running then return end
-    X.walkBusy, X.walkName = true, root and root.Name or "?"
-    local ok, err = pcall(X.walkRun, root, fn, budget)
-    X.walkBusy = false
-end
---// pekerja latar belakang menunggu menu selesai dibangun (loadedOK) + jeda bertahap supaya tidak start serentak
-function X.waitReady(extra)
-    local t = os.clock()
-    while running and not X.loadedOK and os.clock() - t < 25 do task.wait(0.25) end
-    if running and extra and extra > 0 then task.wait(extra) end
-    return running
-end
+local function conn(sig, fn) local c = sig:Connect(fn) table.insert(Conn, c) return c end
 local modConns, modToken = {}, 0
 local function mconn(sig, fn) local c = sig:Connect(fn) table.insert(modConns, c) return c end
 
@@ -458,7 +410,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v9.4", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v9.0", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -505,14 +457,7 @@ do
     local function isOpen() return main.Visible end
     X.setOpen, X.isOpen = setOpen, isOpen
     function X.toggleMenu() setOpen(not isOpen()) end
-    titleBtn("x", -34, function()
-        setOpen(false)
-        if M.Island == false and M.FloatBtn == false then -- semua floating OFF: kasih jalan buka lagi
-            M.FloatBtn = true
-            pcall(function() if X.floatSet then X.floatSet(true) end end)
-            notify("Menu ditutup. Tombol floating dinyalakan supaya menu bisa dibuka lagi (bisa dimatikan di Setelan)")
-        end
-    end)
+    titleBtn("x", -34, function() setOpen(false) end)
     titleBtn("□", -64, function()
         X.maxed = not X.maxed
         local vp = Camera.ViewportSize
@@ -1586,12 +1531,8 @@ local CHAR_SIZE = Vector3.new(4, 5.6, 2)
 local PEnts, Ents = {}, {}
 X.Ents = Ents
 
---// [PERF-FIX] AKAR MASALAH FREEZE: newObj() dulu langsung membuat ~37 Drawing + 1 Highlight untuk SETIAP entity yg ke-track
---// (ratusan NPC/mobil saat scan pertama = ribuan objek dalam beberapa frame). Sekarang tabel d hanya "stub" dan objek
---// baru dibuat saat pertama kali benar-benar digambar (dibatasi X.matLeft per frame lewat X.canBuild).
-X.LAZY_KEYS = {Edges = true, Skel = true, Box = true, Fill = true, Name = true, Info = true, Tool = true, HpText = true, HpBg = true, Hp = true, Tracer = true, Head = true, Cham = true}
-function X.buildObj(d)
-    d.Edges, d.Skel = {}, {}
+local function newObj()
+    local d = {shown = false, skelOn = false, Edges = {}, Skel = {}}
     for i = 1, 12 do d.Edges[i] = draw("Line", {Visible = false}) end
     for i = 1, 14 do d.Skel[i] = draw("Line", {Visible = false}) end
     d.Box = draw("Square", {Filled = false, Visible = false})
@@ -1605,34 +1546,17 @@ function X.buildObj(d)
     d.Tracer = draw("Line", {Visible = false})
     d.Head = draw("Circle", {NumSides = 20, Filled = false, Visible = false})
     d.Cham = make("Highlight", {FillTransparency = 0.5, OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Enabled = false}, ChamFolder)
-end
-X.lazyMT = {__index = function(d, k)
-    if X.LAZY_KEYS[k] and not rawget(d, "_built") then
-        rawset(d, "_built", true)
-        X.buildObj(d)
-        return rawget(d, k)
-    end
-    return nil
-end}
-function X.canBuild(d) -- true kalau objek dasar + ext sudah ada, atau masih ada jatah bangun di frame ini
-    if rawget(d, "_built") and rawget(d, "ext") then return true end
-    if (X.matLeft or 0) > 0 then X.matLeft = X.matLeft - 1 return true end
-    return false
-end
-local function newObj()
-    return setmetatable({shown = false, skelOn = false}, X.lazyMT)
+    return d
 end
 local function hide(d)
     if not d.shown then return end
     d.shown, d.arrowOnly = false, false
-    if rawget(d, "_built") then -- [PERF-FIX] jangan memicu pembuatan Drawing hanya untuk menyembunyikannya
-        for _, l in ipairs(d.Edges) do l.Visible = false end
-        for _, l in ipairs(d.Skel) do l.Visible = false end
-        d.skelOn = false
-        d.Box.Visible = false d.Fill.Visible = false d.Name.Visible = false d.Info.Visible = false
-        d.Tool.Visible = false d.HpBg.Visible = false d.Hp.Visible = false d.HpText.Visible = false
-        d.Tracer.Visible = false d.Head.Visible = false d.Cham.Enabled = false
-    end
+    for _, l in ipairs(d.Edges) do l.Visible = false end
+    for _, l in ipairs(d.Skel) do l.Visible = false end
+    d.skelOn = false
+    d.Box.Visible = false d.Fill.Visible = false d.Name.Visible = false d.Info.Visible = false
+    d.Tool.Visible = false d.HpBg.Visible = false d.Hp.Visible = false d.HpText.Visible = false
+    d.Tracer.Visible = false d.Head.Visible = false d.Cham.Enabled = false
     local x = d.ext
     if x then
         for _, l in ipairs(x.Corner) do l.Visible = false end
@@ -1780,78 +1704,42 @@ end
 --// sebelumnya dipakai sebagai acuan (bukan hasil frame berjalan) supaya urutan
 --// render tidak membuat kartu "berkedip". Offset dihaluskan agar tidak goyang.
 function X.placeCard(d, left, top, w, h)
+    if M.EspOverlap == false then
+        d.rectOff = (d.rectOff or 0) * 0.75
+        if math.abs(d.rectOff) < 0.2 then d.rectOff = 0 end
+        return left, top + d.rectOff
+    end
     local vp = Camera.ViewportSize
-    if not d.uid then X.uidN = (X.uidN or 0) + 1 d.uid = X.uidN end
-    local myDist, fid = d.cardDist or 0, X.frameId or 0
-    local maxX, maxY = math.max(2, vp.X - w - 2), math.max(2, vp.Y - h - 2)
-    -- prioritas: target lebih dekat menang, yang lebih jauh mengalah (satu arah, tidak saling dorong)
+    local prev = X.frameRects
     local function hit(l, t)
-        l = math.clamp(l, 2, maxX) t = math.clamp(t, 2, maxY)
-        for pass = 1, 2 do
-            local list = pass == 1 and X.frameRects or X.prevRects
-            if list then
-                for i = 1, #list do
-                    local r = list[i]
-                    local rd = r.d
-                    if rd ~= d and (pass == 1 or (rd.placedFrame ~= fid and rd.shown and not rd.arrowOnly))
-                        and (r.dist < myDist or (r.dist == myDist and rd.uid < d.uid))
-                        and l < r.x + r.w + 2 and l + w + 2 > r.x and t < r.y + r.h + 2 and t + h + 2 > r.y then return true end
-                end
-            end
+        if not prev then return false end
+        for _, r in ipairs(prev) do
+            if r.d ~= d and l < r.x + r.w + 2 and l + w + 2 > r.x and t < r.y + r.h + 2 and t + h + 2 > r.y then return true end
         end
         return false
     end
-    local offY, offX = d.rectOff or 0, d.rectOffX or 0
-    local tx, ty = 0, 0
-    if M.EspOverlap ~= false and hit(left, top) then
-        if not hit(left + offX, top + offY) and (offX ~= 0 or offY ~= 0) then
-            tx, ty = offX, offY -- posisi sebelumnya masih bebas: tetap di situ (anti goyang)
-        else
-            local step = math.max(7, math.floor(h * 0.62))
-            local dir = offY > 0 and 1 or (offY < 0 and -1 or ((top - 2 >= maxY - top) and -1 or 1))
-            local found = false
-            for i = 1, 4 do
-                local a1, a2 = dir * step * i, -dir * step * i
-                if not hit(left, top + a1) then ty, found = a1, true break end
-                if not hit(left, top + a2) then ty, found = a2, true break end
-            end
-            if not found then
-                for _, k in ipairs({1, -1, 2, -2}) do
-                    local dx = k * math.floor(w * 0.6)
-                    if not hit(left + dx, top) then tx, found = dx, true break end
-                end
-            end
-            if not found then tx, ty = offX, offY end
+    local step = math.max(7, math.floor(h * 0.62))
+    local dir = (top + h / 2 < vp.Y / 2) and -1 or 1
+    local base = top + (d.rectOff or 0)
+    local best = base
+    if hit(left, base) then
+        local found = false
+        for i = 1, 4 do
+            local a = base + dir * step * i
+            if not hit(left, a) then best, found = a, true break end
+            local b = base - dir * step * i
+            if not hit(left, b) then best, found = b, true break end
         end
+        if not found then best = base + dir * step end
     end
-    d.rectOff = offY + (ty - offY) * 0.35
-    d.rectOffX = offX + (tx - offX) * 0.35
-    if math.abs(d.rectOff - ty) < 0.4 then d.rectOff = ty end
-    if math.abs(d.rectOffX - tx) < 0.4 then d.rectOffX = tx end
-    local lx = math.clamp(left + d.rectOffX, 2, maxX)
-    local ly = math.clamp(top + d.rectOff, 2, maxY)
-    -- daftar kartu frame ini (objek per target dipakai ulang: tanpa alokasi per frame)
-    local r = d.regRect
-    if not r then r = {d = d} d.regRect = r end
-    r.x, r.y, r.w, r.h, r.dist, r.uid = lx, ly, w, h, myDist, d.uid
-    d.placedFrame = fid
+    best = math.clamp(best, 2, math.max(2, vp.Y - h - 2))
+    local target = best - top
+    d.rectOff = (d.rectOff or 0) + (target - (d.rectOff or 0)) * 0.35
+    if math.abs(d.rectOff - target) < 0.4 then d.rectOff = target end
+    local ty = top + d.rectOff
     X.frameRects = X.frameRects or {}
-    if #X.frameRects < 40 then X.frameRects[#X.frameRects + 1] = r end
-    return lx, ly
-end
-
---// CONNECTOR GLOBAL: garis dari kartu ke kotak target (semua desain kartu memakai x.Lead).
---// Gaya yang punya garis sendiri (Holo/Neon) dilewati. Tidak digambar bila kartu menempel.
-function X.connect(x, d, x1, y1, x2, y2, col)
-    local r = d.regRect
-    if not r or d.placedFrame ~= X.frameId then x.Lead.Visible = false return end
-    local tcx, tcy = (r.x + r.w / 2), (r.y + r.h / 2)
-    local ax, ay = math.clamp(tcx, x1, x2), math.clamp(tcy, y1, y2) -- titik di kotak target
-    local bx, by = math.clamp(ax, r.x, r.x + r.w), math.clamp(ay, r.y, r.y + r.h) -- titik di tepi kartu
-    local dx, dy = ax - bx, ay - by
-    if dx * dx + dy * dy <= 16 then x.Lead.Visible = false return end
-    x.Lead.From = Vector2.new(bx, by) x.Lead.To = Vector2.new(ax, ay)
-    x.Lead.Color = col x.Lead.Transparency = 0.7 x.Lead.Thickness = 1 x.Lead.Visible = true
+    if #X.frameRects < 28 then X.frameRects[#X.frameRects + 1] = {d = d, x = left, y = ty, w = w, h = h} end
+    return left, ty
 end
 
 function X.shiftCardExt(x, dx, dy)
@@ -1955,7 +1843,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     if off then
         local wantArrow = cfg.Arrow ~= false and ex.arrow and dist <= G.ArrowRange
         if d.shown and not d.arrowOnly then hide(d) end -- badan disembunyikan; panah ditampilkan terpisah
-        if wantArrow and X.canBuild(d) then
+        if wantArrow then
             X.drawArrow(d, cf.Position, ex.cham or col, dist, pulse)
             d.shown, d.arrowOnly = true, true
         else
@@ -1964,9 +1852,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         end
         return
     end
-    if not X.canBuild(d) then return end -- jatah pembuatan Drawing frame ini habis: gambar di frame berikutnya
     d.shown, d.arrowOnly = true, false
-    d.cardDist = dist
     local x = X.ensureExt(d)
     x.hpUnder = nil
     if x.Arrow then x.Arrow.Visible = false end
@@ -2394,19 +2280,12 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     elseif cfg.Name then
         local nm = X.cut(nameText, 46)
         local nw = X.putTxt(d.Name, nm, ts, Color3.new(1, 1, 1), cx, y1 - ts - 5)
-        -- label nama juga lewat Layout Engine global (anti-tumpuk + batas layar)
-        local bl, bt, bw, bh = cx - nw / 2 - 4, y1 - ts - 6, nw + 8, ts + 3
-        local nl, nt = X.placeCard(d, bl, bt, bw, bh)
-        x._placed = true
-        local ddx, ddy = nl - bl, nt - bt
-        if ddx ~= 0 or ddy ~= 0 then d.Name.Position = d.Name.Position + Vector2.new(ddx, ddy) end
         if plain then
             x.NameBg.Visible = false
         else
-            x.NameBg.Position = Vector2.new(nl, nt) x.NameBg.Size = Vector2.new(bw, bh) x.NameBg.Visible = true
+            x.NameBg.Position = Vector2.new(cx - nw / 2 - 4, y1 - ts - 6) x.NameBg.Size = Vector2.new(nw + 8, ts + 3) x.NameBg.Visible = true
         end
     end
-    if x._placed and cardStyle ~= "Holo" and cardStyle ~= "Neon" then X.connect(x, d, x1, y1, x2, y2, bcol) end
 
     -- baris bawah: jarak + kecepatan, lalu senjata
     local below = y2 + 3
@@ -3362,7 +3241,13 @@ local function scan()
     if scanning then return end
     scanning = true
     pcall(function()
-        X.walk(Workspace, consider)
+        local n = 0
+        for _, v in ipairs(Workspace:GetDescendants()) do
+            if not running then break end
+            n = n + 1
+            if n % 500 == 0 then task.wait() end
+            pcall(consider, v)
+        end
     end)
     scanning = false
 end
@@ -3518,13 +3403,7 @@ local function frame(dt)
     local now = tick()
     --// density / overlap: reset tiap frame, hasil frame lalu dipakai sebagai acuan
     X.frameDrawn = 0
-    X.frameId = (X.frameId or 0) + 1
-    X.lastDt = dt
-    -- [v9.4] bangun Drawing baru max 1 entity per 3 frame, dan berhenti total kalau frame sedang berat (>34 ms)
-    X.matLeft = ((X.frameId % 3 == 0) and dt < 0.034) and 1 or 0
-    X.rBudget = dt < 0.034 and 8 or 2
-    if X.matLeft > 0 then X.buildF = X.frameId end
-    X.prevRects, X.frameRects = X.frameRects, {}
+    X.frameRects = {}
 
     local cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
     local tcnt = {SWAT = 0, K9 = 0, HWY = 0, SHERIFF = 0, POLICE = 0, OTHER = 0}
@@ -3618,9 +3497,8 @@ local function frame(dt)
                 if pr and now > pr.t then e.spd = (e.spd or 0) * 0.8 + ((root.Position - pr.p).Magnitude / (now - pr.t)) * 0.2 end
                 e.lp = {p = root.Position, t = now}
             end
-            if (not e.nextArm or now > e.nextArm) and X.rBudget > 0 then
-                X.rBudget = X.rBudget - 1
-                e.nextArm = now + 0.4 + math.random() * 0.2
+            if not e.nextArm or now > e.nextArm then
+                e.nextArm = now + 0.4
                 e.inCar = X.carAtPos(root.Position)
                 pcall(X.readAnim, e, m)
                 pcall(refreshArmed, m, e)
@@ -3704,7 +3582,7 @@ local function frame(dt)
             local dist = (camPos - cf.Position).Magnitude
             if dist > G.MaxDistance then hide(d) return end
             if e.sub == "Police" and not cfg.ShowPolice then hide(d) return end
-            if (not e.nextArm or now > e.nextArm) and X.rBudget > 0 then X.rBudget = X.rBudget - 1 e.nextArm = now + 0.8 + math.random() * 0.3 pcall(refreshTags, m, e, nil) end
+            if not e.nextArm or now > e.nextArm then e.nextArm = now + 0.8 pcall(refreshTags, m, e, nil) end
             local police = e.sub == "Police"
             local title = (m.Name == "CivCar" and "Mobil sipil") or m.Name
             for k, v in pairs(m:GetAttributes()) do
@@ -3735,7 +3613,7 @@ local function frame(dt)
                 if t.NpcDriver then B("SOPIR NPC", CL.grey) end
             end
             if cfg.Grappler ~= false then
-                if (not e.nextGr or now > e.nextGr) and X.rBudget > 0 then X.rBudget = X.rBudget - 1 e.nextGr = now + 0.4 + math.random() * 0.2 e.gr = X.grapplerStatus(m) end
+                if not e.nextGr or now > e.nextGr then e.nextGr = now + 0.4 e.gr = X.grapplerStatus(m) end
                 local gr = e.gr
                 if gr then
                     local gc = gr.kind == "hit" and CL.red or CL.orange
@@ -3786,7 +3664,7 @@ local function frame(dt)
     end
     wm.Visible = M.Watermark
     if M.Watermark then
-        if not X.wmT or now - X.wmT > 0.5 then X.wmT = now wm.Text = "DRAXX | " .. math.floor(fps) .. " FPS | " .. #Players:GetPlayers() .. " players" end
+        wm.Text = "DRAXX | " .. math.floor(fps) .. " FPS | " .. #Players:GetPlayers() .. " players"
         wm.Position = Vector2.new(vp.X - 240, 40)
     end
     if M.FOV then Camera.FieldOfView = M.FOVValue end
@@ -3914,17 +3792,6 @@ end
 --//  CFrame    : geser karakter sesuai arah jalan (gak peduli WalkSpeed ditimpa) <- default
 --//  Velocity  : set kecepatan horizontal langsung
 --//  WalkSpeed : set WalkSpeed di Stepped + Heartbeat + RenderStepped (3x per frame biar susah ditimpa)
-function X.charParts(ch) -- daftar BasePart karakter di-cache 0.5 dtk (dulu GetDescendants() tiap frame)
-    local c = X.cpCache
-    local now = os.clock()
-    if not c or c.ch ~= ch or now - c.t > 0.5 then
-        local list = {}
-        for _, p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then list[#list + 1] = p end end
-        c = {ch = ch, t = now, list = list}
-        X.cpCache = c
-    end
-    return c.list
-end
 function X.speedTick(dt, physics)
     local ch = LP.Character
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -3994,7 +3861,7 @@ end)
 conn(RunService.Stepped, function(_, dt)
     if M.Speed and M.SpeedMode == "WalkSpeed" then X.speedTick(dt, false) end
     if M.Noclip and LP.Character then
-        for _, p in ipairs(X.charParts(LP.Character)) do p.CanCollide = false end
+        for _, p in ipairs(LP.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
     end
 end)
 conn(UIS.JumpRequest, function()
@@ -4058,7 +3925,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "9.4", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "9.0", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -4125,7 +3992,6 @@ local function loadCfg(silent)
             c.CardStyle = (X.STYLES[c.Style or ""] and X.STYLES[c.Style].CardStyle) or "Modern"
         end
         if not X.CARD_STYLE_SET[c.CardStyle or ""] then c.CardStyle = "Modern" end
-        if X.STYLES[c.CardStyle] then c.Style = c.CardStyle end -- config lama punya dua pilihan: yang tampil dipertahankan
     end
     if not X.CARD_STYLE_SET[M.GlobalCardStyle or ""] then M.GlobalCardStyle = "Modern" end
     if not ({Full = true, Balanced = true, Minimal = true})[M.EspMode or ""] then M.EspMode = "Balanced" end
@@ -4163,14 +4029,22 @@ function X.colorPick(T, text, tbl, key)
 end
 function X.cardUI(T, cfg)
     T:Section("Kartu ESP")
+    if cfg then
+        T:Segment("Desain kartu ESP", cfg, "CardStyle", X.CARD_STYLES, function()
+            X.applyCardStyle(cfg, cfg.CardStyle)
+            -- segarkan tampilan langsung tanpa perlu membuka ulang menu
+            if Win and Win.current and Win.Select then pcall(Win.Select, Win.current) end
+        end)
+        T:Note("14 desain: Biasa, Modern, Holo, Neon, Minimal, Glass, Tactical, Cyber, Compact, Medical, Nameplate, Premium, Corner, Outline. Desain kartu hanya mengubah tampilan kartu; kotak/health/tracer tetap mengikuti setelan di bawah.", 52)
+    end
     T:Slider("Opacity kartu", G, "CardAlpha", 0.1, 1, 0.02)
     T:Note("Opacity 1 = kartu pekat, kecil = tembus pandang. Warna kartu otomatis mengikuti tema aktif (tidak ada warna aksen terpisah).", 34)
 end
 local function buildCharTab(T, cfg, title, npc)
     T:Section(title)
     T:Toggle("Enable", cfg, "Enabled")
-    T:Segment("Gaya ESP", cfg, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(cfg) end)
-    T:Note("Satu pilihan gaya per ESP (kotak + kartu). Posisi kartu diatur Layout Engine global: anti-tumpuk, dalam layar, ada garis penghubung ke target.", 40)
+    T:Segment("Gaya ESP (preset kotak + kartu)", cfg, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(cfg) end)
+    T:Note("Gaya ESP = preset lengkap (kotak + kartu). Untuk mengganti HANYA desain kartu, pakai pilihan Desain Kartu di bawah.", 34)
     X.cardUI(T, cfg)
     T:Section("Kotak ESP (kustom, bebas kombinasi)")
     T:Toggle("Box 2D (kotak penuh)", cfg, "Box2D") T:Toggle("Box 3D", cfg, "Box3D") T:Toggle("Corner box", cfg, "Corner")
@@ -4463,16 +4337,15 @@ end
 function X.nameIndex()
     local I = X.Inc
     if I.idx and tick() - I.idxT < 30 then return I.idx end
-    if I.idxBusy then return I.idx or {} end
-    I.idxBusy = true
-    local idx = {}
-    X.walk(Workspace, function(o)
+    local idx, n = {}, 0
+    for _, o in ipairs(Workspace:GetDescendants()) do
+        n = n + 1
+        if n % 2500 == 0 then task.wait() end
         if o:IsA("Model") or o:IsA("Folder") then
             local k = o.Name:lower()
             if #k >= 4 and not idx[k] then idx[k] = o end
         end
-    end)
-    I.idxBusy = false
+    end
     I.idx, I.idxT = idx, tick()
     return idx
 end
@@ -4873,8 +4746,10 @@ function X.hookDispatch()
             end
         end
     end
-    conn(X.RS.DescendantAdded, hook)
-    task.spawn(function() X.walk(X.RS, hook) end)
+    task.spawn(function()
+        for _, o in ipairs(X.RS:GetDescendants()) do hook(o) end
+        conn(X.RS.DescendantAdded, hook)
+    end)
 end
 function X.dumpIncidents()
     local I = X.Inc
@@ -5101,8 +4976,8 @@ function X.hookKtp()
             conn(o:GetPropertyChangedSignal("Visible"), function() pcall(X.ktpLearn, o.Text) end)
         end
     end
+    for _, o in ipairs(pg:GetDescendants()) do pcall(watch, o) end
     conn(pg.DescendantAdded, function(o) task.defer(function() pcall(watch, o) end) end)
-    task.spawn(function() X.walk(pg, watch) end)
     -- polling ringan: kartu yg lagi kelihatan
     task.spawn(function()
         local last = {}
@@ -5148,8 +5023,8 @@ function X.hookKtp()
             end)
         end
     end
+    for _, o in ipairs(X.RS:GetDescendants()) do pcall(hookR, o) end
     conn(X.RS.DescendantAdded, function(o) pcall(hookR, o) end)
-    task.spawn(function() X.walk(X.RS, hookR) end)
 end
 function X.dumpKtp()
     local pg = LP.PlayerGui
@@ -5206,8 +5081,8 @@ function X.wallStep(dt)
     local A = X.AK
     local ch = LP.Character
     if A.Wall and ch then
-        for _, p in ipairs(X.charParts(ch)) do
-            if p.CanCollide then X.wallOrig[p] = true p.CanCollide = false end
+        for _, p in ipairs(ch:GetDescendants()) do
+            if p:IsA("BasePart") and p.CanCollide then X.wallOrig[p] = true p.CanCollide = false end
         end
         local now = tick()
         local car = X.myCar()
@@ -5600,7 +5475,6 @@ conn(RunService.Heartbeat, function()
     pcall(X.godStep)
     pcall(X.taserStep)
 end)
-pcall(RunService.UnbindFromRenderStep, RunService, "DRAXXAction")
 RunService:BindToRenderStep("DRAXXAction", Enum.RenderPriority.Camera.Value + 3, function()
     if not running then RunService:UnbindFromRenderStep("DRAXXAction") return end
     pcall(X.specStep)
@@ -5738,7 +5612,6 @@ function X.aimStart()
         local okc, c = pcall(Drawing.new, "Circle")
         if okc then c.NumSides = 64 c.Thickness = 1 c.Filled = false c.Transparency = 0.8 c.Visible = false X.aimCircle = c end
     end
-    pcall(RunService.UnbindFromRenderStep, RunService, "DRAXXAim")
     RunService:BindToRenderStep("DRAXXAim", Enum.RenderPriority.Camera.Value + 1, function(dt)
         if not running then
             RunService:UnbindFromRenderStep("DRAXXAim") X.aimBound = false return
@@ -6028,7 +5901,7 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     tc:Cat("Car")
     tc:Section("Car ESP")
     tc:Toggle("Enabled", S.Car, "Enabled")
-    tc:Segment("Gaya ESP", S.Car, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(S.Car) end)
+    tc:Segment("Gaya ESP (preset kotak + kartu)", S.Car, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(S.Car) end)
     X.cardUI(tc, S.Car)
     tc:Section("Kotak ESP (kustom)")
     tc:Toggle("Box 2D (kotak penuh)", S.Car, "Box2D") tc:Toggle("Box 3D", S.Car, "Box3D") tc:Toggle("Corner box", S.Car, "Corner")
@@ -6079,7 +5952,7 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     tp:Cat("Info Server")
     tp:Section("Player di Server (full body + isi tas)")
     X.buildPlayerList(tp, true)
-    task.spawn(function() if X.waitReady(1) then scan() end end)
+    task.spawn(scan)
 end}
 
 --// ---- PROFIL: Universal ----
@@ -6330,13 +6203,14 @@ function X.apInit()
     local AP = X.AP
     if AP.inited then return end
     AP.inited = true
+    for _, o in ipairs(Workspace:GetDescendants()) do X.apAdd(o) end
     conn(Workspace.DescendantAdded, X.apAdd)
+    conn(Workspace:GetPropertyChangedSignal("CurrentCamera"), function() end)
     local cam = Workspace.CurrentCamera
-    if cam then conn(cam.DescendantAdded, X.apAdd) end
-    task.spawn(function() -- scan awal bertahap (tidak memblokir frame)
-        X.walk(Workspace, X.apAdd)
-        if cam then X.walk(cam, X.apAdd) end
-    end)
+    if cam then
+        for _, o in ipairs(cam:GetDescendants()) do X.apAdd(o) end
+        conn(cam.DescendantAdded, X.apAdd)
+    end
 end
 -- titik rute: TrailDot milik game (garis navigasi); cadangan: part tipis berwarna hijau di dekat mobil
 function X.apPoints(origin)
@@ -6351,17 +6225,13 @@ function X.apPoints(origin)
     end
     if #out == 0 and AP.Color then
         local now = tick()
-        if now - (AP.scanT or 0) > 3 and not AP.greenBusy then
+        if now - (AP.scanT or 0) > 1.5 then
             AP.scanT = now
-            AP.greenBusy = true
-            task.spawn(function() -- tidak lagi scan seluruh Workspace dalam satu frame
-                local g = {}
-                pcall(X.walk, Workspace, function(o)
-                    if #g <= 300 and o:IsA("BasePart") and not o.CanCollide and o.Size.Magnitude < 40 and (o.Position - origin).Magnitude < 250 and X.apIsGreen(o) then g[#g + 1] = o end
-                end)
-                AP.green = g
-                AP.greenBusy = false
-            end)
+            AP.green = {}
+            for _, o in ipairs(Workspace:GetDescendants()) do
+                if o:IsA("BasePart") and not o.CanCollide and o.Size.Magnitude < 40 and (o.Position - origin).Magnitude < 250 and X.apIsGreen(o) then AP.green[#AP.green + 1] = o end
+                if #AP.green > 300 then break end
+            end
         end
         for _, o in ipairs(AP.green or {}) do if o.Parent then out[#out + 1] = o.Position end end
     end
@@ -7227,7 +7097,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v9.4  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v9.0  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -7515,7 +7385,10 @@ do
     pSet:Slider("Line Thickness", G, "Thickness", 1, 5, 1)
     pSet:Cycle("Tracer Origin", G, "TracerOrigin", {"Bottom", "Center", "Top"})
     pSet:Section("ESP Appearance")
-    pSet:Note("Gaya ESP dipilih per tab (Player / NPC / Car): satu pilihan gaya untuk tiap ESP. Tata letak kartu (anti-tumpuk, batas layar, garis penghubung) diatur otomatis oleh Layout Engine global.", 52)
+    pSet:Segment("Desain kartu (semua ESP)", M, "GlobalCardStyle", X.CARD_STYLES, function(v)
+        for _, c in ipairs({S.Player, S.NPC, S.Car}) do X.applyCardStyle(c, v) end
+    end)
+    pSet:Note("Desain kartu global. Pilihan per-tab ESP (Player / NPC / Car) tetap bisa menimpa desain global.", 34)
     pSet:Section("ESP Density / Display")
     pSet:Segment("Mode tampilan", M, "EspMode", {"Full", "Balanced", "Minimal"})
     pSet:Toggle("Distance-based detail", M, "EspDetail")
@@ -7590,8 +7463,7 @@ do
     ---------------------------------------------------------------- loop status (ringan, 2x per detik)
     task.spawn(function()
         while running do
-            X.maxThreat = math.max(X.maxThreat or 0, X.threatN or 0)
-            if X.isOpen and X.isOpen() then pcall(function()
+            pcall(function()
                 local np, nc, npd, ncd = 0, 0, 0, 0
                 for _, e in pairs(Ents) do
                     if e.kind == "NPC" then np = np + 1 if e.d.shown then npd = npd + 1 end
@@ -7618,7 +7490,7 @@ do
                 pTeam.Text = LP.Team and LP.Team.Name or "-"
                 X.maxThreat = math.max(X.maxThreat, X.threatN or 0)
                 pHit.Text = tostring(X.maxThreat)
-            end) end
+            end)
             task.wait(0.5)
         end
     end)
@@ -7631,8 +7503,6 @@ unload = function()
     for _, c in ipairs(Conn) do pcall(function() c:Disconnect() end) end
     for _, c in ipairs(modConns) do pcall(function() c:Disconnect() end) end
     modToken = modToken + 1
-    pcall(RunService.UnbindFromRenderStep, RunService, "DRAXXAction")
-    pcall(RunService.UnbindFromRenderStep, RunService, "DRAXXAim")
     X.stopFly()
     for p in pairs(PEnts) do removePlayer(p) end
     for m in pairs(Ents) do removeEnt(m) end
@@ -7663,63 +7533,16 @@ conn(RunService.RenderStepped, function(dt)
     local ok, err = pcall(frame, dt)
     if not ok and not warned then warned = true warn("[DRAXX] " .. tostring(err)) end
 end)
---// [PERF-FIX] DescendantAdded dulu memanggil consider() sinkron untuk SETIAP objek baru (burst streaming = ribuan panggilan/frame).
---// Sekarang hanya dimasukkan antrean; pengolahnya di Heartbeat dibatasi ~2 ms per frame.
-X.dq, X.dqH, X.dqT = {}, 1, 0
---// [v9.4] penjaga lonjakan: frame >80 ms dicatat ke panel kecil (kiri bawah, ketuk = copy semua) + file DRAXX_lag.txt
-X.spikeLog = {}
-X.spikeBtn = make("TextButton", {Size = UDim2.fromOffset(330, 96), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8),
-    BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Text = "", AutoButtonColor = false,
-    TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
-    Font = Enum.Font.Code, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), Visible = false, ZIndex = 60}, gui)
-X.spikeBtn.Activated:Connect(function() copy(table.concat(X.spikeLog, "\n")) end)
-conn(RunService.Heartbeat, function(dt)
-    if dt < 0.08 then return end
-    local t = os.clock()
-    if t - (X.spikeT or -99) < 2 then return end
-    X.spikeT = t
-    X.spikeN = (X.spikeN or 0) + 1
-    local ec = 0 for _ in pairs(Ents) do ec = ec + 1 end
-    local line = string.format("#%d %dms w=%s b=%s q=%d e=%d t=%ds", X.spikeN, math.floor(dt * 1000),
-        X.walkBusy and tostring(X.walkName) or "-", (X.buildF and (X.frameId or 0) - X.buildF < 3) and "y" or "n",
-        math.max(0, X.dqT - X.dqH + 1), ec, math.floor(t))
-    local log = X.spikeLog
-    log[#log + 1] = line
-    if #log > 40 then table.remove(log, 1) end
-    local from = math.max(1, #log - 5)
-    X.spikeBtn.Text = "LAG (ketuk=copy)\n" .. table.concat(log, "\n", from, #log)
-    X.spikeBtn.Visible = true
-    pcall(function() if appendfile then appendfile("DRAXX_lag.txt", line .. "\n") end end)
-end)
-conn(Workspace.DescendantAdded, function(v)
-    if X.dqT - X.dqH >= 30000 then return end -- antrean penuh: sisanya ditangkap scan berkala
-    X.dqT = X.dqT + 1
-    X.dq[X.dqT] = v
-end)
-conn(RunService.Heartbeat, function()
-    if X.dqH > X.dqT then return end
-    local t0, n = os.clock(), 0
-    while X.dqH <= X.dqT do
-        local v = X.dq[X.dqH]
-        X.dq[X.dqH] = nil
-        X.dqH = X.dqH + 1
-        if v and v.Parent then pcall(consider, v) end
-        n = n + 1
-        if n % 8 == 0 and os.clock() - t0 > 0.002 then break end
-    end
-    if X.dqH > X.dqT then X.dqH, X.dqT = 1, 0 end
-end)
+conn(Workspace.DescendantAdded, function(v) pcall(consider, v) end)
 --// scan NPC + mobil OTOMATIS (interval di Settings, ringan: lompat kalau ESP-nya mati / auto scan dimatikan)
 task.spawn(function()
-    if not X.waitReady(2) then return end
     while running do
         if M.AutoScan and (S.NPC.Enabled or S.Car.Enabled) then scan() end
-        task.wait(math.max(30, tonumber(M.ScanEvery) or 15)) -- objek baru sudah ditangkap DescendantAdded, scan penuh cuma buat jaga-jaga
+        task.wait(math.max(8, tonumber(M.ScanEvery) or 15)) -- objek baru sudah ditangkap DescendantAdded, scan penuh cuma buat jaga-jaga
     end
 end)
 --// scan kejadian OTOMATIS (tanpa buka MDT) + dengar event dispatch
 task.spawn(function()
-    if not X.waitReady(4) then return end
     pcall(X.hookDispatch)
     while running do
         if M.AutoScan ~= false then pcall(X.scanIncidents) end
@@ -7727,13 +7550,12 @@ task.spawn(function()
     end
 end)
 task.spawn(function()
-    if not X.waitReady(6) then return end
     while running do
         if HLP.Bolo and currentProfile == PROFILES.patrol then pcall(updateBolo) end
         task.wait(4)
     end
 end)
-task.spawn(function() if X.waitReady(8) then pcall(X.hookKtp) end end)
+task.spawn(function() pcall(X.hookKtp) end)
 --// ===== DRAXX TELEMETRY -> PANEL =====
 X.TELE = {
     url = "https://bot-gist-manager.amirnendra001.workers.dev", -- alamat Worker (sama dengan yang tampil di tab Roblox panel)
@@ -7767,7 +7589,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "9.4",
+        version = "9.0",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -7865,7 +7687,7 @@ task.spawn(function()
     X.loadUI(1, "Siap")
     task.wait(0.25)
     X.loadDone()
-    notify("DRAXX v9.4 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v9.0 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
