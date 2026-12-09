@@ -1,4 +1,4 @@
---// DRAXX v8.5 | Multi-Game Hub + Patrol Helper (Delta)
+--// DRAXX v8.7 | Multi-Game Hub + Patrol Helper (Delta)
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -124,7 +124,7 @@ S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {CardAlpha = 0.92, CardColor = Color3.fromRGB(10, 17, 30), Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {ProfilePick = "Auto", APFloat = true, TextOutline = false, Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 15, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {Banner = true, ProfilePick = "Auto", APFloat = true, TextOutline = false, Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 15, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -243,7 +243,7 @@ local function startDrag(move, stop) activeDrag = {move = move, stop = stop} end
 local Win = {tabs = {}, current = nil}
 local main, mscale, content, subLabel
 local W, H, userSized, compact, minimized = 600, 380, false, false, false
-X.SW, X.HH, X.FH = 108, 50, 22 -- lebar sidebar, tinggi header, tinggi footer
+X.SW, X.HH, X.FH = 78, 54, 22 -- lebar sidebar, tinggi header, tinggi footer
 X.CODE = {home = "HM", player = "PL", npc = "NP", car = "CR", helper = "HP", teleport = "TP", loc = "LC", visual = "VS", fly = "FL",
     misc = "MS", game = "SV", profile = "PF", config = "ST"}
 local function calcSize()
@@ -256,7 +256,13 @@ local function layout(animate)
     if animate then tw(main, {Size = UDim2.fromOffset(W, h)}, 0.18) else main.Size = UDim2.fromOffset(W, h) end
     if X.chip then X.chip.Visible = W >= 500 end
     if X.chip2 then X.chip2.Visible = W >= 560 end
-    if content then content.Visible = not minimized end
+    local bh = (M.Banner and not minimized and H >= 300) and 50 or 0
+    if X.banner then X.banner.Visible = bh > 0 end
+    if content then
+        content.Position = UDim2.fromOffset(X.SW, X.HH + bh)
+        content.Size = UDim2.new(1, -X.SW, 1, -(X.HH + bh + X.FH))
+        content.Visible = not minimized
+    end
     if Win.reflowAll then Win.reflowAll() end
 end
 
@@ -274,40 +280,36 @@ do
     ---------------------------------------------------------------- sidebar (logo + tab ikon)
     local sidebar = make("Frame", {Size = UDim2.new(0, SW, 1, 0), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, main)
     make("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = C.Border, BorderSizePixel = 0}, sidebar)
-    local logo = make("ImageLabel", {Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(10, 11), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
-        Image = headshot(LP.UserId)}, sidebar)
-    local lst = make("UIStroke", {Color = C.Accent, Thickness = 1.5}, logo)
-    reg(function(c) lst.Color = c end)
-    make("TextLabel", {Size = UDim2.new(1, -48, 0, 28), Position = UDim2.fromOffset(44, 11), BackgroundTransparency = 1, Text = "DRAXX", Font = Enum.Font.GothamMedium,
-        TextSize = 14, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left}, sidebar)
-    local tabList = make("ScrollingFrame", {Size = UDim2.new(1, -1, 1, -(HH + 24)), Position = UDim2.fromOffset(0, HH), BackgroundTransparency = 1,
+    local logoT = make("TextLabel", {Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 8), BackgroundTransparency = 1, Text = "DRAXX", Font = Enum.Font.GothamBold,
+        TextSize = 14, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Center}, sidebar)
+    reg(function(c) logoT.TextColor3 = c end)
+    make("Frame", {Size = UDim2.new(1, -20, 0, 1), Position = UDim2.fromOffset(10, HH - 8), BackgroundColor3 = C.Border, BorderSizePixel = 0}, sidebar)
+    local tabList = make("ScrollingFrame", {Size = UDim2.new(1, -1, 1, -(HH + 30)), Position = UDim2.fromOffset(0, HH), BackgroundTransparency = 1,
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -16), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v8.7", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
     ---------------------------------------------------------------- header
     local header = make("Frame", {Size = UDim2.new(1, -SW, 0, HH), Position = UDim2.fromOffset(SW, 0), BackgroundColor3 = C.BG, BorderSizePixel = 0, Active = true}, main)
     make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
-    make("TextLabel", {Size = UDim2.fromOffset(64, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
-        Font = Enum.Font.GothamMedium, TextSize = 17, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    local ver = make("TextLabel", {Size = UDim2.fromOffset(34, 10), Position = UDim2.fromOffset(80, 7), BackgroundTransparency = 1, Text = "v8.5",
-        Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = LEFT}, header)
-    reg(function(c) ver.TextColor3 = c end)
-    subLabel = make("TextLabel", {Size = UDim2.new(1, -230, 0, 12), Position = UDim2.fromOffset(14, 29), BackgroundTransparency = 1, Text = "DETECTING...",
-        Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, header)
+    make("TextLabel", {Size = UDim2.new(1, -250, 0, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
+        Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
+    subLabel = make("TextLabel", {Size = UDim2.new(1, -250, 0, 12), Position = UDim2.fromOffset(14, 31), BackgroundTransparency = 1, Text = "DETECTING...",
+        Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Dim, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, header)
     do -- chip user (kanan atas)
         local nm = LP.DisplayName
-        local cw = math.clamp(#nm * 6 + 44, 90, 170)
-        local chip = make("Frame", {Size = UDim2.fromOffset(cw, 20), Position = UDim2.new(1, -(cw + 40), 0, 15), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
+        local cw = math.clamp(#nm * 6 + 36, 80, 160)
+        local chip = make("Frame", {Size = UDim2.fromOffset(cw, 20), Position = UDim2.new(1, -(cw + 128), 0, 17), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
         make("UIStroke", {Color = C.Border, Thickness = 1}, chip)
-        local cd = make("Frame", {Size = UDim2.fromOffset(5, 5), Position = UDim2.fromOffset(8, 7), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, chip)
-        reg(function(c) cd.BackgroundColor3 = c end)
-        make("TextLabel", {Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(18, 0), BackgroundTransparency = 1, Text = "User: " .. nm,
+        local cd = make("ImageLabel", {Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(3, 2), BackgroundColor3 = C.Item2, BorderSizePixel = 0, Image = headshot(LP.UserId)}, chip)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, cd)
+        make("TextLabel", {Size = UDim2.new(1, -26, 1, 0), Position = UDim2.fromOffset(24, 0), BackgroundTransparency = 1, Text = nm,
             Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, chip)
         X.chip = chip
-        local pc = make("Frame", {Size = UDim2.fromOffset(74, 20), Position = UDim2.new(1, -(cw + 40) - 80, 0, 15), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
+        local pc = make("Frame", {Size = UDim2.fromOffset(74, 20), Position = UDim2.new(1, -(cw + 128) - 80, 0, 17), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
         make("UIStroke", {Color = C.Border, Thickness = 1}, pc)
         corner(pc, 5)
         local pl = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Accent}, pc)
@@ -333,7 +335,59 @@ do
     local function isOpen() return main.Visible end
     X.setOpen, X.isOpen = setOpen, isOpen
     function X.toggleMenu() setOpen(not isOpen()) end
-    titleBtn("x", -30, function() setOpen(false) end)
+    titleBtn("x", -34, function() setOpen(false) end)
+    titleBtn("□", -64, function()
+        X.maxed = not X.maxed
+        local vp = Camera.ViewportSize
+        if X.maxed then W, H = math.clamp(vp.X * 0.97, 420, 900), math.clamp(vp.Y * 0.94, 280, 640) else W, H = calcSize() end
+        userSized = true layout(true)
+    end)
+    titleBtn("_", -94, function() minimized = not minimized layout(true) end)
+    titleBtn("?", -124, function() notify("HOME = ringkasan | menu kiri = fitur | tap judul section untuk lipat | geser Smart Floating buat pindah") end)
+
+    ---------------------------------------------------------------- banner game (persisten di semua tab)
+    do
+        local bn = make("Frame", {Size = UDim2.new(1, -SW, 0, 50), Position = UDim2.fromOffset(SW, HH), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ClipsDescendants = true}, main)
+        local gimg = "rbxthumb://type=GameIcon&id=" .. tostring(game.GameId) .. "&w=256&h=256"
+        local bbg = make("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = gimg, ImageTransparency = 0.6, ScaleType = Enum.ScaleType.Crop, ZIndex = 1}, bn)
+        make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.BG, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 2}, bn)
+        task.delay(8, function() if bbg.Parent and not bbg.IsLoaded then bbg.Image = "" end end)
+        make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0, ZIndex = 3}, bn)
+        local bic = make("ImageLabel", {Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(8, 6), BackgroundColor3 = C.Item2, BorderSizePixel = 0, Image = gimg, ScaleType = Enum.ScaleType.Crop, ZIndex = 3}, bn)
+        corner(bic, 6)
+        local bst = make("UIStroke", {Color = C.Accent, Thickness = 1, Transparency = 0.5}, bic)
+        reg(function(c) bst.Color = c end)
+        local bt = make("TextLabel", {Size = UDim2.new(1, -190, 0, 20), Position = UDim2.fromOffset(54, 6), BackgroundTransparency = 1, Text = "DRAXX", Font = Enum.Font.GothamBold,
+            TextSize = 15, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3}, bn)
+        local bs = make("TextLabel", {Size = UDim2.new(1, -190, 0, 14), Position = UDim2.fromOffset(54, 28), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code,
+            TextSize = 10, TextColor3 = C.Accent, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3}, bn)
+        reg(function(c) bs.TextColor3 = c end)
+        local sb = make("TextButton", {Size = UDim2.fromOffset(112, 28), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), BackgroundColor3 = C.Accent,
+            Text = "", AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 4}, bn)
+        corner(sb, 6)
+        local sbt = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = C.BG, ZIndex = 5}, sb)
+        reg(function(c) sb.BackgroundColor3 = M.Island and c or C.Item2 end)
+        local function paintB()
+            sb.BackgroundColor3 = M.Island and C.Accent or C.Item2
+            sbt.Text = M.Island and "SMART: ON" or "SMART: OFF"
+            sbt.TextColor3 = M.Island and C.BG or C.Dim
+        end
+        paintB()
+        sb.MouseButton1Click:Connect(function() M.Island = not M.Island if X.islandSet then X.islandSet(M.Island) end paintB() end)
+        X.banner, X.bannerPaint = bn, paintB
+        task.spawn(function()
+            while running do
+                if bn.Visible and main.Visible then pcall(function()
+                    local g = X.GI
+                    bt.Text = tostring(g and g.Name or "DRAXX")
+                    bs.Text = "ID " .. tostring(game.PlaceId) .. "  |  " .. #Players:GetPlayers() .. "/" .. Players.MaxPlayers .. " pemain  |  " .. (X.getPing and X.getPing() or "-")
+                    sb.Visible = W >= 520
+                    paintB()
+                end) end
+                task.wait(2)
+            end
+        end)
+    end
 
     ---------------------------------------------------------------- content + footer
     content = make("Frame", {Size = UDim2.new(1, -SW, 1, -(HH + FH)), Position = UDim2.fromOffset(SW, HH), BackgroundTransparency = 1, ClipsDescendants = true}, main)
@@ -836,10 +890,10 @@ do
             else
                 t.page.Visible = false
             end
-            tw(t.btn, {BackgroundTransparency = on and 0.82 or 1}, 0.15)
-            t.code.TextColor3 = on and C.Accent or C.Dim
+            tw(t.btn, {BackgroundTransparency = on and 0.9 or 1}, 0.15)
+            t.code.TextColor3 = on and C.BG or C.Dim
             t.label.TextColor3 = on and C.Text or C.Dim
-            t.code.TextColor3 = on and C.Accent or C.Dim
+            if t.box then tw(t.box, {BackgroundColor3 = on and C.Accent or C.Item2}, 0.15) end
             t.bar.Visible = on
         end
         Win.current = name
@@ -855,14 +909,16 @@ do
 
     function Win.AddTab(name, iconKey, order, group, defCollapsed)
     if Win.tabs[name] and Win.tabs[name].T then return Win.tabs[name].T end
-        local btn = make("TextButton", {Size = UDim2.new(1, -12, 0, 36), BackgroundColor3 = C.Accent, BackgroundTransparency = 1,
+        local btn = make("TextButton", {Size = UDim2.new(1, -10, 0, 50), BackgroundColor3 = C.Accent, BackgroundTransparency = 1,
             Text = "", AutoButtonColor = false, LayoutOrder = order or 50}, tabList)
-        local code = make("TextLabel", {Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1,
-            Text = name, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtEnd}, btn)
-        corner(btn, 6)
-        local label = make("TextLabel", {Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, Text = "", Visible = false}, btn)
-        local bar = make("Frame", {Size = UDim2.fromOffset(3, 18), Position = UDim2.fromOffset(2, 9), BackgroundColor3 = C.Accent, BorderSizePixel = 0, Visible = false}, btn)
+        corner(btn, 7)
+        local box = make("Frame", {Size = UDim2.fromOffset(32, 21), Position = UDim2.new(0.5, -16, 0, 6), BackgroundColor3 = C.Item2, BorderSizePixel = 0}, btn)
+        corner(box, 6)
+        local code = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = X.CODE[iconKey or ""] or string.upper(string.sub(name, 1, 2)),
+            Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = C.Dim}, box)
+        local label = make("TextLabel", {Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 31), BackgroundTransparency = 1, Text = name,
+            Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.Dim, TextTruncate = Enum.TextTruncate.AtEnd}, btn)
+        local bar = make("Frame", {Size = UDim2.fromOffset(3, 26), Position = UDim2.fromOffset(0, 12), BackgroundColor3 = C.Accent, BorderSizePixel = 0, Visible = false}, btn)
         reg(function(c) bar.BackgroundColor3 = c btn.BackgroundColor3 = c end)
         local page = make("ScrollingFrame", {Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundTransparency = 1,
             BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new(),
@@ -875,7 +931,7 @@ do
                 AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, holder)
             make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, cols[i])
         end
-        local t = {btn = btn, page = page, bar = bar, label = label, code = code, on = false, group = group, defCollapsed = defCollapsed, secN = 0}
+        local t = {btn = btn, box = box, page = page, bar = bar, label = label, code = code, on = false, group = group, defCollapsed = defCollapsed, secN = 0}
         Win.tabs[name] = t
         btn.MouseEnter:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 0.94}, 0.1) end end)
         btn.MouseLeave:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 1}, 0.1) end end)
@@ -917,15 +973,18 @@ do
             local c = {frame = f, open = not collapsed, cat = t.curCat}
             if title ~= "" then
                 local hd = make("TextButton", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = C.Item2, BackgroundTransparency = 0.6, BorderSizePixel = 0, Text = "", AutoButtonColor = false, LayoutOrder = 0}, f)
-                local hb = make("Frame", {Size = UDim2.fromOffset(3, 12), Position = UDim2.fromOffset(10, 9), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, hd)
-                reg(function(cc) hb.BackgroundColor3 = cc end)
-                make("TextLabel", {Size = UDim2.new(1, -46, 1, 0), Position = UDim2.fromOffset(20, 0), BackgroundTransparency = 1, Text = string.upper(title),
+                local hb = make("Frame", {Size = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(8, 5), BackgroundColor3 = C.Accent, BackgroundTransparency = 0.82, BorderSizePixel = 0}, hd)
+                corner(hb, 5)
+                local hl = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = string.upper(string.sub(title, 1, 1)), Font = Enum.Font.GothamBold,
+                    TextSize = 11, TextColor3 = C.Accent}, hb)
+                reg(function(cc) hb.BackgroundColor3 = cc hl.TextColor3 = cc end)
+                make("TextLabel", {Size = UDim2.new(1, -66, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, Text = string.upper(title),
                     Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, hd)
                 local arrow = make("TextLabel", {Size = UDim2.fromOffset(24, 30), Position = UDim2.new(1, -28, 0, 0), BackgroundTransparency = 1,
-                    Text = c.open and "-" or "+", Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = C.Dim}, hd)
+                    Text = c.open and "▾" or "▸", Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Dim}, hd)
                 hd.MouseButton1Click:Connect(function()
                     c.open = not c.open
-                    arrow.Text = c.open and "-" or "+"
+                    arrow.Text = c.open and "▾" or "▸"
                     c.body.Visible = c.open
                 end)
             end
@@ -994,23 +1053,28 @@ do
 
         function T:Toggle(text, tbl, key, cb)
             local r = row(30)
-            lbl(r, text, UDim2.new(1, -44, 1, 0))
-            local OFFK = Color3.fromRGB(140, 140, 140)
-            local track = make("Frame", {Size = UDim2.fromOffset(34, 16), Position = UDim2.new(1, -34, 0.5, -8), BorderSizePixel = 0,
+            lbl(r, text, UDim2.new(1, -52, 1, 0))
+            local OFFK = Color3.fromRGB(120, 132, 152)
+            local track = make("Frame", {Size = UDim2.fromOffset(44, 20), Position = UDim2.new(1, -44, 0.5, -10), BorderSizePixel = 0,
                 BackgroundColor3 = tbl[key] and C.Accent or C.Item2}, r)
-            corner(track, 2)
-            local knob = make("Frame", {Size = UDim2.fromOffset(12, 12), Position = tbl[key] and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2),
+            make("UICorner", {CornerRadius = UDim.new(1, 0)}, track)
+            local knob = make("Frame", {Size = UDim2.fromOffset(14, 14), Position = tbl[key] and UDim2.fromOffset(28, 3) or UDim2.fromOffset(3, 3),
                 BackgroundColor3 = tbl[key] and Color3.new(1, 1, 1) or OFFK, BorderSizePixel = 0}, track)
-            corner(knob, 2)
+            make("UICorner", {CornerRadius = UDim.new(1, 0)}, knob)
+            local ttx = make("TextLabel", {Size = UDim2.fromOffset(24, 20), Position = tbl[key] and UDim2.fromOffset(4, 0) or UDim2.fromOffset(18, 0), BackgroundTransparency = 1,
+                Text = tbl[key] and "ON" or "OFF", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = tbl[key] and C.BG or C.Dim}, track)
             reg(function(c) if tbl[key] then track.BackgroundColor3 = c end end)
             local hit = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3}, r)
             hover(r, hit)
             local function paint(anim)
                 local on = tbl[key] and true or false
-                local pos = on and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2)
+                local pos = on and UDim2.fromOffset(28, 3) or UDim2.fromOffset(3, 3)
+                ttx.Text = on and "ON" or "OFF"
+                ttx.TextColor3 = on and C.BG or C.Dim
+                ttx.Position = on and UDim2.fromOffset(4, 0) or UDim2.fromOffset(18, 0)
                 if anim then
                     tw(track, {BackgroundColor3 = on and C.Accent or C.Item2}, 0.15)
-                    tw(knob, {Position = pos, BackgroundColor3 = on and Color3.new(1, 1, 1) or OFFK}, 0.18, Enum.EasingStyle.Back)
+                    tw(knob, {Position = pos, BackgroundColor3 = on and Color3.new(1, 1, 1) or OFFK}, 0.15)
                 else
                     track.BackgroundColor3 = on and C.Accent or C.Item2 knob.Position = pos knob.BackgroundColor3 = on and Color3.new(1, 1, 1) or OFFK
                 end
@@ -1028,8 +1092,8 @@ do
             local function fmt(v) return step < 0.1 and string.format("%.2f", v) or (step < 1 and string.format("%.1f", v) or tostring(math.floor(v + 0.5))) end
             local function rel(v) return math.clamp((v - min) / (max - min), 0, 1) end
             local r = row(36)
-            lbl(r, text, UDim2.new(1, -64, 0, 16), UDim2.fromOffset(0, 2))
-            local val = make("TextLabel", {Size = UDim2.fromOffset(60, 16), Position = UDim2.new(1, -60, 0, 2), BackgroundTransparency = 1,
+            lbl(r, text, UDim2.new(1, -112, 0, 16), UDim2.fromOffset(0, 2))
+            local val = make("TextLabel", {Size = UDim2.fromOffset(52, 16), Position = UDim2.new(1, -96, 0, 2), BackgroundTransparency = 1,
                 Text = fmt(tbl[key]), Font = Enum.Font.Code, TextSize = 11, TextColor3 = C.Accent, TextXAlignment = RIGHT}, r)
             local bar = make("Frame", {Size = UDim2.new(1, 0, 0, 3), Position = UDim2.fromOffset(0, 27), BackgroundColor3 = C.Item2, BorderSizePixel = 0}, r)
             local fill = make("Frame", {Size = UDim2.new(rel(tbl[key]), 0, 1, 0), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, bar)
@@ -1044,12 +1108,18 @@ do
                 val.Text = fmt(v)
                 if fire and cb then cb(v) end
             end
+            for si, sg in ipairs({{"-", -1}, {"+", 1}}) do
+                local sbn = make("TextButton", {Size = UDim2.fromOffset(20, 17), Position = UDim2.new(1, -44 + (si - 1) * 22, 0, 1), BackgroundColor3 = C.Item2, Text = sg[1],
+                    Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 4}, r)
+                corner(sbn, 4)
+                sbn.MouseButton1Click:Connect(function() apply(math.floor((tbl[key] + sg[2] * step) / step + 0.5) * step, true) end)
+            end
             local function fromX(x)
                 local rl = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
                 apply(math.floor((min + (max - min) * rl) / step + 0.5) * step, true)
             end
             r.InputBegan:Connect(function(i)
-                if isPress(i) then
+                if isPress(i) and i.Position.Y >= bar.AbsolutePosition.Y - 10 then
                     page.ScrollingEnabled = false
                     tw(knob, {Size = UDim2.fromOffset(13, 13)}, 0.1)
                     fromX(i.Position.X)
@@ -1269,7 +1339,7 @@ local function hide(d)
         x.BoxOut.Visible = false x.CardBg.Visible = false x.CardBar.Visible = false
         x.CardBorder.Visible = false x.NameBg.Visible = false x.InfoBg.Visible = false x.ToolBg.Visible = false
         x.Look.Visible = false x.ArrowTxt.Visible = false
-        if x.Hdr then x.Hdr.Visible = false x.Dia.Visible = false end if x.Lead2 then x.Lead2.Visible = false end
+        if x.Hdr then x.Hdr.Visible = false x.Dia.Visible = false end if x.Lead2 then x.Lead2.Visible = false end if x.Div then x.Div.Visible = false end
         x.Scan.Visible = false x.Tri.Visible = false x.Dot.Visible = false x.Lead.Visible = false
         for _, l in ipairs(x.Tick) do l.Visible = false end
         if x.Arrow then x.Arrow.Visible = false end
@@ -1299,7 +1369,7 @@ function X.ensureExt(d)
     x.ToolBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.8, Visible = false})
     for i = 1, 7 do x.Lines[i] = draw("Text", {Center = false, Outline = true, Visible = false}) end
     x.Look = draw("Line", {Visible = false})
-    pcall(function() x.Hdr = draw("Quad", {Filled = true, Visible = false}) x.Dia = draw("Quad", {Filled = true, Visible = false}) x.Lead2 = draw("Line", {Visible = false}) end)
+    pcall(function() x.Hdr = draw("Quad", {Filled = true, Visible = false}) x.Dia = draw("Quad", {Filled = true, Visible = false}) x.Lead2 = draw("Line", {Visible = false}) x.Div = draw("Line", {Visible = false, ZIndex = 4}) end)
     pcall(function() x.Arrow = draw("Triangle", {Filled = true, Visible = false}) end)
     x.ArrowTxt = draw("Text", {Center = false, Outline = true, Visible = false})
     x.Scan = draw("Line", {Thickness = 1, Visible = false})
@@ -1456,7 +1526,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     for _, t in ipairs(x.Lines) do t.Visible = false end
     x.CardBg.Visible = false x.CardBar.Visible = false x.Lead.Visible = false
     x.CardBorder.Visible = false x.NameBg.Visible = false x.InfoBg.Visible = false x.ToolBg.Visible = false
-    if x.Hdr then x.Hdr.Visible = false x.Dia.Visible = false end if x.Lead2 then x.Lead2.Visible = false end
+    if x.Hdr then x.Hdr.Visible = false x.Dia.Visible = false end if x.Lead2 then x.Lead2.Visible = false end if x.Div then x.Div.Visible = false end
     local cardC, cardA = G.CardColor or Color3.fromRGB(12, 12, 18), G.CardAlpha or 0.92
     x.CardBg.Color = cardC x.NameBg.Color = cardC x.InfoBg.Color = cardC x.ToolBg.Color = cardC
     x.NameBg.Transparency = cardA * 0.87 x.InfoBg.Transparency = cardA * 0.87 x.ToolBg.Transparency = cardA * 0.87
@@ -1481,7 +1551,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         x.Lead.Visible = false
         if cfg.Holo then
             -- HOLO: panel di SAMPING kotak (bukan di atas), ada garis penghubung + strip aksen di atas, teks rata kiri
-            local cw = maxW + 22
+            local cw = math.max(maxW + 22, 116)
             local px, side = x2 + 18, 1
             if px + cw > vp.X - 4 then px, side = x1 - 18 - cw, -1 end
             local top = math.clamp(y1, 2, math.max(2, vp.Y - total - 6))
@@ -1496,7 +1566,12 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
                 local t = x.Lines[i]
                 t.Position = Vector2.new(px + 9, yy) t.Visible = true
                 yy = yy + rows[i][3] + 1
+                if i == 1 and nrows > 1 and x.Div then
+                    x.Div.From = Vector2.new(px + 8, yy + 1) x.Div.To = Vector2.new(px + cw - 6, yy + 1) x.Div.Color = C.Accent x.Div.Transparency = 0.7 x.Div.Thickness = 1 x.Div.Visible = true
+                    yy = yy + 3
+                end
             end
+            x.CardBg.Size = Vector2.new(cw, yy - top + 2) x.CardBorder.Size = x.CardBg.Size
         elseif cfg.Neon and x.Hdr and x.Lead2 and nrows >= 1 then
             -- NEON CALLOUT: garis penunjuk diagonal dari pojok kotak ke garis datar; chip nama miring di atas garis, info di bawah garis
             local nameW = rows[1].wt or 40
@@ -1512,8 +1587,8 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
             x.Lead2.From = Vector2.new(sx, ly) x.Lead2.To = Vector2.new(ex2, ly) x.Lead2.Color = bcol x.Lead2.Transparency = 0.95 x.Lead2.Thickness = 1.5 x.Lead2.Visible = true
             local cwid = nameW + 18
             local chipL = dirx == 1 and sx or (sx - cwid)
-            x.Hdr.PointA = Vector2.new(chipL + 6, ly - hh) x.Hdr.PointB = Vector2.new(chipL + cwid, ly - hh)
-            x.Hdr.PointC = Vector2.new(chipL + cwid - 6, ly - 1) x.Hdr.PointD = Vector2.new(chipL, ly - 1)
+            x.Hdr.PointA = Vector2.new(chipL, ly - hh) x.Hdr.PointB = Vector2.new(chipL + cwid, ly - hh)
+            x.Hdr.PointC = Vector2.new(chipL + cwid, ly - 1) x.Hdr.PointD = Vector2.new(chipL, ly - 1)
             x.Hdr.Color = bcol x.Hdr.Transparency = 1 x.Hdr.Visible = true
             x.Lines[1].Color = Color3.fromRGB(10, 10, 14)
             x.Lines[1].Position = Vector2.new(chipL + 9, ly - hh + 2) x.Lines[1].Visible = true
@@ -1544,8 +1619,8 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
                 t.Position = Vector2.new(left + 9, yy) t.Visible = true
                 yy = yy + rows[i][3] + 1
                 if i == 1 and nrows > 1 then
-                    x.Lead.From = Vector2.new(left + 8, yy + 1) x.Lead.To = Vector2.new(left + cw - 6, yy + 1)
-                    x.Lead.Color = C.Accent x.Lead.Transparency = 0.7 x.Lead.Thickness = 1 x.Lead.Visible = true
+                    if x.Div then x.Div.From = Vector2.new(left + 8, yy + 1) x.Div.To = Vector2.new(left + cw - 6, yy + 1)
+                    x.Div.Color = C.Accent x.Div.Transparency = 0.7 x.Div.Thickness = 1 x.Div.Visible = true end
                     yy = yy + 3
                 end
             end
@@ -3138,6 +3213,7 @@ local function flat(t)
     for k, v in pairs(t) do
         local ty = type(v)
         if ty == "number" and (v ~= v or v == math.huge or v == -math.huge) then -- NaN/inf bikin JSONEncode gagal total
+        elseif ty == "string" and utf8 and utf8.len(v) == nil then -- UTF-8 rusak: lewati, jangan sampai seluruh config gagal
         elseif ty == "boolean" or ty == "number" or ty == "string" then o[k] = v
         elseif typeof(v) == "Color3" then o[k] = {__c = {math.floor(v.R * 255 + 0.5), math.floor(v.G * 255 + 0.5), math.floor(v.B * 255 + 0.5)}} end
     end
@@ -3159,18 +3235,36 @@ local function saveCfg(silent)
         for k, v in pairs(d) do if pcall(function() X.HttpService:JSONEncode(v) end) then keep[k] = v end end
         okE, json = pcall(function() return X.HttpService:JSONEncode(keep) end)
     end
-    local ok = okE and pcall(function() writefile(CFG_FILE, json) end)
-    if ok then X.lastSaved = json end
+    local ok = okE and pcall(function() writefile(CFG_FILE .. ".bak", json) writefile(CFG_FILE, json) end)
+    if ok then X.lastSaved = json X.saveFail = 0 else X.saveFail = (X.saveFail or 0) + 1 end
     if silent ~= true then notify(ok and ("Config disimpan (" .. #json .. " byte)") or "Gagal simpan (writefile/JSON)") end
 end
 local function loadCfg(silent)
-    local has = false
-    if readfile then
-        if isfile then has = isfile(CFG_FILE) else has = pcall(readfile, CFG_FILE) end
+    X.cfgStatus = nil
+    if not readfile then X.cfgStatus = "executor tidak punya readfile" return false end
+    local data, existed, bad
+    for _, fn in ipairs({CFG_FILE, CFG_FILE .. ".bak"}) do
+        local has = false
+        if isfile then has = isfile(fn) else has = pcall(readfile, fn) end
+        if has then
+            existed = true
+            local okR, raw = pcall(readfile, fn)
+            local okJ, dec = false, nil
+            if okR and type(raw) == "string" and #raw > 2 then okJ, dec = pcall(function() return X.HttpService:JSONDecode(raw) end) end
+            if okJ and type(dec) == "table" then data = dec X.cfgFrom = fn break end
+            bad = okR and raw or bad
+        end
     end
-    if not has then if silent ~= true then notify("Config belum ada") end return false end
-    local ok, data = pcall(function() return X.HttpService:JSONDecode(readfile(CFG_FILE)) end)
-    if not ok or type(data) ~= "table" then if silent ~= true then notify("Config rusak") end return false end
+    if not data then
+        if existed then
+            X.cfgStatus = "file setelan rusak (disalin ke .bad)"
+            if bad and writefile then pcall(writefile, CFG_FILE .. ".bad", bad) end
+        else
+            X.cfgStatus = "belum ada setelan tersimpan"
+        end
+        if silent ~= true then notify(X.cfgStatus) end
+        return false
+    end
     local function apply(dst, src)
         if not (src and dst) then return end
         for k, v in pairs(src) do
@@ -5794,7 +5888,7 @@ function X.apStep(dt)
     AP.spdNow = spd
     if X.apManual() then AP.manualUntil = tick() + 1.2 end
     if tick() < (AP.manualUntil or 0) then
-        AP.status = "MANUAL - lo yang nyetir (autopilot lanjut 1 dtk setelah dilepas)"
+        AP.status = "MANUAL - kamu yang menyetir (autopilot lanjut 1 detik setelah dilepas)"
         X.apReleaseKeys()
         return
     end
@@ -5987,7 +6081,7 @@ function X.buildAutopilot(T)
     T:Segment("Sumber jalur", AP, "Source", {"Auto", "Garis 3D", "Peta GPS"})
     T:Toggle("Cadangan: deteksi part hijau", AP, "Color")
     T:Note("Pasang tujuan di peta/GPS game, duduk di mobil, nyalakan. Setir diperhalus dan jarak pandang ikut kecepatan. Sensor depan (5 sinar) bikin mobil melambat, menghindar, atau berhenti kalau ada mobil/bangunan; kalau macet dia mundur sendiri. Mode: Auto = gas+setir kursi; Fisika = dorong mobil langsung; Tombol = menekan W/A/S/D otomatis (buat mobil custom).", 112)
-    T:Button("SALIN INFO GARIS (debug, kirim ke gue)", function()
+    T:Button("SALIN INFO GARIS (debug, kirim ke developer)", function()
         X.apInit()
         local out, n = {"rib=" .. (function() local c = 0 for _ in pairs(AP.rib) do c = c + 1 end return c end)() .. " beams=" .. (function() local c = 0 for _ in pairs(AP.beams) do c = c + 1 end return c end)()}, 0
         for o in pairs(AP.rib) do
@@ -6254,7 +6348,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v8.5  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v8.7  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -6505,7 +6599,8 @@ do
         pcall(function() if X.floatSet then X.floatSet(M.FloatBtn) end end)
         pcall(function() if X.uiTick then X.uiTick() end end)
     end
-    pSet:Toggle("Smart Floating", M, "Island", function(on) X.islandSet(on) end)
+    pSet:Toggle("Smart Floating", M, "Island", function(on) X.islandSet(on) if X.bannerPaint then X.bannerPaint() end end)
+    pSet:Toggle("Banner game di atas menu", M, "Banner", function() layout(true) end)
     pSet:Toggle("Smart Floating auto-tutup", M, "IslandAuto")
     pSet:Toggle("Smart Floating muncul saat ada call baru", M, "IslandPop")
     pSet:Toggle("Tombol floating (DX)", M, "FloatBtn", function(on) if X.floatSet then X.floatSet(on) end end)
@@ -6764,7 +6859,8 @@ end)
 task.spawn(function()
     X.loadUI(0.55, "Membaca setelan tersimpan")
     task.wait(0.05)
-    local loaded = pcall(loadCfg, true)
+    local okL, loaded = pcall(loadCfg, true)
+    loaded = okL and loaded
     local ok2, e2 = pcall(X.reapplyUI)
     X.loadUI(0.75, "Mendeteksi game")
     task.wait(0.05)
@@ -6775,21 +6871,27 @@ task.spawn(function()
     if not okP then notify("Profil error: " .. tostring(eP):sub(1, 70)) end
     if X.pendingAccent then pcall(setAccent, X.pendingAccent) end
     if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
+    if loaded then -- pass kedua: profil bisa menimpa nilai default saat dibangun, terapkan lagi setelan tersimpan lalu sinkronkan semua toggle/slider
+        pcall(loadCfg, true)
+        if X.pendingAccent then pcall(setAccent, X.pendingAccent) end
+        for _, t in pairs(Win.tabs) do if t.sync then pcall(t.sync) end end
+    end
     pcall(X.reapplyUI)
     X.loadedOK = true
     X.loadUI(1, "Siap")
     task.wait(0.25)
     X.loadDone()
-    notify("DRAXX v8.5 | " .. p.name .. (loaded and " | setelan dimuat" or ""))
+    notify("DRAXX v8.7 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
     while running do
-        task.wait(4)
+        task.wait(3)
         if X.loadedOK then
             local okD, d = pcall(X.cfgData)
             local okE, json = okD and pcall(function() return X.HttpService:JSONEncode(d) end)
             if okE and json ~= X.lastSaved then pcall(saveCfg, true) end
+            if (X.saveFail or 0) == 3 then X.saveFail = 4 notify("Setelan gagal disimpan (writefile bermasalah)") end
         end
     end
 end)
