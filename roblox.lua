@@ -1,5 +1,5 @@
 --// [PERF-FIX] lazy Drawing alloc, antrean DescendantAdded, anggaran refresh per frame, cache part karakter, prune koneksi
---// DRAXX v9.3 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
+--// DRAXX v9.4 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -266,8 +266,8 @@ local function conn(sig, fn)
 end
 --// ANTI-FREEZE: traversal iteratif dengan anggaran waktu per frame (pengganti GetDescendants() utuh
 --// yang membuat tabel ratusan ribu objek dalam satu frame). Berhenti sendiri saat DRAXX di-unload.
-function X.walk(root, fn, budget)
-    budget = budget or 0.0025
+function X.walkRun(root, fn, budget)
+    budget = budget or 0.0015
     local stack, sp, n, t0 = {root}, 1, 0, os.clock()
     while sp > 0 and running do
         local o = stack[sp] stack[sp] = nil sp = sp - 1
@@ -275,8 +275,24 @@ function X.walk(root, fn, budget)
         local ok, kids = pcall(o.GetChildren, o)
         if ok then for i = #kids, 1, -1 do sp = sp + 1 stack[sp] = kids[i] end end
         n = n + 1
-        if n % 8 == 0 and os.clock() - t0 > budget then task.wait() t0 = os.clock() end
+        if n % 8 == 0 and os.clock() - t0 > budget then
+            task.wait()
+            -- backpressure: kalau frame sedang berat, traversal ikut mengalah
+            local guard = 0
+            while running and (X.lastDt or 0) > 0.045 and guard < 20 do task.wait() guard = guard + 1 end
+            t0 = os.clock()
+        end
     end
+end
+--// [v9.4] SATU traversal pada satu waktu. Sebelumnya 5-8 traversal (scan NPC, indeks nama, GPS, RS, PlayerGui) jalan
+--// bersamaan dan tiap-tiapnya memakai jatah waktu sendiri per frame -> total jatah menumpuk dan game terasa freeze.
+function X.walk(root, fn, budget)
+    local w = 0
+    while X.walkBusy and running and w < 600 do task.wait(0.1) w = w + 1 end
+    if not running then return end
+    X.walkBusy, X.walkName = true, root and root.Name or "?"
+    local ok, err = pcall(X.walkRun, root, fn, budget)
+    X.walkBusy = false
 end
 --// pekerja latar belakang menunggu menu selesai dibangun (loadedOK) + jeda bertahap supaya tidak start serentak
 function X.waitReady(extra)
@@ -442,7 +458,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v9.3", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v9.4", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -3503,7 +3519,11 @@ local function frame(dt)
     --// density / overlap: reset tiap frame, hasil frame lalu dipakai sebagai acuan
     X.frameDrawn = 0
     X.frameId = (X.frameId or 0) + 1
-    X.matLeft, X.rBudget = 1, 8 -- anggaran per frame: bangun Drawing baru & refresh data berat NPC/mobil
+    X.lastDt = dt
+    -- [v9.4] bangun Drawing baru max 1 entity per 3 frame, dan berhenti total kalau frame sedang berat (>34 ms)
+    X.matLeft = ((X.frameId % 3 == 0) and dt < 0.034) and 1 or 0
+    X.rBudget = dt < 0.034 and 8 or 2
+    if X.matLeft > 0 then X.buildF = X.frameId end
     X.prevRects, X.frameRects = X.frameRects, {}
 
     local cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
@@ -4038,7 +4058,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "9.3", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "9.4", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -7207,7 +7227,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v9.3  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v9.4  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -7646,6 +7666,18 @@ end)
 --// [PERF-FIX] DescendantAdded dulu memanggil consider() sinkron untuk SETIAP objek baru (burst streaming = ribuan panggilan/frame).
 --// Sekarang hanya dimasukkan antrean; pengolahnya di Heartbeat dibatasi ~2 ms per frame.
 X.dq, X.dqH, X.dqT = {}, 1, 0
+--// [v9.4] penjaga lonjakan: kalau satu frame >120 ms, catat penyebab yang sedang aktif (traversal / build ESP / antrean)
+conn(RunService.Heartbeat, function(dt)
+    if dt < 0.12 then return end
+    local t = os.clock()
+    if t - (X.spikeT or -99) < 8 then return end
+    X.spikeT = t
+    X.spikeN = (X.spikeN or 0) + 1
+    notify(string.format("Lonjakan %dms | walk=%s | build=%s | antrean=%d | ent=%d",
+        math.floor(dt * 1000), X.walkBusy and tostring(X.walkName) or "-",
+        (X.buildF and (X.frameId or 0) - X.buildF < 3) and "ya" or "tidak",
+        math.max(0, X.dqT - X.dqH + 1), (function() local c = 0 for _ in pairs(Ents) do c = c + 1 end return c end)()))
+end)
 conn(Workspace.DescendantAdded, function(v)
     if X.dqT - X.dqH >= 30000 then return end -- antrean penuh: sisanya ditangkap scan berkala
     X.dqT = X.dqT + 1
@@ -7722,7 +7754,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "9.3",
+        version = "9.4",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -7820,7 +7852,7 @@ task.spawn(function()
     X.loadUI(1, "Siap")
     task.wait(0.25)
     X.loadDone()
-    notify("DRAXX v9.3 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v9.4 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
