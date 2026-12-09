@@ -1,3 +1,4 @@
+--// [PERF-FIX] lazy Drawing alloc, antrean DescendantAdded, anggaran refresh per frame, cache part karakter, prune koneksi
 --// DRAXX v9.3 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
@@ -252,7 +253,17 @@ S.Player.Look = true S.NPC.Look = false
 
 local Conn = {}
 local running = true
-local function conn(sig, fn) local c = sig:Connect(fn) table.insert(Conn, c) return c end
+local function conn(sig, fn)
+    local c = sig:Connect(fn)
+    Conn[#Conn + 1] = c
+    if #Conn >= (X.connGC or 300) then -- buang koneksi yg sudah putus (instance dihancurkan) supaya tabel tidak membengkak
+        local k = 0
+        for i = 1, #Conn do local cc = Conn[i] if cc.Connected then k = k + 1 Conn[k] = cc end end
+        for i = #Conn, k + 1, -1 do Conn[i] = nil end
+        X.connGC = math.max(300, #Conn * 2)
+    end
+    return c
+end
 --// ANTI-FREEZE: traversal iteratif dengan anggaran waktu per frame (pengganti GetDescendants() utuh
 --// yang membuat tabel ratusan ribu objek dalam satu frame). Berhenti sendiri saat DRAXX di-unload.
 function X.walk(root, fn, budget)
@@ -264,7 +275,7 @@ function X.walk(root, fn, budget)
         local ok, kids = pcall(o.GetChildren, o)
         if ok then for i = #kids, 1, -1 do sp = sp + 1 stack[sp] = kids[i] end end
         n = n + 1
-        if n % 24 == 0 and os.clock() - t0 > budget then task.wait() t0 = os.clock() end
+        if n % 8 == 0 and os.clock() - t0 > budget then task.wait() t0 = os.clock() end
     end
 end
 --// pekerja latar belakang menunggu menu selesai dibangun (loadedOK) + jeda bertahap supaya tidak start serentak
@@ -1559,8 +1570,12 @@ local CHAR_SIZE = Vector3.new(4, 5.6, 2)
 local PEnts, Ents = {}, {}
 X.Ents = Ents
 
-local function newObj()
-    local d = {shown = false, skelOn = false, Edges = {}, Skel = {}}
+--// [PERF-FIX] AKAR MASALAH FREEZE: newObj() dulu langsung membuat ~37 Drawing + 1 Highlight untuk SETIAP entity yg ke-track
+--// (ratusan NPC/mobil saat scan pertama = ribuan objek dalam beberapa frame). Sekarang tabel d hanya "stub" dan objek
+--// baru dibuat saat pertama kali benar-benar digambar (dibatasi X.matLeft per frame lewat X.canBuild).
+X.LAZY_KEYS = {Edges = true, Skel = true, Box = true, Fill = true, Name = true, Info = true, Tool = true, HpText = true, HpBg = true, Hp = true, Tracer = true, Head = true, Cham = true}
+function X.buildObj(d)
+    d.Edges, d.Skel = {}, {}
     for i = 1, 12 do d.Edges[i] = draw("Line", {Visible = false}) end
     for i = 1, 14 do d.Skel[i] = draw("Line", {Visible = false}) end
     d.Box = draw("Square", {Filled = false, Visible = false})
@@ -1574,17 +1589,34 @@ local function newObj()
     d.Tracer = draw("Line", {Visible = false})
     d.Head = draw("Circle", {NumSides = 20, Filled = false, Visible = false})
     d.Cham = make("Highlight", {FillTransparency = 0.5, OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Enabled = false}, ChamFolder)
-    return d
+end
+X.lazyMT = {__index = function(d, k)
+    if X.LAZY_KEYS[k] and not rawget(d, "_built") then
+        rawset(d, "_built", true)
+        X.buildObj(d)
+        return rawget(d, k)
+    end
+    return nil
+end}
+function X.canBuild(d) -- true kalau objek dasar + ext sudah ada, atau masih ada jatah bangun di frame ini
+    if rawget(d, "_built") and rawget(d, "ext") then return true end
+    if (X.matLeft or 0) > 0 then X.matLeft = X.matLeft - 1 return true end
+    return false
+end
+local function newObj()
+    return setmetatable({shown = false, skelOn = false}, X.lazyMT)
 end
 local function hide(d)
     if not d.shown then return end
     d.shown, d.arrowOnly = false, false
-    for _, l in ipairs(d.Edges) do l.Visible = false end
-    for _, l in ipairs(d.Skel) do l.Visible = false end
-    d.skelOn = false
-    d.Box.Visible = false d.Fill.Visible = false d.Name.Visible = false d.Info.Visible = false
-    d.Tool.Visible = false d.HpBg.Visible = false d.Hp.Visible = false d.HpText.Visible = false
-    d.Tracer.Visible = false d.Head.Visible = false d.Cham.Enabled = false
+    if rawget(d, "_built") then -- [PERF-FIX] jangan memicu pembuatan Drawing hanya untuk menyembunyikannya
+        for _, l in ipairs(d.Edges) do l.Visible = false end
+        for _, l in ipairs(d.Skel) do l.Visible = false end
+        d.skelOn = false
+        d.Box.Visible = false d.Fill.Visible = false d.Name.Visible = false d.Info.Visible = false
+        d.Tool.Visible = false d.HpBg.Visible = false d.Hp.Visible = false d.HpText.Visible = false
+        d.Tracer.Visible = false d.Head.Visible = false d.Cham.Enabled = false
+    end
     local x = d.ext
     if x then
         for _, l in ipairs(x.Corner) do l.Visible = false end
@@ -1907,7 +1939,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     if off then
         local wantArrow = cfg.Arrow ~= false and ex.arrow and dist <= G.ArrowRange
         if d.shown and not d.arrowOnly then hide(d) end -- badan disembunyikan; panah ditampilkan terpisah
-        if wantArrow then
+        if wantArrow and X.canBuild(d) then
             X.drawArrow(d, cf.Position, ex.cham or col, dist, pulse)
             d.shown, d.arrowOnly = true, true
         else
@@ -1916,6 +1948,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         end
         return
     end
+    if not X.canBuild(d) then return end -- jatah pembuatan Drawing frame ini habis: gambar di frame berikutnya
     d.shown, d.arrowOnly = true, false
     d.cardDist = dist
     local x = X.ensureExt(d)
@@ -3470,6 +3503,7 @@ local function frame(dt)
     --// density / overlap: reset tiap frame, hasil frame lalu dipakai sebagai acuan
     X.frameDrawn = 0
     X.frameId = (X.frameId or 0) + 1
+    X.matLeft, X.rBudget = 1, 8 -- anggaran per frame: bangun Drawing baru & refresh data berat NPC/mobil
     X.prevRects, X.frameRects = X.frameRects, {}
 
     local cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
@@ -3564,8 +3598,9 @@ local function frame(dt)
                 if pr and now > pr.t then e.spd = (e.spd or 0) * 0.8 + ((root.Position - pr.p).Magnitude / (now - pr.t)) * 0.2 end
                 e.lp = {p = root.Position, t = now}
             end
-            if not e.nextArm or now > e.nextArm then
-                e.nextArm = now + 0.4
+            if (not e.nextArm or now > e.nextArm) and X.rBudget > 0 then
+                X.rBudget = X.rBudget - 1
+                e.nextArm = now + 0.4 + math.random() * 0.2
                 e.inCar = X.carAtPos(root.Position)
                 pcall(X.readAnim, e, m)
                 pcall(refreshArmed, m, e)
@@ -3649,7 +3684,7 @@ local function frame(dt)
             local dist = (camPos - cf.Position).Magnitude
             if dist > G.MaxDistance then hide(d) return end
             if e.sub == "Police" and not cfg.ShowPolice then hide(d) return end
-            if not e.nextArm or now > e.nextArm then e.nextArm = now + 0.8 pcall(refreshTags, m, e, nil) end
+            if (not e.nextArm or now > e.nextArm) and X.rBudget > 0 then X.rBudget = X.rBudget - 1 e.nextArm = now + 0.8 + math.random() * 0.3 pcall(refreshTags, m, e, nil) end
             local police = e.sub == "Police"
             local title = (m.Name == "CivCar" and "Mobil sipil") or m.Name
             for k, v in pairs(m:GetAttributes()) do
@@ -3680,7 +3715,7 @@ local function frame(dt)
                 if t.NpcDriver then B("SOPIR NPC", CL.grey) end
             end
             if cfg.Grappler ~= false then
-                if not e.nextGr or now > e.nextGr then e.nextGr = now + 0.4 e.gr = X.grapplerStatus(m) end
+                if (not e.nextGr or now > e.nextGr) and X.rBudget > 0 then X.rBudget = X.rBudget - 1 e.nextGr = now + 0.4 + math.random() * 0.2 e.gr = X.grapplerStatus(m) end
                 local gr = e.gr
                 if gr then
                     local gc = gr.kind == "hit" and CL.red or CL.orange
@@ -3731,7 +3766,7 @@ local function frame(dt)
     end
     wm.Visible = M.Watermark
     if M.Watermark then
-        wm.Text = "DRAXX | " .. math.floor(fps) .. " FPS | " .. #Players:GetPlayers() .. " players"
+        if not X.wmT or now - X.wmT > 0.5 then X.wmT = now wm.Text = "DRAXX | " .. math.floor(fps) .. " FPS | " .. #Players:GetPlayers() .. " players" end
         wm.Position = Vector2.new(vp.X - 240, 40)
     end
     if M.FOV then Camera.FieldOfView = M.FOVValue end
@@ -3859,6 +3894,17 @@ end
 --//  CFrame    : geser karakter sesuai arah jalan (gak peduli WalkSpeed ditimpa) <- default
 --//  Velocity  : set kecepatan horizontal langsung
 --//  WalkSpeed : set WalkSpeed di Stepped + Heartbeat + RenderStepped (3x per frame biar susah ditimpa)
+function X.charParts(ch) -- daftar BasePart karakter di-cache 0.5 dtk (dulu GetDescendants() tiap frame)
+    local c = X.cpCache
+    local now = os.clock()
+    if not c or c.ch ~= ch or now - c.t > 0.5 then
+        local list = {}
+        for _, p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then list[#list + 1] = p end end
+        c = {ch = ch, t = now, list = list}
+        X.cpCache = c
+    end
+    return c.list
+end
 function X.speedTick(dt, physics)
     local ch = LP.Character
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -3928,7 +3974,7 @@ end)
 conn(RunService.Stepped, function(_, dt)
     if M.Speed and M.SpeedMode == "WalkSpeed" then X.speedTick(dt, false) end
     if M.Noclip and LP.Character then
-        for _, p in ipairs(LP.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
+        for _, p in ipairs(X.charParts(LP.Character)) do p.CanCollide = false end
     end
 end)
 conn(UIS.JumpRequest, function()
@@ -5140,8 +5186,8 @@ function X.wallStep(dt)
     local A = X.AK
     local ch = LP.Character
     if A.Wall and ch then
-        for _, p in ipairs(ch:GetDescendants()) do
-            if p:IsA("BasePart") and p.CanCollide then X.wallOrig[p] = true p.CanCollide = false end
+        for _, p in ipairs(X.charParts(ch)) do
+            if p.CanCollide then X.wallOrig[p] = true p.CanCollide = false end
         end
         local now = tick()
         local car = X.myCar()
@@ -7597,7 +7643,27 @@ conn(RunService.RenderStepped, function(dt)
     local ok, err = pcall(frame, dt)
     if not ok and not warned then warned = true warn("[DRAXX] " .. tostring(err)) end
 end)
-conn(Workspace.DescendantAdded, function(v) pcall(consider, v) end)
+--// [PERF-FIX] DescendantAdded dulu memanggil consider() sinkron untuk SETIAP objek baru (burst streaming = ribuan panggilan/frame).
+--// Sekarang hanya dimasukkan antrean; pengolahnya di Heartbeat dibatasi ~2 ms per frame.
+X.dq, X.dqH, X.dqT = {}, 1, 0
+conn(Workspace.DescendantAdded, function(v)
+    if X.dqT - X.dqH >= 30000 then return end -- antrean penuh: sisanya ditangkap scan berkala
+    X.dqT = X.dqT + 1
+    X.dq[X.dqT] = v
+end)
+conn(RunService.Heartbeat, function()
+    if X.dqH > X.dqT then return end
+    local t0, n = os.clock(), 0
+    while X.dqH <= X.dqT do
+        local v = X.dq[X.dqH]
+        X.dq[X.dqH] = nil
+        X.dqH = X.dqH + 1
+        if v and v.Parent then pcall(consider, v) end
+        n = n + 1
+        if n % 8 == 0 and os.clock() - t0 > 0.002 then break end
+    end
+    if X.dqH > X.dqT then X.dqH, X.dqT = 1, 0 end
+end)
 --// scan NPC + mobil OTOMATIS (interval di Settings, ringan: lompat kalau ESP-nya mati / auto scan dimatikan)
 task.spawn(function()
     if not X.waitReady(2) then return end
