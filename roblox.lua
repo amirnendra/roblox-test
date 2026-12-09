@@ -1,4 +1,4 @@
---// DRAXX v9.0 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
+--// DRAXX v9.4 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -410,7 +410,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v9.0", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v9.4", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -1704,42 +1704,78 @@ end
 --// sebelumnya dipakai sebagai acuan (bukan hasil frame berjalan) supaya urutan
 --// render tidak membuat kartu "berkedip". Offset dihaluskan agar tidak goyang.
 function X.placeCard(d, left, top, w, h)
-    if M.EspOverlap == false then
-        d.rectOff = (d.rectOff or 0) * 0.75
-        if math.abs(d.rectOff) < 0.2 then d.rectOff = 0 end
-        return left, top + d.rectOff
-    end
     local vp = Camera.ViewportSize
-    local prev = X.frameRects
+    if not d.uid then X.uidN = (X.uidN or 0) + 1 d.uid = X.uidN end
+    local myDist, fid = d.cardDist or 0, X.frameId or 0
+    local maxX, maxY = math.max(2, vp.X - w - 2), math.max(2, vp.Y - h - 2)
+    -- prioritas: target lebih dekat menang, yang lebih jauh mengalah (satu arah, tidak saling dorong)
     local function hit(l, t)
-        if not prev then return false end
-        for _, r in ipairs(prev) do
-            if r.d ~= d and l < r.x + r.w + 2 and l + w + 2 > r.x and t < r.y + r.h + 2 and t + h + 2 > r.y then return true end
+        l = math.clamp(l, 2, maxX) t = math.clamp(t, 2, maxY)
+        for pass = 1, 2 do
+            local list = pass == 1 and X.frameRects or X.prevRects
+            if list then
+                for i = 1, #list do
+                    local r = list[i]
+                    local rd = r.d
+                    if rd ~= d and (pass == 1 or (rd.placedFrame ~= fid and rd.shown and not rd.arrowOnly))
+                        and (r.dist < myDist or (r.dist == myDist and rd.uid < d.uid))
+                        and l < r.x + r.w + 2 and l + w + 2 > r.x and t < r.y + r.h + 2 and t + h + 2 > r.y then return true end
+                end
+            end
         end
         return false
     end
-    local step = math.max(7, math.floor(h * 0.62))
-    local dir = (top + h / 2 < vp.Y / 2) and -1 or 1
-    local base = top + (d.rectOff or 0)
-    local best = base
-    if hit(left, base) then
-        local found = false
-        for i = 1, 4 do
-            local a = base + dir * step * i
-            if not hit(left, a) then best, found = a, true break end
-            local b = base - dir * step * i
-            if not hit(left, b) then best, found = b, true break end
+    local offY, offX = d.rectOff or 0, d.rectOffX or 0
+    local tx, ty = 0, 0
+    if M.EspOverlap ~= false and hit(left, top) then
+        if not hit(left + offX, top + offY) and (offX ~= 0 or offY ~= 0) then
+            tx, ty = offX, offY -- posisi sebelumnya masih bebas: tetap di situ (anti goyang)
+        else
+            local step = math.max(7, math.floor(h * 0.62))
+            local dir = offY > 0 and 1 or (offY < 0 and -1 or ((top - 2 >= maxY - top) and -1 or 1))
+            local found = false
+            for i = 1, 4 do
+                local a1, a2 = dir * step * i, -dir * step * i
+                if not hit(left, top + a1) then ty, found = a1, true break end
+                if not hit(left, top + a2) then ty, found = a2, true break end
+            end
+            if not found then
+                for _, k in ipairs({1, -1, 2, -2}) do
+                    local dx = k * math.floor(w * 0.6)
+                    if not hit(left + dx, top) then tx, found = dx, true break end
+                end
+            end
+            if not found then tx, ty = offX, offY end
         end
-        if not found then best = base + dir * step end
     end
-    best = math.clamp(best, 2, math.max(2, vp.Y - h - 2))
-    local target = best - top
-    d.rectOff = (d.rectOff or 0) + (target - (d.rectOff or 0)) * 0.35
-    if math.abs(d.rectOff - target) < 0.4 then d.rectOff = target end
-    local ty = top + d.rectOff
+    d.rectOff = offY + (ty - offY) * 0.35
+    d.rectOffX = offX + (tx - offX) * 0.35
+    if math.abs(d.rectOff - ty) < 0.4 then d.rectOff = ty end
+    if math.abs(d.rectOffX - tx) < 0.4 then d.rectOffX = tx end
+    local lx = math.clamp(left + d.rectOffX, 2, maxX)
+    local ly = math.clamp(top + d.rectOff, 2, maxY)
+    -- daftar kartu frame ini (objek per target dipakai ulang: tanpa alokasi per frame)
+    local r = d.regRect
+    if not r then r = {d = d} d.regRect = r end
+    r.x, r.y, r.w, r.h, r.dist, r.uid = lx, ly, w, h, myDist, d.uid
+    d.placedFrame = fid
     X.frameRects = X.frameRects or {}
-    if #X.frameRects < 28 then X.frameRects[#X.frameRects + 1] = {d = d, x = left, y = ty, w = w, h = h} end
-    return left, ty
+    if #X.frameRects < 40 then X.frameRects[#X.frameRects + 1] = r end
+    return lx, ly
+end
+
+--// CONNECTOR GLOBAL: garis dari kartu ke kotak target (semua desain kartu memakai x.Lead).
+--// Gaya yang punya garis sendiri (Holo/Neon) dilewati. Tidak digambar bila kartu menempel.
+function X.connect(x, d, x1, y1, x2, y2, col)
+    local r = d.regRect
+    if not r or d.placedFrame ~= X.frameId then x.Lead.Visible = false return end
+    local tcx, tcy = (r.x + r.w / 2), (r.y + r.h / 2)
+    local ax, ay = math.clamp(tcx, x1, x2), math.clamp(tcy, y1, y2) -- titik di kotak target
+    local bx, by = math.clamp(ax, r.x, r.x + r.w), math.clamp(ay, r.y, r.y + r.h) -- titik di tepi kartu
+    local dx, dy = ax - bx, ay - by
+    if dx * dx + dy * dy <= 16 then x.Lead.Visible = false return end
+    x.Lead.From = Vector2.new(bx, by) x.Lead.To = Vector2.new(ax, ay)
+    x.Lead.Color = col x.Lead.Transparency = 0.7 x.Lead.Thickness = 1 x.Lead.Visible = true
 end
 
 function X.shiftCardExt(x, dx, dy)
@@ -1853,6 +1889,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         return
     end
     d.shown, d.arrowOnly = true, false
+    d.cardDist = dist
     local x = X.ensureExt(d)
     x.hpUnder = nil
     if x.Arrow then x.Arrow.Visible = false end
@@ -2280,12 +2317,19 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     elseif cfg.Name then
         local nm = X.cut(nameText, 46)
         local nw = X.putTxt(d.Name, nm, ts, Color3.new(1, 1, 1), cx, y1 - ts - 5)
+        -- label nama juga lewat Layout Engine global (anti-tumpuk + batas layar)
+        local bl, bt, bw, bh = cx - nw / 2 - 4, y1 - ts - 6, nw + 8, ts + 3
+        local nl, nt = X.placeCard(d, bl, bt, bw, bh)
+        x._placed = true
+        local ddx, ddy = nl - bl, nt - bt
+        if ddx ~= 0 or ddy ~= 0 then d.Name.Position = d.Name.Position + Vector2.new(ddx, ddy) end
         if plain then
             x.NameBg.Visible = false
         else
-            x.NameBg.Position = Vector2.new(cx - nw / 2 - 4, y1 - ts - 6) x.NameBg.Size = Vector2.new(nw + 8, ts + 3) x.NameBg.Visible = true
+            x.NameBg.Position = Vector2.new(nl, nt) x.NameBg.Size = Vector2.new(bw, bh) x.NameBg.Visible = true
         end
     end
+    if x._placed and cardStyle ~= "Holo" and cardStyle ~= "Neon" then X.connect(x, d, x1, y1, x2, y2, bcol) end
 
     -- baris bawah: jarak + kecepatan, lalu senjata
     local below = y2 + 3
@@ -3403,7 +3447,8 @@ local function frame(dt)
     local now = tick()
     --// density / overlap: reset tiap frame, hasil frame lalu dipakai sebagai acuan
     X.frameDrawn = 0
-    X.frameRects = {}
+    X.frameId = (X.frameId or 0) + 1
+    X.prevRects, X.frameRects = X.frameRects, {}
 
     local cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
     local tcnt = {SWAT = 0, K9 = 0, HWY = 0, SHERIFF = 0, POLICE = 0, OTHER = 0}
@@ -3925,7 +3970,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "9.0", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "9.4", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -3992,6 +4037,7 @@ local function loadCfg(silent)
             c.CardStyle = (X.STYLES[c.Style or ""] and X.STYLES[c.Style].CardStyle) or "Modern"
         end
         if not X.CARD_STYLE_SET[c.CardStyle or ""] then c.CardStyle = "Modern" end
+        if X.STYLES[c.CardStyle] then c.Style = c.CardStyle end -- config lama punya dua pilihan: yang tampil dipertahankan
     end
     if not X.CARD_STYLE_SET[M.GlobalCardStyle or ""] then M.GlobalCardStyle = "Modern" end
     if not ({Full = true, Balanced = true, Minimal = true})[M.EspMode or ""] then M.EspMode = "Balanced" end
@@ -4029,22 +4075,14 @@ function X.colorPick(T, text, tbl, key)
 end
 function X.cardUI(T, cfg)
     T:Section("Kartu ESP")
-    if cfg then
-        T:Segment("Desain kartu ESP", cfg, "CardStyle", X.CARD_STYLES, function()
-            X.applyCardStyle(cfg, cfg.CardStyle)
-            -- segarkan tampilan langsung tanpa perlu membuka ulang menu
-            if Win and Win.current and Win.Select then pcall(Win.Select, Win.current) end
-        end)
-        T:Note("14 desain: Biasa, Modern, Holo, Neon, Minimal, Glass, Tactical, Cyber, Compact, Medical, Nameplate, Premium, Corner, Outline. Desain kartu hanya mengubah tampilan kartu; kotak/health/tracer tetap mengikuti setelan di bawah.", 52)
-    end
     T:Slider("Opacity kartu", G, "CardAlpha", 0.1, 1, 0.02)
     T:Note("Opacity 1 = kartu pekat, kecil = tembus pandang. Warna kartu otomatis mengikuti tema aktif (tidak ada warna aksen terpisah).", 34)
 end
 local function buildCharTab(T, cfg, title, npc)
     T:Section(title)
     T:Toggle("Enable", cfg, "Enabled")
-    T:Segment("Gaya ESP (preset kotak + kartu)", cfg, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(cfg) end)
-    T:Note("Gaya ESP = preset lengkap (kotak + kartu). Untuk mengganti HANYA desain kartu, pakai pilihan Desain Kartu di bawah.", 34)
+    T:Segment("Gaya ESP", cfg, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(cfg) end)
+    T:Note("Satu pilihan gaya per ESP (kotak + kartu). Posisi kartu diatur Layout Engine global: anti-tumpuk, dalam layar, ada garis penghubung ke target.", 40)
     X.cardUI(T, cfg)
     T:Section("Kotak ESP (kustom, bebas kombinasi)")
     T:Toggle("Box 2D (kotak penuh)", cfg, "Box2D") T:Toggle("Box 3D", cfg, "Box3D") T:Toggle("Corner box", cfg, "Corner")
@@ -5901,7 +5939,7 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     tc:Cat("Car")
     tc:Section("Car ESP")
     tc:Toggle("Enabled", S.Car, "Enabled")
-    tc:Segment("Gaya ESP (preset kotak + kartu)", S.Car, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(S.Car) end)
+    tc:Segment("Gaya ESP", S.Car, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(S.Car) end)
     X.cardUI(tc, S.Car)
     tc:Section("Kotak ESP (kustom)")
     tc:Toggle("Box 2D (kotak penuh)", S.Car, "Box2D") tc:Toggle("Box 3D", S.Car, "Box3D") tc:Toggle("Corner box", S.Car, "Corner")
@@ -7097,7 +7135,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v9.0  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v9.4  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -7385,10 +7423,7 @@ do
     pSet:Slider("Line Thickness", G, "Thickness", 1, 5, 1)
     pSet:Cycle("Tracer Origin", G, "TracerOrigin", {"Bottom", "Center", "Top"})
     pSet:Section("ESP Appearance")
-    pSet:Segment("Desain kartu (semua ESP)", M, "GlobalCardStyle", X.CARD_STYLES, function(v)
-        for _, c in ipairs({S.Player, S.NPC, S.Car}) do X.applyCardStyle(c, v) end
-    end)
-    pSet:Note("Desain kartu global. Pilihan per-tab ESP (Player / NPC / Car) tetap bisa menimpa desain global.", 34)
+    pSet:Note("Gaya ESP dipilih per tab (Player / NPC / Car): satu pilihan gaya untuk tiap ESP. Tata letak kartu (anti-tumpuk, batas layar, garis penghubung) diatur otomatis oleh Layout Engine global.", 52)
     pSet:Section("ESP Density / Display")
     pSet:Segment("Mode tampilan", M, "EspMode", {"Full", "Balanced", "Minimal"})
     pSet:Toggle("Distance-based detail", M, "EspDetail")
@@ -7589,7 +7624,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "9.0",
+        version = "9.4",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -7687,7 +7722,7 @@ task.spawn(function()
     X.loadUI(1, "Siap")
     task.wait(0.25)
     X.loadDone()
-    notify("DRAXX v9.0 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v9.4 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
