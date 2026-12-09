@@ -1,8 +1,9 @@
---// DRAXX v9.0 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
+--// DRAXX v9.5 + ESP Engine v10 (zero-freeze) | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
-local X = {STRICT = false, boloNorm = "", t0 = os.clock()} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
+local X = {STRICT = false, boloNorm = "", t0 = os.clock()}
+X.B = (getgenv and getgenv().DRAXX_B) or {} -- [bisect] flag uji: place / scan / cfg = false untuk mematikan bagian itu -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -172,7 +173,7 @@ local function charCfg(col)
         HeadDot = false, Chams = false, HideDead = true, ShowArmed = true, ArmedAlert = true, Color = col,
         ArmedColor = Color3.fromRGB(255, 40, 40),
         Corner = true, Card = true, Look = false, Arrow = true, Pulse = true, ArmedChams = true, VisCheck = false,
-        Speed = true, Outline = true, Style = "Modern", CardStyle = "Modern"}
+        Speed = true, Outline = true, Connect = true, Style = "Modern", CardStyle = "Modern"}
 end
 local S = {
     Player = charCfg(Color3.fromRGB(255, 70, 70)),
@@ -180,7 +181,7 @@ local S = {
     Car = {Enabled = true, Box3D = false, Box2D = false, Fill = false, Name = true, Distance = true,
         Tracer = false, Chams = false, Color = Color3.fromRGB(70, 170, 255),
         ShowPolice = true, PoliceColor = Color3.fromRGB(80, 255, 140),
-        Corner = true, Card = true, Arrow = true, Pulse = true, ThreatChams = true, Speed = true, Flags = true, Grappler = true, Outline = true,
+        Corner = true, Card = true, Arrow = true, Pulse = true, ThreatChams = true, Speed = true, Flags = true, Grappler = true, Outline = true, Connect = true,
         Style = "Modern", CardStyle = "Modern"},
 }
 S.Player.Tool = true
@@ -200,7 +201,7 @@ local M = {Theme = "DRAXX", PerfHud = false, Banner = true, ProfilePick = "Auto"
     UnlimitedZoom = false, JoinNotify = true, ClickTP = false, UIScale = 1,
     --// ESP Card density / display (dipakai semua jenis ESP)
     EspMode = "Balanced", EspDetail = true, EspSmart = true, EspCompact = false, EspOverlap = true,
-    EspDensity = 65, EspMaxCards = 0, GlobalCardStyle = "Modern"}
+    EspDensity = 65, EspMaxCards = 0, EspAdaptive = true, EspMaxDraw = 0, GlobalCardStyle = "Modern"}
 
 --// ESP CARD COLLECTION -------------------------------------------------------
 --// Desain kartu lama tetap ada (Biasa, Modern, Holo, Neon). Ditambah 10 desain
@@ -410,7 +411,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v9.0", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v9.5", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -1531,139 +1532,11 @@ local CHAR_SIZE = Vector3.new(4, 5.6, 2)
 local PEnts, Ents = {}, {}
 X.Ents = Ents
 
-local function newObj()
-    local d = {shown = false, skelOn = false, Edges = {}, Skel = {}}
-    for i = 1, 12 do d.Edges[i] = draw("Line", {Visible = false}) end
-    for i = 1, 14 do d.Skel[i] = draw("Line", {Visible = false}) end
-    d.Box = draw("Square", {Filled = false, Visible = false})
-    d.Fill = draw("Square", {Filled = true, Transparency = 0.25, Visible = false})
-    d.Name = draw("Text", {Center = false, Outline = true, Visible = false})
-    d.Info = draw("Text", {Center = false, Outline = true, Visible = false})
-    d.Tool = draw("Text", {Center = false, Outline = true, Visible = false})
-    d.HpText = draw("Text", {Outline = true, Visible = false})
-    d.HpBg = draw("Line", {Thickness = 4, Color = Color3.new(0, 0, 0), Visible = false})
-    d.Hp = draw("Line", {Thickness = 2, Visible = false})
-    d.Tracer = draw("Line", {Visible = false})
-    d.Head = draw("Circle", {NumSides = 20, Filled = false, Visible = false})
-    d.Cham = make("Highlight", {FillTransparency = 0.5, OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Enabled = false}, ChamFolder)
-    return d
-end
-local function hide(d)
-    if not d.shown then return end
-    d.shown, d.arrowOnly = false, false
-    for _, l in ipairs(d.Edges) do l.Visible = false end
-    for _, l in ipairs(d.Skel) do l.Visible = false end
-    d.skelOn = false
-    d.Box.Visible = false d.Fill.Visible = false d.Name.Visible = false d.Info.Visible = false
-    d.Tool.Visible = false d.HpBg.Visible = false d.Hp.Visible = false d.HpText.Visible = false
-    d.Tracer.Visible = false d.Head.Visible = false d.Cham.Enabled = false
-    local x = d.ext
-    if x then
-        for _, l in ipairs(x.Corner) do l.Visible = false end
-        for _, l in ipairs(x.Lines) do l.Visible = false end
-        x.BoxOut.Visible = false x.CardBg.Visible = false x.CardBar.Visible = false
-        x.CardBorder.Visible = false x.NameBg.Visible = false x.InfoBg.Visible = false x.ToolBg.Visible = false
-        x.Look.Visible = false x.ArrowTxt.Visible = false
-        if x.Hdr then x.Hdr.Visible = false x.Dia.Visible = false end if x.Lead2 then x.Lead2.Visible = false end if x.Div then x.Div.Visible = false end
-        x.Scan.Visible = false x.Tri.Visible = false x.Dot.Visible = false x.Lead.Visible = false
-        for _, l in ipairs(x.Tick) do l.Visible = false end
-        if x.CCard then for _, l in ipairs(x.CCard) do l.Visible = false end end
-        if x.CTick then for _, l in ipairs(x.CTick) do l.Visible = false end end
-        if x.CScan then x.CScan.Visible = false end
-        if x.CDot then x.CDot.Visible = false end
-        x._placed = false x.cardHasDistance = false
-        if x.Arrow then x.Arrow.Visible = false end
-    end
-end
+--// helper teks yang masih dipakai bagian lain script (dipertahankan dari versi lama)
 function X.killDraw(o)
     if type(o) == "table" then for _, v in pairs(o) do X.killDraw(v) end
     else pcall(function() o:Remove() end) end
 end
-local function destroyObj(d)
-    for k, v in pairs(d) do
-        if k == "Cham" then v:Destroy()
-        elseif type(v) == "table" or type(v) == "userdata" then X.killDraw(v) end
-    end
-end
---// objek tambahan (card, corner box, arrow, dll) dibuat malas: baru dibuat pas entity pertama kali kelihatan
-function X.ensureExt(d)
-    if d.ext then return d.ext end
-    local x = {Corner = {}, Lines = {}}
-    for i = 1, 8 do x.Corner[i] = draw("Line", {Visible = false}) end
-    x.BoxOut = draw("Square", {Filled = false, Color = Color3.new(0, 0, 0), Visible = false})
-    x.CardBg = draw("Square", {Filled = true, Color = Color3.fromRGB(12, 12, 18), Transparency = 0.9, Visible = false})
-    x.CardBar = draw("Square", {Filled = true, Visible = false})
-    x.CardBorder = draw("Square", {Filled = false, Thickness = 1, Visible = false})
-    x.NameBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.8, Visible = false})
-    x.InfoBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.8, Visible = false})
-    x.ToolBg = draw("Square", {Filled = true, Color = Color3.fromRGB(10, 10, 16), Transparency = 0.8, Visible = false})
-    for i = 1, 7 do x.Lines[i] = draw("Text", {Center = false, Outline = true, Visible = false}) end
-    x.Look = draw("Line", {Visible = false})
-    pcall(function() x.Hdr = draw("Quad", {Filled = true, Visible = false}) x.Dia = draw("Quad", {Filled = true, Visible = false}) x.Lead2 = draw("Line", {Visible = false}) x.Div = draw("Line", {Visible = false, ZIndex = 4}) end)
-    pcall(function() x.Arrow = draw("Triangle", {Filled = true, Visible = false}) end)
-    x.ArrowTxt = draw("Text", {Center = false, Outline = true, Visible = false})
-    x.Scan = draw("Line", {Thickness = 1, Visible = false})
-    x.Tri = draw("Triangle", {Filled = true, Visible = false})
-    x.Dot = draw("Circle", {Filled = true, NumSides = 12, Radius = 2, Visible = false})
-    x.Lead = draw("Line", {Thickness = 1, Visible = false})
-    x.Tick = {}
-    for i = 1, 8 do x.Tick[i] = draw("Line", {Thickness = 1, Visible = false}) end
-    --// objek tambahan untuk 10 desain kartu baru (dipakai ulang / pooling, tidak dibuat per frame)
-    x.CCard = {}
-    for i = 1, 8 do x.CCard[i] = draw("Line", {Thickness = 1, Visible = false}) end
-    x.CTick = {}
-    for i = 1, 4 do x.CTick[i] = draw("Line", {Thickness = 1, Visible = false}) end
-    x.CScan = draw("Line", {Thickness = 1, Visible = false})
-    x.CDot = draw("Circle", {Filled = true, NumSides = 10, Radius = 2, Visible = false})
-    pcall(function()
-        x.BoxOut.ZIndex = 1 d.Box.ZIndex = 2 x.CardBg.ZIndex = 2 x.CardBar.ZIndex = 3 x.CardBorder.ZIndex = 3
-        x.NameBg.ZIndex = 2 x.InfoBg.ZIndex = 2 x.ToolBg.ZIndex = 2
-        d.Name.ZIndex = 4 d.Info.ZIndex = 4 d.Tool.ZIndex = 4
-        for _, t in ipairs(x.Lines) do t.ZIndex = 4 end
-    end)
-    d.ext = x
-    return x
-end
-local function project(cf, size)
-    local pts = {}
-    local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
-    local any = false
-    for i = 0, 7 do
-        local off = Vector3.new(((i % 2 == 0) and -1 or 1) * size.X / 2, ((math.floor(i / 2) % 2 == 0) and -1 or 1) * size.Y / 2, ((i < 4) and -1 or 1) * size.Z / 2)
-        local p = Camera:WorldToViewportPoint(cf:PointToWorldSpace(off))
-        if p.Z > 0 then
-            any = true
-            pts[i + 1] = Vector2.new(p.X, p.Y)
-            if p.X < x1 then x1 = p.X end
-            if p.X > x2 then x2 = p.X end
-            if p.Y < y1 then y1 = p.Y end
-            if p.Y > y2 then y2 = p.Y end
-        end
-    end
-    if not any then return nil end
-    return pts, x1, y1, x2, y2
-end
-
---// panah di tepi layar buat ancaman yang ada di luar layar
-function X.drawArrow(d, pos, col, dist, pulse)
-    local x = X.ensureExt(d)
-    if not x.Arrow then return end
-    local vp = Camera.ViewportSize
-    local ctr = vp / 2
-    local rel = Camera.CFrame:PointToObjectSpace(pos)
-    local dir = Vector2.new(rel.X, rel.Z)
-    dir = dir.Magnitude > 1e-3 and dir.Unit or Vector2.new(0, 1)
-    local rad = math.min(vp.X, vp.Y) * 0.5 - 85
-    local pt = ctr + dir * rad
-    local perp = Vector2.new(-dir.Y, dir.X)
-    x.Arrow.PointA = pt + dir * 17 x.Arrow.PointB = pt - dir * 8 + perp * 11 x.Arrow.PointC = pt - dir * 8 - perp * 11
-    x.Arrow.Color = col:Lerp(Color3.new(1, 1, 1), pulse * 0.5) x.Arrow.Transparency = 0.7 + 0.3 * pulse x.Arrow.Visible = true
-    x.ArrowTxt.Text = "[" .. math.floor(dist) .. "m]" x.ArrowTxt.Size = G.TextSize - 2
-    x.ArrowTxt.Color = Color3.new(1, 1, 1) x.ArrowTxt.Position = pt - dir * 26 - Vector2.new(0, 6) x.ArrowTxt.Visible = true
-end
-
---// helper teks Drawing: JANGAN bergantung ke Center (beberapa executor mengabaikannya -> teks geser ke kanan keluar kartu).
---// Posisi kiri dihitung manual dari lebar teks. txtW mengembalikan (lebar utk kotak, lebar teks utk posisi).
 function X.cut(s, n)
     s = tostring(s)
     if #s > n then return s:sub(1, n - 2) .. ".." end
@@ -1673,768 +1546,1288 @@ function X.clean(t)
     t = tostring(t):gsub("\194\183", "|"):gsub("[\128-\255]", "")
     return t
 end
-function X.txtW(obj, text, size)
-    text = X.clean(text)
-    obj.Text = text obj.Size = size
-    local okb, bw = pcall(function() return obj.TextBounds.X end)
+
+--// ================= ESP ENGINE v10 -- DITULIS ULANG DARI NOL (anti-freeze) =================
+--// Pemisahan tugas (tiap bagian satu tanggung jawab):
+--//   Drawing Pool Manager : E.acq / E.put / E.grp / E.relGrp  (objek Drawing dipakai ulang, dibuat bertahap dgn anggaran waktu)
+--//   Entity Manager       : E.add / E.remove / E.unlink       (registry record; hapus ditunda aman saat frame berjalan)
+--//   Update Scheduler     : E.slice / E.refresh               (data entity dihitung bertahap, bukan semua dalam 1 frame)
+--//   Visibility Manager   : E.cull                            (culling numerik murah + batas jumlah gambar adaptif + hysteresis)
+--//   ESP Renderer         : E.renderRec (+ kartu data-driven) (hanya menggambar dari data yang sudah dihitung)
+--//   Cleanup Manager      : E.flush / E.sweep / E.destroyAll  (lepas slot, trim pool, buang record mati)
+--// Satu-satunya koneksi render adalah RenderStepped utama script (memanggil E.step); engine TIDAK membuat koneksi sendiri.
+do
+local E = {}
+X.E = E
+E.VER = "10.0"
+local floor, max, min, abs, sqrt, clamp = math.floor, math.max, math.min, math.abs, math.sqrt, math.clamp
+local V2, V3 = Vector2.new, Vector3.new
+local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
+local CLOCK = os.clock
+
+--// ---------------------------------------------------------------- state
+E.list, E.nList = {}, 0          -- semua record (array, untuk iterasi cepat tanpa pairs)
+E.pend = {}                      -- antrean hapus yang ditunda sampai akhir frame
+E.cand, E.nCand = {}, 0          -- kandidat gambar frame ini (sudah urut jarak)
+E.arrows, E.nArrows = {}, 0      -- kandidat panah offscreen
+E.uidN, E.cur, E.frameId = 0, 0, 0
+E.inStep, E.idle = false, true
+E.quality = 3                    -- 3 penuh ... 0 minimal (adaptif)
+E.cap = 40                       -- batas entity yang digambar (adaptif)
+E.mk, E.mkDeadline = 0, 0        -- anggaran pembuatan Drawing frame ini
+E.pool, E.all, E.gfree = {}, {}, {}
+E.hlFree, E.hlN, E.hlLive = {}, 0, 0
+E.rects, E.nRects = {}, 0
+E.px, E.py, E.pv = {}, {}, {}    -- hasil proyeksi 8 sudut (angka, tanpa alokasi)
+E.st = {made = 0, removed = 0, drawn = 0, cards = 0, errs = 0, stepMs = 0, renderMs = 0, sliceMs = 0, starved = 0, flushes = 0}
+for _, k in ipairs({"Line", "Square", "Text", "Circle", "Triangle", "Quad"}) do E.pool[k] = {n = 0} end
+E.INIT = {Visible = false}
+local INIT = E.INIT
+
+--// ---------------------------------------------------------------- Drawing Pool Manager
+local function rmObj(o) if o.Remove then o:Remove() else o:Destroy() end end
+local function zProbe(o) o.ZIndex = 0 end
+local function getBounds(o) return o.TextBounds.X end
+
+--// ambil objek dari pool; kalau kosong, buat BARU hanya selama anggaran frame (hitungan + waktu) masih ada
+function E.acq(kind)
+    local p = E.pool[kind]
+    local n = p.n
+    if n > 0 then
+        local o = p[n]
+        p[n] = nil
+        p.n = n - 1
+        return o
+    end
+    if E.mk <= 0 or CLOCK() > E.mkDeadline then E.starved = true return nil end
+    E.mk = E.mk - 1
+    local ok, o = pcall(draw, kind, INIT)
+    if not ok or not o then
+        E.st.errs = E.st.errs + 1
+        if kind == "Quad" then E.noQuad = true elseif kind == "Triangle" then E.noTri = true end
+        return nil
+    end
+    E.all[o] = kind
+    E.st.made = E.st.made + 1
+    if E.hasZ == nil then E.hasZ = pcall(zProbe, o) end
+    if kind == "Text" then o.Center = false end
+    return o
+end
+function E.put(kind, o)
+    o.Visible = false
+    local p = E.pool[kind]
+    local n = p.n + 1
+    p[n] = o
+    p.n = n
+end
+
+local GK = {b2 = "Square", fill = "Square", cor = "Line", b3 = "Line", sk = "Line", tr = "Line", hd = "Circle", lk = "Line",
+    hp = "Line", hpt = "Text", nmT = "Text", nmB = "Square", ifT = "Text", ifB = "Square", tlT = "Text", tlB = "Square",
+    cbg = "Square", cbd = "Square", cbr = "Square", ctx = "Text", cdv = "Line", cl2 = "Line", cld = "Line", cbk = "Line",
+    ctk = "Line", csc = "Line", cdt = "Circle", hdr = "Quad", dia = "Quad", ar = "Triangle", arT = "Text"}
+local GN = {}
+for k in pairs(GK) do GN[#GN + 1] = k E.gfree[k] = {} end
+
+--// grup = sekumpulan objek Drawing satu peran (mis. 12 garis box 3D). Semua-atau-tidak: gagal -> kembalikan ke pool.
+function E.grp(rec, name, n)
+    local s = rec.s
+    local g = s[name]
+    if g then
+        if g.n == n then return g end
+        E.relGrp(s, name)
+    end
+    local kind = GK[name]
+    local fl = E.gfree[name]
+    local fn = #fl
+    g = fl[fn]
+    if g then fl[fn] = nil else g = {} end
+    g.n, g.k, g.fresh, g.sig, g.col, g.ver, g.vis, g.dk, g.tt, g.wb, g.wt = n, kind, true, nil, nil, nil, nil, nil, nil, nil, nil
+    for i = 1, n do
+        local o = E.acq(kind)
+        if not o then
+            for j = 1, i - 1 do E.put(kind, g[j]) g[j] = nil end
+            fl[#fl + 1] = g
+            return nil
+        end
+        g[i] = o
+    end
+    s[name] = g
+    rec.hasSlot = true
+    return g
+end
+function E.relGrp(s, name)
+    local g = s[name]
+    if not g then return end
+    s[name] = nil
+    local k = g.k
+    for i = 1, g.n do E.put(k, g[i]) g[i] = nil end
+    local fl = E.gfree[name]
+    fl[#fl + 1] = g
+end
+--// lepas SEMUA grup milik entity (dipanggil saat entity tak lagi digambar / dihapus / ESP off)
+function E.relAll(rec)
+    local s = rec.s
+    if s and rec.hasSlot then
+        for i = 1, #GN do
+            local nm = GN[i]
+            if s[nm] then E.relGrp(s, nm) end
+        end
+        if s.hl then E.hlPut(s.hl) s.hl = nil end
+    end
+    rec.hasSlot, rec.shown, rec.arrowOnly, rec.cmSig, rec.cardKey = false, false, false, nil, nil
+end
+
+--// Highlight (chams) juga dipool: Roblox hanya merender ~31 sekaligus, jadi jangan buat satu per entity
+function E.hlGet()
+    local n = E.hlN
+    if n > 0 then
+        local h = E.hlFree[n]
+        E.hlFree[n] = nil
+        E.hlN = n - 1
+        return h
+    end
+    if E.hlLive >= (E.HL_MAX or 28) or E.mk <= 0 or CLOCK() > E.mkDeadline then return nil end
+    E.mk = E.mk - 1
+    local ok, h = pcall(make, "Highlight", {FillTransparency = 0.5, OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Enabled = false}, ChamFolder)
+    if not ok or not h then return nil end
+    E.hlLive = E.hlLive + 1
+    return h
+end
+function E.hlPut(h)
+    h.Enabled = false
+    h.Adornee = nil
+    local n = E.hlN + 1
+    E.hlFree[n] = h
+    E.hlN = n
+end
+
+--// ---------------------------------------------------------------- Cleanup Manager
+--// trim pool: objek bebas berlebih dibuang bertahap (maks 12 per sapuan) supaya memori tidak membengkak setelah lonjakan entity
+function E.trim()
+    local keep = E.POOL_KEEP or 90
+    local budget = 40
+    for kind, p in pairs(E.pool) do
+        while p.n > keep and budget > 0 do
+            local o = p[p.n]
+            p[p.n] = nil
+            p.n = p.n - 1
+            E.all[o] = nil
+            pcall(rmObj, o)
+            budget = budget - 1
+        end
+    end
+    while E.hlN > 12 and budget > 0 do
+        local h = E.hlFree[E.hlN]
+        E.hlFree[E.hlN] = nil
+        E.hlN = E.hlN - 1
+        E.hlLive = E.hlLive - 1
+        pcall(function() h:Destroy() end)
+        budget = budget - 1
+    end
+end
+--// ESP OFF / semua visual mati: lepas semua slot, hapus daftar kandidat. Aman dipanggil berulang.
+function E.flush()
+    for i = 1, E.nList do
+        local rec = E.list[i]
+        if rec.hasSlot then E.relAll(rec) end
+        rec.shown = false
+    end
+    E.nCand, E.nArrows, E.nRects = 0, 0, 0
+    E.st.drawn, E.st.cards = 0, 0
+    X.espLoad = 0
+    E.st.flushes = E.st.flushes + 1
+end
+--// total: dipakai saat unload. Tidak menyisakan 1 pun objek Drawing / Highlight / koneksi.
+function E.destroyAll()
+    E.inStep = false
+    for i = E.nList, 1, -1 do
+        local rec = E.list[i]
+        if rec then E.relAll(rec) rec.dead = true E.list[i] = nil end
+    end
+    E.nList, E.nCand, E.nArrows, E.nRects, E.cur = 0, 0, 0, 0, 0
+    E.pend = {}
+    for o in pairs(E.all) do pcall(rmObj, o) end
+    E.all = {}
+    for _, p in pairs(E.pool) do for i = 1, p.n do p[i] = nil end p.n = 0 end
+    for i = 1, E.hlN do local h = E.hlFree[i] E.hlFree[i] = nil pcall(function() h:Destroy() end) end
+    E.hlN, E.hlLive, E.scr = 0, 0, nil
+    for _, fl in pairs(E.gfree) do for i = #fl, 1, -1 do fl[i] = nil end end
+end
+--// statistik untuk audit: jumlah Drawing hidup / bebas / yatim
+function E.audit()
+    local free, live = 0, 0
+    for _, p in pairs(E.pool) do free = free + p.n end
+    for _ in pairs(E.all) do live = live + 1 end
+    local held = 0
+    for i = 1, E.nList do
+        local s = E.list[i].s
+        for j = 1, #GN do local g = s[GN[j]] if g then held = held + g.n end end
+    end
+    return {total = live, free = free, held = held, orphan = live - free - held - (E.scr and 1 or 0), hl = E.hlLive, hlFree = E.hlN}
+end
+
+--// ---------------------------------------------------------------- util teks (ukuran diukur pakai SATU objek scratch, di-cache per teks)
+function E.txtW(text, size)
     local est = #text * size * 0.56
-    if okb and bw and bw > 0 then return math.max(bw, est * 0.9), bw end
+    local o = E.scr
+    if not o and E.mk > 0 then
+        local ok, t = pcall(draw, "Text", INIT)
+        if ok and t then t.Center = false E.scr, E.all[t] = t, "Text" o = t E.mk = E.mk - 1 end
+    end
+    if o then
+        o.Text = text
+        o.Size = size
+        local okb, bw = pcall(getBounds, o)
+        if okb and bw and bw > 0 then return max(bw, est * 0.9), bw end
+    end
     return est, est
 end
-function X.putTxt(obj, text, size, col, cx, y)
-    local wb, wt = X.txtW(obj, text, size)
-    obj.Color = col
-    obj.Position = Vector2.new(cx - wt / 2, y)
-    return wb
-end
-
---// UPDATE HANYA YANG BERUBAH: ukuran teks di-cache per kartu (text + size).
---// Kalau teks sama, TextBounds tidak dihitung ulang setiap frame (hemat CPU).
-function X.measure(d, key, obj, text, size)
-    d.wcache = d.wcache or {}
-    local c = d.wcache[key]
+function E.measure(rec, key, text, size)
+    local wc = rec.wc
+    if not wc then wc = {} rec.wc = wc end
+    local c = wc[key]
     if c and c.t == text and c.s == size then return c.wb, c.wt end
-    local wb, wt = X.txtW(obj, text, size)
-    d.wcache[key] = {t = text, s = size, wb = wb, wt = wt}
+    local wb, wt = E.txtW(text, size)
+    if c then c.t, c.s, c.wb, c.wt = text, size, wb, wt else wc[key] = {t = text, s = size, wb = wb, wt = wt} end
     return wb, wt
 end
+local function setZ(o, z) if E.hasZ then o.ZIndex = z end end
+E.setZ = setZ
+--// hash angka murah untuk deteksi "tidak berubah" (hindari menulis properti Drawing yang sama tiap frame)
+local function mix(a, b) return (a * 1000003 + b) % 2147483629 end
+local function sig4(a, b, c, d) return mix(mix(mix(a, b), c), d) end
+E.mix = mix
+E.sig4 = sig4
+local function pk(c) return floor(c.R * 255 + 0.5) * 65536 + floor(c.G * 255 + 0.5) * 256 + floor(c.B * 255 + 0.5) end
+E.pk = pk
 
---// CARD OVERLAP MANAGEMENT ------------------------------------------------
---// Kartu yang saling menumpuk digeser vertikal secara proporsional. Posisi
---// sebelumnya dipakai sebagai acuan (bukan hasil frame berjalan) supaya urutan
---// render tidak membuat kartu "berkedip". Offset dihaluskan agar tidak goyang.
-function X.placeCard(d, left, top, w, h)
-    if M.EspOverlap == false then
-        d.rectOff = (d.rectOff or 0) * 0.75
-        if math.abs(d.rectOff) < 0.2 then d.rectOff = 0 end
-        return left, top + d.rectOff
-    end
-    local vp = Camera.ViewportSize
-    local prev = X.frameRects
-    local function hit(l, t)
-        if not prev then return false end
-        for _, r in ipairs(prev) do
-            if r.d ~= d and l < r.x + r.w + 2 and l + w + 2 > r.x and t < r.y + r.h + 2 and t + h + 2 > r.y then return true end
-        end
-        return false
-    end
-    local step = math.max(7, math.floor(h * 0.62))
-    local dir = (top + h / 2 < vp.Y / 2) and -1 or 1
-    local base = top + (d.rectOff or 0)
-    local best = base
-    if hit(left, base) then
-        local found = false
-        for i = 1, 4 do
-            local a = base + dir * step * i
-            if not hit(left, a) then best, found = a, true break end
-            local b = base - dir * step * i
-            if not hit(left, b) then best, found = b, true break end
-        end
-        if not found then best = base + dir * step end
-    end
-    best = math.clamp(best, 2, math.max(2, vp.Y - h - 2))
-    local target = best - top
-    d.rectOff = (d.rectOff or 0) + (target - (d.rectOff or 0)) * 0.35
-    if math.abs(d.rectOff - target) < 0.4 then d.rectOff = target end
-    local ty = top + d.rectOff
-    X.frameRects = X.frameRects or {}
-    if #X.frameRects < 28 then X.frameRects[#X.frameRects + 1] = {d = d, x = left, y = ty, w = w, h = h} end
-    return left, ty
-end
+--// ---------------------------------------------------------------- Kartu ESP: 14 desain sebagai DATA (bukan cabang kode panjang)
+--// bg = {mode, lim, add}: 0 tanpa latar | 1 = cardT+add | 2 = min(lim, cardT+add) | 3 = max(lim, cardT+add)   (nilai sama dgn desain lama)
+--// anc: L = rata kiri kotak, C = tengah, S = di samping kotak.   hp = {dx, dyBawah, kurangLebar} posisi health bar di bawah kartu
+local CS = {
+    Modern    = {anc = "L", wp = 22, wmin = 116, hx = 2,  gy = 5, bg = {1, 0, 0},       bd = {"A", 0.55}, br = {"L3", "B", 1},    dv = {8, 6, 0.7},  pad = 9,  rs = 2, gap = true,  hp = {8, 4, 16}},
+    Minimal   = {anc = "C", wp = 14, wmin = 64,  hx = 2,  gy = 6, bg = {2, 0.94, 0.10}, br = {"B1", "A", 0.5},                           pad = 7,  rs = 3, gap = true,  hp = {5, 4, 10}},
+    Glass     = {anc = "L", wp = 28, wmin = 108, hx = 6,  gy = 7, bg = {3, 0.18, -0.10}, bd = {"A", 0.45}, br = {"T2i", "A", 0.25}, tk = "glass", dv = {9, 9, 0.72}, pad = 10, rs = 4, gap = true, hp = {7, 4, 14}},
+    Tactical  = {anc = "S", sg = 14, wp = 34, wmin = 132, hx = 8, bg = {3, 0.05, -0.04}, bd = {"B", 0.5}, br = {"L3", "A", 0.1}, bk = {10, 1.5, 0.15}, tk = "tact", dv = {10, 10, 0.55}, pad = 11, rs = 5, gap = true, hp = {9, 4, 18}},
+    Cyber     = {anc = "S", sg = 16, wp = 30, wmin = 126, hx = 8, bg = {3, 0.06, -0.02}, bd = {"A", 0.62}, br = {"T2", "A", 0.25}, bk = {8, 1, 0.1}, tk = "cyber", dot = {7, 7, 2, 0.15}, scan = {0.68, 0.78}, pad = 13, rs = 6, gap = true, hp = {8, 4, 16}},
+    Compact   = {anc = "C", wp = 10, wmin = 50,  hx = 1,  hxHp = 4, gy = 4, bg = {2, 0.92, 0.05}, br = {"B1", "B", 0.2},               pad = 5,  rs = 2, gap = false, hp = {4, 3, 8}},
+    Medical   = {anc = "S", sg = 16, wp = 42, wmin = 142, hx = 10, bg = {3, 0.05, -0.06}, bd = {"A", 0.5}, br = {"L3", "A", 0.1}, tk = "med", dv = {23, 10, 0.6}, pad = 25, rs = 5, gap = true, hp = {9, 5, 18}},
+    Nameplate = {anc = "C", wp = 12, wmin = 60,  hx = 2,  gy = 5, bg = {2, 0.92, 0.16}, br = {"NP", "A", 0.35}, dot = {4, 6, 1.5, 0.3}, pad = 8, rs = 2, gap = false, hp = {5, 3, 10}},
+    Premium   = {anc = "L", wp = 32, wmin = 150, hx = 12, gy = 8, bg = {3, 0.04, -0.05}, bd = {"A", 0.35}, br = {"T2", "A", 0.05}, bk = {12, 1.5, 0.25}, tk = "prem", dv = {11, 11, 0.5}, l2 = true, pad = 12, rs = 6, gap = true, hp = {11, 4, 22}},
+    Corner    = {anc = "L", wp = 22, wmin = 96,  hx = 8,  gy = 6, bg = {2, 0.9, 0.14},  br = {"CB", "A", 0.4}, bk = {14, 1.5, 0.1},         pad = 10, rs = 5, gap = true,  hp = {9, 4, 18}},
+    Outline   = {anc = "L", wp = 22, wmin = 92,  hx = 6,  gy = 6, bg = {0, 0, 0},       bd = {"A", 0.35}, br = {"L2", "A", 0.25},          pad = 10, rs = 4, gap = true,  hp = {9, 4, 18}},
+}
+E.CS = CS
 
-function X.shiftCardExt(x, dx, dy)
-    if dx == 0 and dy == 0 then return end
-    local dv = Vector2.new(dx, dy)
-    local function pos(o) if o and o.Visible ~= false then o.Position = o.Position + dv end end
-    pos(x.CardBg) pos(x.CardBorder) pos(x.CardBar) pos(x.NameBg) pos(x.InfoBg) pos(x.ToolBg)
-    for _, t in ipairs(x.Lines or {}) do if t.Visible then t.Position = t.Position + dv end end
-    local function seg(o) if o and o.Visible then o.From = o.From + dv o.To = o.To + dv end end
-    seg(x.Div) seg(x.Lead2) seg(x.Lead)
-    for _, l in ipairs(x.CCard or {}) do seg(l) end
-    for _, l in ipairs(x.CTick or {}) do seg(l) end
-    seg(x.CScan)
-    if x.CDot and x.CDot.Visible then x.CDot.Position = x.CDot.Position + dv end
-    if x.Hdr and x.Hdr.Visible then
-        x.Hdr.PointA = x.Hdr.PointA + dv x.Hdr.PointB = x.Hdr.PointB + dv
-        x.Hdr.PointC = x.Hdr.PointC + dv x.Hdr.PointD = x.Hdr.PointD + dv
+--// ---------------------------------------------------------------- model baris kartu (di-cache; hanya dibangun ulang kalau data/setting berubah)
+local CARD_DIM, DIST_COL = Color3.fromRGB(176, 190, 210), Color3.fromRGB(170, 185, 205)
+local function cutTxt(s, n) return X.clean(X.cut(s, n)) end
+function E.cardModel(rec, vm, cfg, dens, style, dist)
+    local cm = rec.cm
+    if not cm then cm = {t = {}, c = {}, z = {}, w = {}, wt = {}, n = 0} rec.cm = cm end
+    local ts = G.TextSize
+    local newLayout = style ~= "Holo" and style ~= "Neon" and style ~= "Modern"
+    local baseTs = ts
+    if M.EspCompact or style == "Compact" then baseTs = max(8, ts - 2) end
+    local maxRows = dens >= 3 and 4 or (dens >= 2 and 3 or 1)
+    if style == "Compact" then maxRows = min(maxRows, 2) elseif style == "Minimal" then maxRows = min(maxRows, 3) end
+    local t, c, z = cm.t, cm.c, cm.z
+    local n = 1
+    local nm1 = cutTxt(vm.name, dens >= 2 and 30 or 18)
+    t[1], c[1], z[1] = nm1, WHITE, baseTs + (newLayout and 0 or 1)
+    if dens >= 2 and vm.sub then
+        n = n + 1
+        t[n], c[n], z[n] = cutTxt(vm.sub, 38), vm.subCol or CARD_DIM, max(8, baseTs - 2)
     end
-    if x.Dia and x.Dia.Visible then
-        x.Dia.PointA = x.Dia.PointA + dv x.Dia.PointB = x.Dia.PointB + dv
-        x.Dia.PointC = x.Dia.PointC + dv x.Dia.PointD = x.Dia.PointD + dv
+    if style == "Medical" and vm.hum and cfg.Health then
+        n = n + 1
+        t[n], c[n], z[n] = string.format("HP %d%%", floor(clamp(vm.hpPct or 0, 0, 1) * 100)), C.Accent, max(8, baseTs - 1)
     end
-    if x.hpUnder then x.hpUnder.x = x.hpUnder.x + dx x.hpUnder.y = x.hpUnder.y + dy end
-end
-
---// tulis baris teks kartu (dipakai semua desain baru; satu implementasi terpusat)
-function X.cardRows(x, rows, nrows, left, top, padX, gapAfterFirst)
-    local yy = top
-    for i = 1, nrows do
-        local t = x.Lines[i]
-        t.Position = Vector2.new(left + padX, yy)
-        t.Visible = true
-        yy = yy + rows[i][3] + 1
-        if gapAfterFirst and i == 1 and nrows > 1 then yy = yy + 3 end
+    local maxLn = dens >= 3 and (dist > 140 and 2 or 4) or (dens >= 2 and 1 or 0)
+    local hasDist = false
+    if cfg.Distance and newLayout then
+        local dtxt = floor(dist) .. "m"
+        if cfg.Speed ~= false and dens >= 2 and vm.speedText then dtxt = dtxt .. " | " .. vm.speedText end
+        n = n + 1
+        t[n], c[n], z[n] = dtxt, DIST_COL, max(8, baseTs - 2)
+        hasDist = true
     end
-    return yy
-end
-
---// bingkai sudut untuk kartu (Corner Bracket / Tactical / Premium)
-function X.cardBrackets(x, left, top, w, h, len, col, thick, transparency)
-    len = math.clamp(len or math.min(w, h) * 0.22, 3, 16)
-    local pts = {
-        {left, top, left + len, top}, {left, top, left, top + len},
-        {left + w, top, left + w - len, top}, {left + w, top, left + w, top + len},
-        {left, top + h, left + len, top + h}, {left, top + h, left, top + h - len},
-        {left + w, top + h, left + w - len, top + h}, {left + w, top + h, left + w, top + h - len},
-    }
-    for i, l in ipairs(x.CCard or {}) do
-        local p = pts[i]
-        if p then
-            l.From = Vector2.new(p[1], p[2]) l.To = Vector2.new(p[3], p[4])
-            l.Color = col l.Thickness = thick or 1
-            l.Transparency = transparency or 0
-            l.Visible = true
-        else l.Visible = false end
-    end
-end
-
---// status Grappler kendaraan: HANYA dari atribut yang benar-benar ada di game
---//  * model kendaraan punya atribut Grappler (terpasang) + GrapplerState ("stowed" = disimpan)  -> kalau state bukan stowed: grappler aktif/dipakai
---//  * atribut bernama Grappled / GrappledBy / IsGrappled (kalau game menyediakannya) -> kendaraan sedang terkena Grappler
---// Tidak ada tebakan: kalau atributnya tidak ada, tidak ada status.
-function X.grapplerStatus(m)
-    local out
-    local state = m:GetAttribute("GrapplerState")
-    if m:GetAttribute("Grappler") == true and type(state) == "string" and state ~= "" and state:lower() ~= "stowed" then
-        out = {text = "GRAPPLER: " .. state:upper(), kind = "active"}
-    end
-    for k, v in pairs(m:GetAttributes()) do
-        local kl = tostring(k):lower()
-        if kl == "grappled" or kl == "grappledby" or kl == "isgrappled" then
-            if v == true or (type(v) == "string" and v ~= "") or (type(v) == "number" and v > 0) then
-                out = {text = "GRAPPLED", kind = "hit"}
-                break
+    local lines = vm.lines
+    if lines then
+        for li = 1, #lines do
+            if n >= maxRows + 2 or li > maxLn then break end
+            local ln = lines[li]
+            local txt = cutTxt(ln[1], 38)
+            local dup = false
+            for k = 1, n do if t[k] == txt then dup = true break end end
+            if not dup then
+                n = n + 1
+                t[n], c[n], z[n] = txt, ln[2] or CARD_DIM, max(8, baseTs - 1)
             end
         end
     end
-    return out
+    if hasDist then
+        local maxTotal = (style == "Compact" and 3) or (style == "Minimal" and 4) or 6
+        if n > maxTotal then n = maxTotal end
+    end
+    if n > 6 then n = 6 end
+    local maxW, total = 0, 4
+    for i = 1, n do
+        local wb, wt = E.measure(rec, i, t[i], z[i])
+        cm.w[i], cm.wt[i] = wb, wt
+        if wb > maxW then maxW = wb end
+        total = total + z[i] + 1
+    end
+    cm.n, cm.maxW, cm.total, cm.hasDist = n, maxW, total, hasDist
+    return cm
 end
 
---// render utama. ex (opsional): {name, sub, subCol, lines = {{teks, warna}}, weapon, weaponCol, threat 0-2, arrow, cham, head, look, speedText, vis}
-local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar, ex)
-    ex = ex or {}
-    local now = tick()
-    local thr = ex.threat or 0
-    local pulse = (cfg.Pulse ~= false and thr > 0) and (0.5 + 0.5 * math.sin(now * (thr >= 2 and 14 or 7))) or 0
-    local pts, x1, y1, x2, y2 = project(cf, size)
-    local vp = Camera.ViewportSize
-    -- kotak 2D asli: tegak, lebar tetap dari tinggi kepala-kaki (bukan bounding 3D yang melebar kalau badan berputar)
-    if pts and cfg.Box2D and isChar then
-        local hh = size.Y / 2
-        local tp = Camera:WorldToViewportPoint(cf.Position + Vector3.new(0, hh, 0))
-        local bp = Camera:WorldToViewportPoint(cf.Position - Vector3.new(0, hh, 0))
-        if tp.Z > 0 and bp.Z > 0 then
-            local hgt = math.abs(bp.Y - tp.Y)
-            local mx = (tp.X + bp.X) / 2
-            x1, x2, y1, y2 = mx - hgt * 0.26, mx + hgt * 0.26, math.min(tp.Y, bp.Y), math.max(tp.Y, bp.Y)
+--// ---------------------------------------------------------------- Layout Engine: anti-tumpuk + batas layar (urut dari yang TERDEKAT; hanya cek rect frame ini)
+local function rectHit(l, t, w, h, maxX, maxY)
+    if l < 2 then l = 2 elseif l > maxX then l = maxX end
+    if t < 2 then t = 2 elseif t > maxY then t = maxY end
+    local R = E.rects
+    for i = 1, E.nRects do
+        local r = R[i]
+        if l < r.x + r.w + 2 and l + w + 2 > r.x and t < r.y + r.h + 2 and t + h + 2 > r.y then return true end
+    end
+    return false
+end
+function E.place(rec, left, top, w, h)
+    if X.B.place == false then return left, top end
+    -- [anti-freeze] NaN / tak hingga / ekstrem tidak boleh sampai ke Drawing
+    if not (left == left and top == top and w == w and h == h) or abs(left) > 1e5 or abs(top) > 1e5 or w > 3000 or h > 3000 then return 2, 2 end
+    local vpX, vpY = E.vpX, E.vpY
+    local maxX, maxY = max(2, vpX - w - 2), max(2, vpY - h - 2)
+    local offY, offX = rec.rOffY or 0, rec.rOffX or 0
+    local tx, ty = rec.tgtX, rec.tgtY
+    if M.EspOverlap == false or X.B.ovl == false then
+        tx, ty = 0, 0
+    elseif tx == nil or (E.frameId + rec.uid) % 3 == 0 then
+        tx, ty = 0, 0
+        if rectHit(left, top, w, h, maxX, maxY) then
+            if (offX ~= 0 or offY ~= 0) and not rectHit(left + offX, top + offY, w, h, maxX, maxY) then
+                tx, ty = offX, offY -- posisi sebelumnya masih bebas: tetap di situ (anti goyang)
+            else
+                local step = max(7, floor(h * 0.62))
+                local dir = offY > 0 and 1 or (offY < 0 and -1 or ((top - 2 >= maxY - top) and -1 or 1))
+                local found = false
+                for i = 1, 3 do
+                    local a1 = dir * step * i
+                    if not rectHit(left, top + a1, w, h, maxX, maxY) then ty, found = a1, true break end
+                    if not rectHit(left, top - a1, w, h, maxX, maxY) then ty, found = -a1, true break end
+                end
+                if not found then
+                    local dx = floor(w * 0.6)
+                    if not rectHit(left + dx, top, w, h, maxX, maxY) then tx, found = dx, true
+                    elseif not rectHit(left - dx, top, w, h, maxX, maxY) then tx, found = -dx, true end
+                end
+                if not found then tx, ty = offX, offY end
+            end
+        end
+        rec.tgtX, rec.tgtY = tx, ty
+    end
+    offY = offY + (ty - offY) * 0.35
+    offX = offX + (tx - offX) * 0.35
+    if abs(offY - ty) < 0.4 then offY = ty end
+    if abs(offX - tx) < 0.4 then offX = tx end
+    local lx, ly = clamp(left + offX, 2, maxX), clamp(top + offY, 2, maxY)
+    if lx ~= lx or ly ~= ly then lx, ly, offX, offY, rec.tgtX, rec.tgtY = 2, 2, 0, 0, 0, 0 end
+    rec.rOffX, rec.rOffY = offX, offY
+    local nr = E.nRects
+    if nr < 40 then
+        nr = nr + 1
+        local r = E.rects[nr]
+        if not r then r = {} E.rects[nr] = r end
+        r.x, r.y, r.w, r.h = lx, ly, w, h
+        E.nRects = nr
+    end
+    return lx, ly
+end
+
+--// tampilkan / sembunyikan satu grup tanpa menulis ulang kalau status sama
+local function gvis(g, v)
+    if g.vis == v then return end
+    g.vis = v
+    for i = 1, g.n do g[i].Visible = v end
+end
+E.gvis = gvis
+--// tulis warna satu grup hanya kalau berubah
+local function gcol(g, col, key)
+    if g.col == key then return end
+    g.col = key
+    for i = 1, g.n do g[i].Color = col end
+end
+E.gcol = gcol
+
+--// ---------------------------------------------------------------- ESP Renderer
+--// Hanya menggambar dari data yang sudah dihitung (vm). Tidak ada Drawing.new, tidak ada FindFirstChild/GetBoundingBox di sini.
+--// Properti Drawing hanya ditulis kalau nilainya berubah (kunci signature) -> kamera diam = hampir nol penulisan.
+local SX = {-1, 1, -1, 1, -1, 1, -1, 1}
+local SY = {-1, -1, 1, 1, -1, -1, 1, 1}
+local SZ = {-1, -1, -1, -1, 1, 1, 1, 1}
+local OFF_Y = CFrame.new(0, -0.2, 0)
+local DARK = Color3.fromRGB(10, 10, 14)
+local HP_RED, HP_GRN = Color3.fromRGB(255, 40, 40), Color3.fromRGB(60, 255, 110)
+local INFO_COL, TOOL_COL = Color3.fromRGB(215, 215, 225), Color3.fromRGB(255, 220, 120)
+local CARD_FALLBACK = Color3.fromRGB(10, 17, 32)
+E.OFF_Y = OFF_Y
+
+function E.geom(rec)
+    local root = rec.root
+    if not root then return nil end
+    local k = rec.kind
+    if k == "Player" then return root.CFrame * OFF_Y, CHAR_SIZE end
+    local rel = rec.boxRel
+    if not rel then return nil end
+    if k == "NPC" then return root.CFrame * rel, rec.boxSize end
+    return rec.key:GetPivot() * rel, rec.boxSize
+end
+
+--// 8 sudut box 3D -> layar (angka masuk E.px/E.py/E.pv, tanpa tabel baru). nil kalau semua di belakang kamera.
+function E.project8(cf, size)
+    local px, py, pv = E.px, E.py, E.pv
+    local hx, hy, hz = size.X / 2, size.Y / 2, size.Z / 2
+    local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
+    local any = false
+    local cam = Camera
+    for i = 1, 8 do
+        local p = cam:WorldToViewportPoint(cf:PointToWorldSpace(V3(SX[i] * hx, SY[i] * hy, SZ[i] * hz)))
+        if p.Z > 0 then
+            any = true
+            local a, b = p.X, p.Y
+            px[i], py[i], pv[i] = a, b, true
+            if a < x1 then x1 = a end
+            if a > x2 then x2 = a end
+            if b < y1 then y1 = b end
+            if b > y2 then y2 = b end
+        else
+            pv[i] = false
         end
     end
-    local off = (not pts) or x2 < 0 or x1 > vp.X or y2 < 0 or y1 > vp.Y
-    if off then
-        local wantArrow = cfg.Arrow ~= false and ex.arrow and dist <= G.ArrowRange
-        if d.shown and not d.arrowOnly then hide(d) end -- badan disembunyikan; panah ditampilkan terpisah
-        if wantArrow then
-            X.drawArrow(d, cf.Position, ex.cham or col, dist, pulse)
-            d.shown, d.arrowOnly = true, true
-        else
-            if d.shown then hide(d) end
-            d.arrowOnly = false
-        end
+    if not any then return nil end
+    return x1, y1, x2, y2
+end
+--// kotak tegak 2 titik (kepala-kaki): murah, dipakai Box2D dan entity jauh
+function E.projectUpright(pos, hh)
+    local cam = Camera
+    local tp = cam:WorldToViewportPoint(pos + V3(0, hh, 0))
+    local bp = cam:WorldToViewportPoint(pos - V3(0, hh, 0))
+    if tp.Z > 0 and bp.Z > 0 then
+        local hgt = abs(bp.Y - tp.Y)
+        local mx = (tp.X + bp.X) / 2
+        return mx - hgt * 0.26, min(tp.Y, bp.Y), mx + hgt * 0.26, max(tp.Y, bp.Y)
+    end
+    return nil
+end
+
+local function want(rec, name, n, on)
+    if not on then
+        if rec.s[name] then E.relGrp(rec.s, name) end
+        return nil
+    end
+    local g = E.grp(rec, name, n)
+    if g and g.fresh then E.fresh = true end
+    return g
+end
+E.want = want
+
+--// panah di tepi layar buat ancaman offscreen
+function E.arrow(rec, pos, col, dist, pulse)
+    if E.noTri then return false end
+    local ga, gt = want(rec, "ar", 1, true), want(rec, "arT", 1, true)
+    if not ga or not gt then return false end
+    local vpX, vpY = E.vpX, E.vpY
+    local rel = E.camCF:PointToObjectSpace(pos)
+    local dx, dy = rel.X, rel.Z
+    local m = sqrt(dx * dx + dy * dy)
+    if m > 1e-3 then dx, dy = dx / m, dy / m else dx, dy = 0, 1 end
+    local rad = min(vpX, vpY) * 0.5 - 85
+    local cx, cy = vpX / 2 + dx * rad, vpY / 2 + dy * rad
+    local qx, qy = -dy, dx
+    local tri, tx = ga[1], gt[1]
+    if ga.fresh then tri.Filled = true setZ(tri, 4) ga.fresh = false end
+    tri.PointA = V2(cx + dx * 17, cy + dy * 17)
+    tri.PointB = V2(cx - dx * 8 + qx * 11, cy - dy * 8 + qy * 11)
+    tri.PointC = V2(cx - dx * 8 - qx * 11, cy - dy * 8 - qy * 11)
+    tri.Color = col:Lerp(WHITE, pulse * 0.5)
+    tri.Transparency = 0.7 + 0.3 * pulse
+    gvis(ga, true)
+    local dk = floor(dist / 2)
+    if gt.fresh then tx.Color = WHITE setZ(tx, 4) gt.fresh = false gt.ver = nil end
+    if gt.ver ~= dk then gt.ver = dk tx.Text = "[" .. floor(dist) .. "m]" tx.Size = G.TextSize - 2 end
+    tx.Position = V2(cx - dx * 26, cy - dy * 26 - 6)
+    gvis(gt, true)
+    return true
+end
+
+--// garis penghubung kartu -> kotak target (independen: cfg.Connect). Tidak digambar bila kartu menempel / ekstrem.
+function E.connect(rec, left, top, cw, ch, x1, y1, x2, y2, col)
+    local g = want(rec, "cld", 1, true)
+    if not g then return end
+    local tcx, tcy = left + cw / 2, top + ch / 2
+    local ax, ay = clamp(tcx, x1, x2), clamp(tcy, y1, y2)
+    local bx, by = clamp(ax, left, left + cw), clamp(ay, top, top + ch)
+    local dx, dy = ax - bx, ay - by
+    local len2 = dx * dx + dy * dy
+    if not (len2 == len2) or len2 <= 16 or len2 > 62500 or ax < -20 or ax > E.vpX + 20 or ay < -20 or ay > E.vpY + 20 then
+        gvis(g, false)
         return
     end
-    d.shown, d.arrowOnly = true, false
-    local x = X.ensureExt(d)
-    x.hpUnder = nil
-    if x.Arrow then x.Arrow.Visible = false end
-    x.ArrowTxt.Visible = false
-    local plain = cfg.Plain and true or false
-    local th, ts = G.Thickness + (dist < 45 and 1 or 0), G.TextSize
-    local w, h = x2 - x1, y2 - y1
-    local cx = (x1 + x2) / 2
-    local bcol = col:Lerp(Color3.new(1, 1, 1), pulse * 0.55)
-
-    for i, e in ipairs(EDGES) do
-        local l = d.Edges[i]
-        local a, b = pts[e[1]], pts[e[2]]
-        local vis = cfg.Box3D and a ~= nil and b ~= nil
-        l.Visible = vis
-        if vis then l.From = a l.To = b l.Color = bcol l.Thickness = th l.Transparency = X.EDGE_ALPHA[i] end
-    end
-    -- kotak 2D klasik: outline hitam di bawah, garis warna di atas (ZIndex diatur di ensureExt)
-    d.Box.Visible = cfg.Box2D and true or false
-    x.BoxOut.Visible = cfg.Box2D and cfg.Outline ~= false
-    if cfg.Box2D then
-        d.Box.Position = Vector2.new(x1, y1) d.Box.Size = Vector2.new(w, h) d.Box.Color = bcol d.Box.Thickness = th d.Box.Transparency = 1
-        x.BoxOut.Position = Vector2.new(x1, y1) x.BoxOut.Size = Vector2.new(w, h) x.BoxOut.Thickness = th + 2
-    end
-    local cornerOn = cfg.Corner and not cfg.Box2D
-    local cl = (cfg.Holo and math.clamp(math.min(w, h) * 0.2, 4, 22)) or math.clamp(math.min(w, h) * 0.28, 4, 32)
-    local cs = {
-        {x1, y1, x1 + cl, y1}, {x1, y1, x1, y1 + cl}, {x2, y1, x2 - cl, y1}, {x2, y1, x2, y1 + cl},
-        {x1, y2, x1 + cl, y2}, {x1, y2, x1, y2 - cl}, {x2, y2, x2 - cl, y2}, {x2, y2, x2, y2 - cl},
-    }
-    for i, l in ipairs(x.Corner) do
-        l.Visible = cornerOn
-        if cornerOn then l.From = Vector2.new(cs[i][1], cs[i][2]) l.To = Vector2.new(cs[i][3], cs[i][4]) l.Color = bcol l.Thickness = th + 0.5 end
-    end
-    d.Fill.Visible = cfg.Fill or (pulse > 0 and thr >= 2)
-    if d.Fill.Visible then d.Fill.Position = Vector2.new(x1, y1) d.Fill.Size = Vector2.new(w, h) d.Fill.Color = col d.Fill.Transparency = cfg.Fill and (cfg.FillAlpha or 0.25) or (0.08 + 0.22 * pulse) end
-
-    local cardStyle = cfg.CardStyle or cfg.Style or "Modern"
-    if not X.CARD_STYLE_SET[cardStyle] then cardStyle = "Modern" end
-    if plain then cardStyle = "Biasa" end
-    for _, t in ipairs(x.Lines) do t.Visible = false end
-    x.CardBg.Visible = false x.CardBar.Visible = false x.Lead.Visible = false
-    x.CardBorder.Visible = false x.NameBg.Visible = false x.InfoBg.Visible = false x.ToolBg.Visible = false
-    if x.Hdr then x.Hdr.Visible = false x.Dia.Visible = false end
-    if x.Lead2 then x.Lead2.Visible = false end
-    if x.Div then x.Div.Visible = false end
-    for _, l in ipairs(x.CCard) do l.Visible = false end
-    for _, l in ipairs(x.CTick) do l.Visible = false end
-    x.CScan.Visible = false x.CDot.Visible = false
-    x._placed = false x.cardHasDistance = false
-
-    --// warna kartu SELALU dari tema (tidak ada accent/card color terpisah)
-    local cardC = C.Card or G.CardColor or Color3.fromRGB(10, 17, 32)
-    local cardA = G.CardAlpha or 0.92
-    local cardT = 1 - math.clamp(cardA, 0.05, 1) -- slider Opacity: 1 = pekat
-    x.CardBg.Color = cardC x.NameBg.Color = cardC x.InfoBg.Color = cardC x.ToolBg.Color = cardC
-    x.NameBg.Transparency = math.min(0.95, cardT + 0.06)
-    x.InfoBg.Transparency = x.NameBg.Transparency x.ToolBg.Transparency = x.NameBg.Transparency
-
-    local useCard = cfg.Name and ex.name and cfg.Card and not plain and cardStyle ~= "Biasa"
-    d.Name.Visible = cfg.Name and not useCard
-    if useCard then X.frameDrawn = (X.frameDrawn or 0) + 1 end
-
-    --// DENSITY & INFORMATION PRIORITY
-    --// urutan: Player Name > Health > Distance > Status tambahan
-    local mode = M.EspMode or "Balanced"
-    local densLvl = 3
-    if M.EspDetail ~= false then
-        if dist > 230 then densLvl = 1 elseif dist > 115 then densLvl = 2 end
-    end
-    if mode == "Minimal" then densLvl = math.min(densLvl, 1)
-    elseif mode == "Balanced" then densLvl = math.min(densLvl, 2) end
-    if M.EspCompact then densLvl = math.min(densLvl, 1) end
-    if M.EspSmart ~= false then
-        local loadNow = X.espLoad or 0
-        local cap = math.max(3, math.floor((tonumber(M.EspDensity) or 65) * 0.30))
-        if loadNow > cap then densLvl = 1
-        elseif loadNow > cap * 0.65 then densLvl = math.min(densLvl, 2) end
-        local maxCards = tonumber(M.EspMaxCards) or 0
-        if maxCards > 0 and loadNow > maxCards then densLvl = 1 end
-    end
-
-    if useCard then
-        local newLayout = cardStyle ~= "Holo" and cardStyle ~= "Neon" and cardStyle ~= "Modern"
-        local baseTs = ts
-        if M.EspCompact or cardStyle == "Compact" then baseTs = math.max(8, ts - 2) end
-        local maxRows = densLvl >= 3 and 4 or (densLvl >= 2 and 3 or 1)
-        if cardStyle == "Compact" then maxRows = math.min(maxRows, 2)
-        elseif cardStyle == "Minimal" then maxRows = math.min(maxRows, 3) end
-        local cardDim = Color3.fromRGB(176, 190, 210)
-        local rows = {{X.cut(ex.name, densLvl >= 2 and 30 or 18), Color3.new(1, 1, 1), baseTs + (newLayout and 0 or 1)}}
-        local seen = {[rows[1][1]] = true}
-        if densLvl >= 2 and ex.sub then
-            local stxt = X.cut(ex.sub, 38)
-            rows[#rows + 1] = {stxt, ex.subCol or cardDim, math.max(8, baseTs - 2)}
-            seen[stxt] = true
-        end
-        if cardStyle == "Medical" and hum and cfg.Health then
-            local hp = math.floor(math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1) * 100)
-            rows[#rows + 1] = {string.format("HP %d%%", hp), C.Accent, math.max(8, baseTs - 1)}
-        end
-        local maxLn = densLvl >= 3 and (dist > 140 and 2 or 4) or (densLvl >= 2 and 1 or 0)
-        --// prioritas: Name > Health (bar) > Distance > Status tambahan
-        if cfg.Distance and newLayout then
-            local dtxt = math.floor(dist) .. "m"
-            if cfg.Speed ~= false and densLvl >= 2 and ex.speedText then dtxt = dtxt .. " | " .. ex.speedText end
-            rows[#rows + 1] = {dtxt, Color3.fromRGB(170, 185, 205), math.max(8, baseTs - 2)}
-            x.cardHasDistance = true
-        end
-        for li, ln in ipairs(ex.lines or {}) do
-            if #rows >= maxRows + 2 or li > maxLn then break end
-            local txt = X.cut(ln[1], 38)
-            if not seen[txt] then
-                seen[txt] = true
-                rows[#rows + 1] = {txt, ln[2] or cardDim, math.max(8, baseTs - 1)}
-            end
-        end
-        if x.cardHasDistance then
-            local maxTotal = (cardStyle == "Compact" and 3) or (cardStyle == "Minimal" and 4) or #x.Lines
-            while #rows > maxTotal do table.remove(rows) end -- buang status sekunder paling akhir, jarak tetap
-        end
-        while #rows > #x.Lines do table.remove(rows) end
-        local nrows = #rows
-        local maxW, total = 0, 4
-        for i = 1, nrows do
-            local r, t = rows[i], x.Lines[i]
-            t.Color = r[2]
-            local wb, wt = X.measure(d, "card" .. i, t, r[1], r[3])
-            r.wt = wt
-            if wb > maxW then maxW = wb end
-            total = total + r[3] + 1
-        end
-        local hpOn = (cfg.Health and hum) and true or false
-        local hpSpace = hpOn and 5 or 0
-        x.Lead.Visible = false
-
-        if cardStyle == "Holo" then
-            -- HOLO lama: panel di samping kotak + garis penghubung + strip aksen
-            local cw = math.max(maxW + 22, 116)
-            local px, side = x2 + 18, 1
-            if px + cw > vp.X - 4 then px, side = x1 - 18 - cw, -1 end
-            local top = math.clamp(y1, 2, math.max(2, vp.Y - total - 6))
-            local nx, ny = X.placeCard(d, px, top, cw, total + 4)
-            px, top = nx, ny
-            x._placed = true
-            x.CardBg.Position = Vector2.new(px, top) x.CardBg.Size = Vector2.new(cw, total + 4) x.CardBg.Transparency = cardT x.CardBg.Visible = true
-            x.CardBorder.Position = Vector2.new(px, top) x.CardBorder.Size = Vector2.new(cw, total + 4) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.85 x.CardBorder.Visible = true
-            x.CardBar.Position = Vector2.new(px, top) x.CardBar.Size = Vector2.new(cw, 2) x.CardBar.Color = bcol x.CardBar.Visible = true
-            x.Lead.From = Vector2.new(side == 1 and x2 or x1, math.clamp(y1 + 10, top + 2, top + total))
-            x.Lead.To = Vector2.new(side == 1 and px or px + cw, math.clamp(y1 + 10, top + 2, top + total))
-            x.Lead.Color = bcol x.Lead.Transparency = 0.8 x.Lead.Thickness = 1 x.Lead.Visible = true
-            local yy = top + 5
-            for i = 1, nrows do
-                local t = x.Lines[i]
-                t.Position = Vector2.new(px + 9, yy) t.Visible = true
-                yy = yy + rows[i][3] + 1
-                if i == 1 and nrows > 1 and x.Div then
-                    x.Div.From = Vector2.new(px + 8, yy + 1) x.Div.To = Vector2.new(px + cw - 6, yy + 1) x.Div.Color = C.Accent x.Div.Transparency = 0.7 x.Div.Thickness = 1 x.Div.Visible = true
-                    yy = yy + 3
-                end
-            end
-            x.CardBg.Size = Vector2.new(cw, yy - top + 2) x.CardBorder.Size = x.CardBg.Size
-        elseif cardStyle == "Neon" and x.Hdr and x.Lead2 and nrows >= 1 then
-            -- NEON lama: callout diagonal + chip nama miring
-            local nameW = rows[1].wt or 40
-            local hh = rows[1][3] + 5
-            local tagW = math.max(maxW + 16, nameW + 30)
-            local dirx, ax = 1, x2
-            if x2 + 18 + tagW > vp.X - 4 then dirx, ax = -1, x1 end
-            local ly = math.max(hh + 6, y1 - 16)
-            local sx = ax + dirx * 18
-            local ex2 = sx + dirx * tagW
-            local left = math.min(sx, ex2)
-            local hpH = hpOn and 9 or 0
-            local nl, nly = X.placeCard(d, left, ly, tagW, total + hpH + 4)
-            local ox, oy = nl - left, nly - ly
-            left, ly = nl, nly
-            sx, ex2 = sx + ox, ex2 + ox
-            x._placed = true
-            x.Lead.From = Vector2.new(ax, y1) x.Lead.To = Vector2.new(sx, ly) x.Lead.Color = bcol x.Lead.Transparency = 0.95 x.Lead.Thickness = 1.5 x.Lead.Visible = true
-            x.Lead2.From = Vector2.new(sx, ly) x.Lead2.To = Vector2.new(ex2, ly) x.Lead2.Color = bcol x.Lead2.Transparency = 0.95 x.Lead2.Thickness = 1.5 x.Lead2.Visible = true
-            local cwid = nameW + 18
-            local chipL = dirx == 1 and sx or (sx - cwid)
-            x.Hdr.PointA = Vector2.new(chipL, ly - hh) x.Hdr.PointB = Vector2.new(chipL + cwid, ly - hh)
-            x.Hdr.PointC = Vector2.new(chipL + cwid, ly - 1) x.Hdr.PointD = Vector2.new(chipL, ly - 1)
-            x.Hdr.Color = bcol x.Hdr.Transparency = 1 x.Hdr.Visible = true
-            x.Lines[1].Color = Color3.fromRGB(10, 10, 14)
-            x.Lines[1].Position = Vector2.new(chipL + 9, ly - hh + 2) x.Lines[1].Visible = true
-            if hpH > 0 then x.hpUnder = {x = left, y = ly + 5, w = tagW} end
-            if nrows > 1 then
-                local bodyH = total - 4 - rows[1][3] - 1 + 4 + hpH
-                x.CardBg.Position = Vector2.new(left, ly + 2) x.CardBg.Size = Vector2.new(tagW, bodyH) x.CardBg.Transparency = cardT x.CardBg.Visible = true
-                x.CardBar.Position = Vector2.new(dirx == 1 and left or (left + tagW - 2), ly + 2) x.CardBar.Size = Vector2.new(2, bodyH) x.CardBar.Color = bcol x.CardBar.Visible = true
-                local yy = ly + 5 + hpH
-                for i = 2, nrows do
-                    local t = x.Lines[i]
-                    t.Position = Vector2.new(left + 9, yy) t.Visible = true
-                    yy = yy + rows[i][3] + 1
-                end
-            end
-            x.Dia.PointA = Vector2.new(ax, y1 - 4) x.Dia.PointB = Vector2.new(ax + 4, y1) x.Dia.PointC = Vector2.new(ax, y1 + 4) x.Dia.PointD = Vector2.new(ax - 4, y1)
-            x.Dia.Color = bcol x.Dia.Transparency = 1 x.Dia.Visible = true
-        else
-            --// ================= 10 DESAIN KARTU BARU + MODERN =================
-            if cardStyle == "Modern" then
-                local cw = math.max(maxW + 22, 116)
-                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
-                local top = math.max(2, y1 - 5 - total)
-                local cardH = total + hpSpace + 2
-                local nx, ny = X.placeCard(d, left, top, cw, cardH)
-                left, top = nx, ny
-                x._placed = true
-                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = cardT x.CardBg.Visible = true
-                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.55 x.CardBorder.Visible = true
-                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(3, cardH) x.CardBar.Color = bcol x.CardBar.Visible = true
-                local yy = top + 2
-                for i = 1, nrows do
-                    local t = x.Lines[i]
-                    t.Position = Vector2.new(left + 9, yy) t.Visible = true
-                    yy = yy + rows[i][3] + 1
-                    if i == 1 and nrows > 1 then
-                        if x.Div then
-                            x.Div.From = Vector2.new(left + 8, yy + 1) x.Div.To = Vector2.new(left + cw - 6, yy + 1)
-                            x.Div.Color = C.Accent x.Div.Transparency = 0.7 x.Div.Thickness = 1 x.Div.Visible = true
-                        end
-                        yy = yy + 3
-                    end
-                end
-                if hpOn then x.hpUnder = {x = left + 8, y = top + cardH - 4, w = cw - 16} end
-
-            elseif cardStyle == "Minimal" then
-                local cw = math.max(maxW + 14, 64)
-                local cardH = total + hpSpace + 2
-                local left = math.clamp(cx - cw / 2, 4, math.max(4, vp.X - cw - 4))
-                local top = math.max(2, y1 - 6 - cardH)
-                left, top = X.placeCard(d, left, top, cw, cardH)
-                x._placed = true
-                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.min(0.94, cardT + 0.10) x.CardBg.Visible = true
-                x.CardBar.Position = Vector2.new(left, top + cardH - 1) x.CardBar.Size = Vector2.new(cw, 1) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.5 x.CardBar.Visible = true
-                X.cardRows(x, rows, nrows, left, top + 3, 7, true)
-                if hpOn then x.hpUnder = {x = left + 5, y = top + cardH - 4, w = cw - 10} end
-
-            elseif cardStyle == "Glass" then
-                local cw = math.max(maxW + 28, 108)
-                local cardH = total + hpSpace + 6
-                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
-                local top = math.max(2, y1 - 7 - cardH)
-                left, top = X.placeCard(d, left, top, cw, cardH)
-                x._placed = true
-                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.18, cardT - 0.10) x.CardBg.Visible = true
-                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.45 x.CardBorder.Visible = true
-                x.CardBar.Position = Vector2.new(left + 1, top) x.CardBar.Size = Vector2.new(cw - 2, 2) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.25 x.CardBar.Visible = true
-                for i = 1, 3 do
-                    local l = x.CTick[i]
-                    l.From = Vector2.new(left + cw - 10 - i * 3, top + 3) l.To = Vector2.new(left + cw - 8 - i * 3, top + 3)
-                    l.Color = C.Accent l.Transparency = 0.45 l.Thickness = 1 l.Visible = true
-                end
-                local yy = X.cardRows(x, rows, nrows, left, top + 4, 10, true)
-                if x.Div and nrows > 1 then
-                    local dy = top + 4 + rows[1][3] + 2
-                    x.Div.From = Vector2.new(left + 9, dy) x.Div.To = Vector2.new(left + cw - 9, dy)
-                    x.Div.Color = C.Accent x.Div.Transparency = 0.72 x.Div.Thickness = 1 x.Div.Visible = true
-                end
-                if hpOn then x.hpUnder = {x = left + 7, y = top + cardH - 4, w = cw - 14} end
-
-            elseif cardStyle == "Tactical" then
-                local cw = math.max(maxW + 34, 132)
-                local px = x2 + 14
-                if px + cw > vp.X - 4 then px = x1 - 14 - cw end
-                local left = math.clamp(px, 4, math.max(4, vp.X - cw - 4))
-                local cardH = total + hpSpace + 8
-                local top = math.clamp(y1, 2, math.max(2, vp.Y - cardH - 2))
-                left, top = X.placeCard(d, left, top, cw, cardH)
-                x._placed = true
-                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.05, cardT - 0.04) x.CardBg.Visible = true
-                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Border x.CardBorder.Transparency = 0.5 x.CardBorder.Visible = true
-                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(3, cardH) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.1 x.CardBar.Visible = true
-                X.cardBrackets(x, left, top, cw, cardH, 10, C.Accent, 1.5, 0.15)
-                local yy = X.cardRows(x, rows, nrows, left, top + 5, 11, true)
-                if x.Div and nrows > 1 then
-                    local dy = top + 5 + rows[1][3] + 2
-                    x.Div.From = Vector2.new(left + 10, dy) x.Div.To = Vector2.new(left + cw - 10, dy)
-                    x.Div.Color = C.Accent x.Div.Transparency = 0.55 x.Div.Thickness = 1 x.Div.Visible = true
-                end
-                for i = 1, 3 do
-                    local l = x.CTick[i]
-                    local ty = top + 7 + (cardH - 16) * (i / 4)
-                    l.From = Vector2.new(left + cw - 7, ty) l.To = Vector2.new(left + cw - (i % 2 == 0 and 3 or 4), ty)
-                    l.Color = C.Accent l.Transparency = 0.55 l.Thickness = 1 l.Visible = true
-                end
-                if hpOn then x.hpUnder = {x = left + 9, y = top + cardH - 4, w = cw - 18} end
-
-            elseif cardStyle == "Cyber" then
-                local cw = math.max(maxW + 30, 126)
-                local px = x2 + 16
-                if px + cw > vp.X - 4 then px = x1 - 16 - cw end
-                local left = math.clamp(px, 4, math.max(4, vp.X - cw - 4))
-                local cardH = total + hpSpace + 8
-                local top = math.clamp(y1, 2, math.max(2, vp.Y - cardH - 2))
-                left, top = X.placeCard(d, left, top, cw, cardH)
-                x._placed = true
-                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.06, cardT - 0.02) x.CardBg.Visible = true
-                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.62 x.CardBorder.Visible = true
-                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(cw, 2) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.25 x.CardBar.Visible = true
-                X.cardBrackets(x, left, top, cw, cardH, 8, C.Accent, 1, 0.1)
-                x.CDot.Position = Vector2.new(left + 7, top + 7) x.CDot.Radius = 2 x.CDot.Color = C.Accent x.CDot.Transparency = 0.15 x.CDot.Visible = true
-                x.CScan.From = Vector2.new(left + 6, top + cardH * 0.68) x.CScan.To = Vector2.new(left + cw - 6, top + cardH * 0.68)
-                x.CScan.Color = C.Accent x.CScan.Transparency = 0.78 x.CScan.Thickness = 1 x.CScan.Visible = true
-                for i = 1, 4 do
-                    local l = x.CTick[i]
-                    local ty = top + 8 + i * 4
-                    l.From = Vector2.new(left + cw - 6, ty) l.To = Vector2.new(left + cw - (i % 2 == 0 and 8 or 10), ty)
-                    l.Color = C.Accent l.Transparency = 0.35 l.Thickness = 1 l.Visible = true
-                end
-                X.cardRows(x, rows, nrows, left, top + 6, 13, true)
-                if hpOn then x.hpUnder = {x = left + 8, y = top + cardH - 4, w = cw - 16} end
-
-            elseif cardStyle == "Compact" then
-                local cw = math.max(maxW + 10, 50)
-                local cardH = total + (hpOn and 4 or 1)
-                local left = math.clamp(cx - cw / 2, 4, math.max(4, vp.X - cw - 4))
-                local top = math.max(2, y1 - 4 - cardH)
-                left, top = X.placeCard(d, left, top, cw, cardH)
-                x._placed = true
-                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.min(0.92, cardT + 0.05) x.CardBg.Visible = true
-                x.CardBar.Position = Vector2.new(left, top + cardH - 1) x.CardBar.Size = Vector2.new(cw, 1) x.CardBar.Color = bcol x.CardBar.Transparency = 0.2 x.CardBar.Visible = true
-                X.cardRows(x, rows, nrows, left, top + 2, 5, false)
-                if hpOn then x.hpUnder = {x = left + 4, y = top + cardH - 3, w = cw - 8} end
-
-            elseif cardStyle == "Medical" then
-                local cw = math.max(maxW + 42, 142)
-                local px = x2 + 16
-                if px + cw > vp.X - 4 then px = x1 - 16 - cw end
-                local left = math.clamp(px, 4, math.max(4, vp.X - cw - 4))
-                local cardH = total + hpSpace + 10
-                local top = math.clamp(y1, 2, math.max(2, vp.Y - cardH - 2))
-                left, top = X.placeCard(d, left, top, cw, cardH)
-                x._placed = true
-                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.05, cardT - 0.06) x.CardBg.Visible = true
-                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.5 x.CardBorder.Visible = true
-                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(3, cardH) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.1 x.CardBar.Visible = true
-                local cxm, cym = left + 13, top + 11
-                x.CTick[1].From = Vector2.new(cxm, cym - 5) x.CTick[1].To = Vector2.new(cxm, cym + 5)
-                x.CTick[2].From = Vector2.new(cxm - 5, cym) x.CTick[2].To = Vector2.new(cxm + 5, cym)
-                for i = 1, 2 do
-                    x.CTick[i].Color = C.Accent x.CTick[i].Thickness = 1.5 x.CTick[i].Transparency = 0.05 x.CTick[i].Visible = true
-                end
-                local yy = X.cardRows(x, rows, nrows, left, top + 5, 25, true)
-                if x.Div and nrows > 1 then
-                    local dy = top + 5 + rows[1][3] + 2
-                    x.Div.From = Vector2.new(left + 23, dy) x.Div.To = Vector2.new(left + cw - 10, dy)
-                    x.Div.Color = C.Accent x.Div.Transparency = 0.6 x.Div.Thickness = 1 x.Div.Visible = true
-                end
-                if hpOn then x.hpUnder = {x = left + 9, y = top + cardH - 5, w = cw - 18} end
-
-            elseif cardStyle == "Nameplate" then
-                local cw = math.max(maxW + 12, 60)
-                local cardH = total + hpSpace + 2
-                local left = math.clamp(cx - cw / 2, 4, math.max(4, vp.X - cw - 4))
-                local top = math.max(2, y1 - 5 - cardH)
-                left, top = X.placeCard(d, left, top, cw, cardH)
-                x._placed = true
-                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.min(0.92, cardT + 0.16) x.CardBg.Visible = true
-                x.CardBar.Position = Vector2.new(left + 4, top + rows[1][3] + 2) x.CardBar.Size = Vector2.new(math.max(8, cw - 8), 1) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.35 x.CardBar.Visible = true
-                x.CDot.Position = Vector2.new(left + 4, top + 6) x.CDot.Radius = 1.5 x.CDot.Color = C.Accent x.CDot.Transparency = 0.3 x.CDot.Visible = true
-                X.cardRows(x, rows, nrows, left, top + 2, 8, false)
-                if hpOn then x.hpUnder = {x = left + 5, y = top + cardH - 3, w = cw - 10} end
-
-            elseif cardStyle == "Premium" then
-                local cw = math.max(maxW + 32, 150)
-                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
-                local cardH = total + hpSpace + 12
-                local top = math.max(2, y1 - 8 - cardH)
-                left, top = X.placeCard(d, left, top, cw, cardH)
-                x._placed = true
-                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.04, cardT - 0.05) x.CardBg.Visible = true
-                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.35 x.CardBorder.Visible = true
-                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(cw, 2) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.05 x.CardBar.Visible = true
-                X.cardBrackets(x, left, top, cw, cardH, 12, C.Accent, 1.5, 0.25)
-                X.cardRows(x, rows, nrows, left, top + 6, 12, true)
-                if x.Div and nrows > 1 then
-                    local dy = top + 6 + rows[1][3] + 2
-                    x.Div.From = Vector2.new(left + 11, dy) x.Div.To = Vector2.new(left + cw - 11, dy)
-                    x.Div.Color = C.Accent x.Div.Transparency = 0.5 x.Div.Thickness = 1 x.Div.Visible = true
-                end
-                if x.Lead2 and nrows > 2 then
-                    local dy = top + cardH - hpSpace - 8
-                    x.Lead2.From = Vector2.new(left + 11, dy) x.Lead2.To = Vector2.new(left + cw - 11, dy)
-                    x.Lead2.Color = C.Border x.Lead2.Transparency = 0.55 x.Lead2.Thickness = 1 x.Lead2.Visible = true
-                end
-                for i = 1, 2 do
-                    local l = x.CTick[i]
-                    local ty = top + 8 + i * 5
-                    l.From = Vector2.new(left + cw - 9, ty) l.To = Vector2.new(left + cw - 15, ty)
-                    l.Color = C.Accent l.Transparency = 0.3 l.Thickness = 1 l.Visible = true
-                end
-                if hpOn then x.hpUnder = {x = left + 11, y = top + cardH - 4, w = cw - 22} end
-
-            elseif cardStyle == "Corner" then
-                local cw = math.max(maxW + 22, 96)
-                local cardH = total + hpSpace + 8
-                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
-                local top = math.max(2, y1 - 6 - cardH)
-                left, top = X.placeCard(d, left, top, cw, cardH)
-                x._placed = true
-                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.min(0.9, cardT + 0.14) x.CardBg.Visible = true
-                X.cardBrackets(x, left, top, cw, cardH, 14, C.Accent, 1.5, 0.1)
-                x.CardBar.Position = Vector2.new(left + cw / 2 - 8, top + cardH - 1) x.CardBar.Size = Vector2.new(16, 1) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.4 x.CardBar.Visible = true
-                X.cardRows(x, rows, nrows, left, top + 5, 10, true)
-                if hpOn then x.hpUnder = {x = left + 9, y = top + cardH - 4, w = cw - 18} end
-
-            else -- Outline (juga fallback desain baru)
-                local cw = math.max(maxW + 22, 92)
-                local cardH = total + hpSpace + 6
-                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
-                local top = math.max(2, y1 - 6 - cardH)
-                left, top = X.placeCard(d, left, top, cw, cardH)
-                x._placed = true
-                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.35 x.CardBorder.Thickness = 1 x.CardBorder.Visible = true
-                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(2, cardH) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.25 x.CardBar.Visible = true
-                X.cardRows(x, rows, nrows, left, top + 4, 10, true)
-                if hpOn then x.hpUnder = {x = left + 9, y = top + cardH - 4, w = cw - 18} end
-            end
-        end
-    elseif cfg.Name then
-        local nm = X.cut(nameText, 46)
-        local nw = X.putTxt(d.Name, nm, ts, Color3.new(1, 1, 1), cx, y1 - ts - 5)
-        if plain then
-            x.NameBg.Visible = false
-        else
-            x.NameBg.Position = Vector2.new(cx - nw / 2 - 4, y1 - ts - 6) x.NameBg.Size = Vector2.new(nw + 8, ts + 3) x.NameBg.Visible = true
-        end
-    end
-
-    -- baris bawah: jarak + kecepatan, lalu senjata
-    local below = y2 + 3
-    local function pill(bg, obj, text, size, color)
-        text = X.cut(text, 46)
-        local wb = X.putTxt(obj, text, size, color, cx, below)
-        if plain then
-            bg.Visible = false
-        else
-            bg.Position = Vector2.new(cx - wb / 2 - 4, below - 1) bg.Size = Vector2.new(wb + 8, size + 3) bg.Visible = true
-        end
-        below = below + size + 4
-    end
-    local showDist = cfg.Distance and not x.cardHasDistance and densLvl >= 1
-    d.Info.Visible = showDist
-    if showDist then
-        local txt = math.floor(dist) .. "m"
-        if cfg.Speed ~= false and densLvl >= 2 and ex.speedText then txt = txt .. "  |  " .. ex.speedText end
-        pill(x.InfoBg, d.Info, txt, ts - 1, Color3.fromRGB(215, 215, 225))
-    end
-    local wt = ex.weapon
-    if not wt and cfg.Tool and isChar then
-        local t = model:FindFirstChildOfClass("Tool")
-        wt = t and t.Name
-    end
-    -- informasi sekunder hanya muncul kalau layar tidak terlalu padat
-    local showTool = cfg.Tool and wt and densLvl >= 2 and not M.EspCompact or false
-    d.Tool.Visible = showTool
-    if showTool then
-        pill(x.ToolBg, d.Tool, wt, ts - 1, ex.weaponCol or Color3.fromRGB(255, 220, 120))
-    end
-
-    -- HEALTH BAR mengikuti jenis ESP:
-    --  Neon        -> horizontal tepat di bawah nama
-    --  Box 3D      -> menempel di rusuk tegak paling kiri box 3D (ikut skala & perspektif)
-    --  Box 2D / lainnya -> menempel di sisi kiri kotak, tinggi mengikuti kotak
-    local showHp = cfg.Health and hum
-    d.HpBg.Visible = showHp and true or false
-    d.Hp.Visible = showHp and true or false
-    d.HpText.Visible = (showHp and cfg.HealthText) and true or false
-    if showHp then
-        local pct = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-        local hcol = Color3.fromRGB(255, 40, 40):Lerp(Color3.fromRGB(60, 255, 110), pct)
-        local tx, tpos
-        if x.hpUnder then
-            local u = x.hpUnder
-            d.HpBg.Thickness = 5 d.Hp.Thickness = 3
-            d.HpBg.From = Vector2.new(u.x + 8, u.y) d.HpBg.To = Vector2.new(u.x + u.w - 8, u.y)
-            d.Hp.From = Vector2.new(u.x + 9, u.y) d.Hp.To = Vector2.new(u.x + 9 + (u.w - 18) * pct, u.y)
-            tx, tpos = tostring(math.floor(hum.Health)), Vector2.new(u.x + u.w - 8, u.y - 5)
-        else
-            local ea, eb
-            if cfg.Box3D and not cfg.Box2D and pts then
-                local bestX
-                for _, vi in ipairs({1, 2, 5, 6}) do -- 4 rusuk tegak: (bawah,atas) = (i, i+2)
-                    local pa, pb = pts[vi], pts[vi + 2]
-                    if pa and pb then
-                        local mx = (pa.X + pb.X) / 2
-                        if not bestX or mx < bestX then bestX, ea, eb = mx, pa, pb end
-                    end
-                end
-            end
-            if ea and eb then
-                if ea.Y < eb.Y then ea, eb = eb, ea end -- ea = ujung bawah layar, eb = ujung atas
-                local o = Vector2.new(-5, 0)
-                d.HpBg.Thickness = 5 d.Hp.Thickness = 3
-                d.HpBg.From = ea + o d.HpBg.To = eb + o
-                d.Hp.From = ea + o d.Hp.To = ea + o + (eb - ea) * pct
-                tx, tpos = tostring(math.floor(hum.Health)), eb + o
-            else
-                local bx = x1 - 4
-                d.HpBg.Thickness = 5 d.Hp.Thickness = 3
-                d.HpBg.From = Vector2.new(bx, y2 + 1.5) d.HpBg.To = Vector2.new(bx, y1 - 1.5)
-                d.Hp.From = Vector2.new(bx, y2) d.Hp.To = Vector2.new(bx, y2 - h * pct)
-                tx, tpos = tostring(math.floor(hum.Health)), Vector2.new(bx, y1 + h * (1 - pct))
-            end
-        end
-        d.Hp.Color = hcol
-        if cfg.HealthText and tx then
-            local _, hw = X.txtW(d.HpText, tx, ts - 3)
-            d.HpText.Color = Color3.new(1, 1, 1)
-            if x.hpUnder then d.HpText.Position = Vector2.new(tpos.X - hw, tpos.Y - 4) else d.HpText.Position = Vector2.new(tpos.X - 5 - hw, tpos.Y - 4) end
-        end
-    end
-    d.Tracer.Visible = cfg.Tracer
-    if cfg.Tracer then
-        local o = G.TracerOrigin == "Top" and Vector2.new(vp.X / 2, 0) or G.TracerOrigin == "Center" and Vector2.new(vp.X / 2, vp.Y / 2) or Vector2.new(vp.X / 2, vp.Y)
-        d.Tracer.From = o d.Tracer.To = Vector2.new(cx, y2) d.Tracer.Color = col d.Tracer.Thickness = th
-    end
-    local head = ex.head or (isChar and model:FindFirstChild("Head"))
-    d.Head.Visible = false
-    if head and cfg.HeadDot and isChar then
-        local hp, vis = Camera:WorldToViewportPoint(head.Position)
-        if vis then d.Head.Visible = true d.Head.Position = Vector2.new(hp.X, hp.Y) d.Head.Radius = math.max(2, h / 12) d.Head.Color = col d.Head.Thickness = th end
-    end
-    -- garis arah pandang
-    x.Look.Visible = false
-    if head and cfg.Look and ex.look and dist < 220 then
-        local a, va = Camera:WorldToViewportPoint(head.Position)
-        local b, vb = Camera:WorldToViewportPoint(head.Position + head.CFrame.LookVector * 7)
-        if va and vb then x.Look.From = Vector2.new(a.X, a.Y) x.Look.To = Vector2.new(b.X, b.Y) x.Look.Color = bcol x.Look.Thickness = 1.5 x.Look.Visible = true end
-    end
-    if cfg.Skeleton and isChar then
-        d.skelOn = true
-        local bones = model:FindFirstChild("UpperTorso") and R15 or R6
-        for i, line in ipairs(d.Skel) do
-            local show = false
-            local pr = bones[i]
-            if pr then
-                local a, b = model:FindFirstChild(pr[1]), model:FindFirstChild(pr[2])
-                if a and b then
-                    local pa, va = Camera:WorldToViewportPoint(a.Position)
-                    local pb, vb = Camera:WorldToViewportPoint(b.Position)
-                    if va and vb then line.From = Vector2.new(pa.X, pa.Y) line.To = Vector2.new(pb.X, pb.Y) line.Color = bcol line.Thickness = 1 show = true end
-                end
-            end
-            line.Visible = show
-        end
-    elseif d.skelOn then
-        for _, l in ipairs(d.Skel) do l.Visible = false end
-        d.skelOn = false
-    end
-    -- gaya HOLO: pemindai bergerak di dalam kotak, penunjuk segitiga ke kartu, titik tengah, dan tanda skala di sisi kanan
-    if cfg.Holo then
-        x.Scan.Visible = false
-        x.Tri.Visible = false
-        x.Dot.Position = Vector2.new(cx, (y1 + y2) / 2) x.Dot.Color = bcol x.Dot.Radius = math.clamp(h / 40, 1.5, 3) x.Dot.Visible = true
-        for i, l in ipairs(x.Tick) do
-            if i <= 4 then
-                local ty = y1 + h * (i / 5)
-                l.From = Vector2.new(x2 + 1, ty) l.To = Vector2.new(x2 + (i % 2 == 0 and 7 or 4), ty) l.Color = bcol l.Thickness = 1 l.Visible = true
-            else l.Visible = false end
-        end
-    else
-        x.Scan.Visible = false x.Tri.Visible = false x.Dot.Visible = false
-        for _, l in ipairs(x.Tick) do l.Visible = false end
-    end
-    local chamCol = ex.cham or (cfg.Chams and col) or nil
-    d.Cham.Enabled = chamCol ~= nil
-    if chamCol then
-        d.Cham.Adornee = model d.Cham.FillColor = chamCol d.Cham.OutlineColor = Color3.new(1, 1, 1)
-        d.Cham.FillTransparency = ex.cham and (0.55 - 0.3 * pulse) or 0.5
-    end
+    local l = g[1]
+    if g.fresh then l.Thickness = 1 l.Transparency = 0.7 setZ(l, 1) g.fresh = false end
+    l.From = V2(bx, by)
+    l.To = V2(ax, ay)
+    l.Color = col
+    gvis(g, true)
 end
 
+--// ----- tulis kartu desain generik (12 desain data-driven)
+local CARD_NAMES = {"cbg", "cbd", "cbr", "ctx", "cdv", "cl2", "cbk", "ctk", "csc", "cdt", "hdr", "dia"}
+local function bracketPts(g, left, top, w, h, len, col, thick, tr)
+    local r, b = left + w, top + h
+    for i = 1, 8 do
+        local l = g[i]
+        local fx, fy, tx, ty
+        if i == 1 then fx, fy, tx, ty = left, top, left + len, top
+        elseif i == 2 then fx, fy, tx, ty = left, top, left, top + len
+        elseif i == 3 then fx, fy, tx, ty = r, top, r - len, top
+        elseif i == 4 then fx, fy, tx, ty = r, top, r, top + len
+        elseif i == 5 then fx, fy, tx, ty = left, b, left + len, b
+        elseif i == 6 then fx, fy, tx, ty = left, b, left, b - len
+        elseif i == 7 then fx, fy, tx, ty = r, b, r - len, b
+        else fx, fy, tx, ty = r, b, r, b - len end
+        l.From = V2(fx, fy) l.To = V2(tx, ty) l.Color = col l.Thickness = thick l.Transparency = tr
+    end
+end
+local function tick(l, fx, fy, tx, ty, col, tr, th)
+    l.From = V2(fx, fy) l.To = V2(tx, ty) l.Color = col l.Transparency = tr l.Thickness = th
+end
+
+function E.cardGeneric(rec, cm, spec, x1, y1, x2, y2, cx, bcol, bkey, cardT, hpOn)
+    local vpX, vpY = E.vpX, E.vpY
+    local n, total, t, c, z = cm.n, cm.total, cm.t, cm.c, cm.z
+    local hpSpace = hpOn and 5 or 0
+    local cw = max(cm.maxW + spec.wp, spec.wmin)
+    local cardH = spec.hxHp and (total + (hpOn and spec.hxHp or spec.hx)) or (total + hpSpace + spec.hx)
+    local anc, left, top = spec.anc, nil, nil
+    local maxL = max(4, vpX - cw - 4)
+    if anc == "L" then left = clamp(x1, 4, maxL)
+    elseif anc == "C" then left = clamp(cx - cw / 2, 4, maxL)
+    else
+        local px = x2 + spec.sg
+        if px + cw > vpX - 4 then px = x1 - spec.sg - cw end
+        left = clamp(px, 4, maxL)
+    end
+    if anc == "S" then top = clamp(y1, 2, max(2, vpY - cardH - 2))
+    elseif spec.tt then top = max(2, y1 - spec.gy - total)
+    else top = max(2, y1 - spec.gy - cardH) end
+    left, top = E.place(rec, left, top, cw, cardH)
+    left, top = floor(left + 0.5), floor(top + 0.5)
+    rec.cardL, rec.cardT, rec.cardW, rec.cardH = left, top, cw, cardH
+    rec.hpU = hpOn
+    if hpOn then local hp = spec.hp rec.hux, rec.huy, rec.huw = left + hp[1], top + cardH - hp[2], cw - hp[3] end
+
+    E.fresh = false
+    local s = rec.s
+    local bgm, bd, br = spec.bg, spec.bd, spec.br
+    local gbg = want(rec, "cbg", 1, bgm[1] ~= 0)
+    local gbd = want(rec, "cbd", 1, bd ~= nil)
+    local gbr = want(rec, "cbr", 1, br ~= nil)
+    local gtx = want(rec, "ctx", n, true)
+    local gdv = want(rec, "cdv", 1, spec.dv ~= nil and n > 1)
+    local gl2 = want(rec, "cl2", 1, spec.l2 == true and n > 2)
+    local gbk = want(rec, "cbk", 8, spec.bk ~= nil)
+    local tk = spec.tk
+    local gtk = want(rec, "ctk", (tk == "cyber" and 4) or (tk == "tact" or tk == "glass") and 3 or 2, tk ~= nil)
+    local gsc = want(rec, "csc", 1, spec.scan ~= nil)
+    local gdt = want(rec, "cdt", 1, spec.dot ~= nil)
+    if not gtx or (bgm[1] ~= 0 and not gbg) then rec.cardKey = nil return false end
+    local complete = (not bd or gbd) and (not br or gbr) and (not spec.dv or n <= 1 or gdv) and (not spec.bk or gbk)
+        and (not tk or gtk) and (not spec.scan or gsc) and (not spec.dot or gdt) and (not (spec.l2 and n > 2) or gl2)
+
+    local key = E.mix(E.mix(E.sig4(left, top, floor(cw), floor(cardH)), bkey), cm.ver)
+    if not E.fresh and rec.cardKey == key then return true end
+    rec.cardKey = complete and key or nil
+    local acc = C.Accent
+    if gbg then
+        local mode, lim, add = bgm[1], bgm[2], bgm[3]
+        local tr = cardT + add
+        if mode == 2 then tr = min(lim, tr) elseif mode == 3 then tr = max(lim, tr) end
+        local o = gbg[1]
+        o.Filled = true o.Color = E.cardC o.Transparency = tr o.Position = V2(left, top) o.Size = V2(cw, cardH) setZ(o, 2) o.Visible = true
+    end
+    if gbd then
+        local o = gbd[1]
+        o.Filled = false o.Thickness = 1 o.Color = bd[1] == "A" and acc or C.Border o.Transparency = bd[2]
+        o.Position = V2(left, top) o.Size = V2(cw, cardH) setZ(o, 3) o.Visible = true
+    end
+    if gbr then
+        local o, kd = gbr[1], br[1]
+        local bx, by, bw, bh = left, top, 3, cardH
+        if kd == "T2" then bw, bh = cw, 2
+        elseif kd == "T2i" then bx, bw, bh = left + 1, cw - 2, 2
+        elseif kd == "B1" then by, bw, bh = top + cardH - 1, cw, 1
+        elseif kd == "L2" then bw = 2
+        elseif kd == "CB" then bx, by, bw, bh = left + cw / 2 - 8, top + cardH - 1, 16, 1
+        elseif kd == "NP" then bx, by, bw, bh = left + 4, top + z[1] + 2, max(8, cw - 8), 1 end
+        o.Filled = true o.Color = br[2] == "B" and bcol or acc o.Transparency = br[3]
+        o.Position = V2(bx, by) o.Size = V2(bw, bh) setZ(o, 3) o.Visible = true
+    end
+    if gtx.ver ~= cm.ver or gtx.fresh then
+        gtx.ver = cm.ver
+        for i = 1, n do
+            local o = gtx[i]
+            o.Text = t[i] o.Size = z[i] o.Color = c[i] setZ(o, 4)
+        end
+    end
+    do
+        local yy, pad = top + spec.rs, left + spec.pad
+        for i = 1, n do
+            local o = gtx[i]
+            o.Position = V2(pad, yy)
+            o.Visible = true
+            yy = yy + z[i] + 1
+            if spec.gap and i == 1 and n > 1 then yy = yy + 3 end
+        end
+    end
+    if gdv then
+        local dv, o = spec.dv, gdv[1]
+        local y = top + spec.rs + z[1] + 2
+        o.From = V2(left + dv[1], y) o.To = V2(left + cw - dv[2], y) o.Color = acc o.Transparency = dv[3] o.Thickness = 1 setZ(o, 4) o.Visible = true
+    end
+    if gl2 then
+        local o, y = gl2[1], top + cardH - hpSpace - 8
+        o.From = V2(left + 11, y) o.To = V2(left + cw - 11, y) o.Color = C.Border o.Transparency = 0.55 o.Thickness = 1 o.Visible = true
+    end
+    if gbk then
+        local bk = spec.bk
+        bracketPts(gbk, left, top, cw, cardH, bk[1], acc, bk[2], bk[3])
+        gvis(gbk, true)
+    end
+    if gtk then
+        if tk == "glass" then
+            for i = 1, 3 do tick(gtk[i], left + cw - 10 - i * 3, top + 3, left + cw - 8 - i * 3, top + 3, acc, 0.45, 1) end
+        elseif tk == "tact" then
+            for i = 1, 3 do
+                local ty = top + 7 + (cardH - 16) * (i / 4)
+                tick(gtk[i], left + cw - 7, ty, left + cw - (i % 2 == 0 and 3 or 4), ty, acc, 0.55, 1)
+            end
+        elseif tk == "cyber" then
+            for i = 1, 4 do
+                local ty = top + 8 + i * 4
+                tick(gtk[i], left + cw - 6, ty, left + cw - (i % 2 == 0 and 8 or 10), ty, acc, 0.35, 1)
+            end
+        elseif tk == "med" then
+            local cxm, cym = left + 13, top + 11
+            tick(gtk[1], cxm, cym - 5, cxm, cym + 5, acc, 0.05, 1.5)
+            tick(gtk[2], cxm - 5, cym, cxm + 5, cym, acc, 0.05, 1.5)
+        else -- prem
+            for i = 1, 2 do
+                local ty = top + 8 + i * 5
+                tick(gtk[i], left + cw - 9, ty, left + cw - 15, ty, acc, 0.3, 1)
+            end
+        end
+        gvis(gtk, true)
+    end
+    if gsc then
+        local o, y = gsc[1], top + cardH * spec.scan[1]
+        o.From = V2(left + 6, y) o.To = V2(left + cw - 6, y) o.Color = acc o.Transparency = spec.scan[2] o.Thickness = 1 o.Visible = true
+    end
+    if gdt then
+        local d, o = spec.dot, gdt[1]
+        o.Filled = true o.NumSides = 10 o.Position = V2(left + d[1], top + d[2]) o.Radius = d[3] o.Color = acc o.Transparency = d[4] o.Visible = true
+    end
+    for i = 1, #CARD_NAMES do local g = s[CARD_NAMES[i]] if g then g.fresh = false end end
+    return true
+end
+
+--// ----- HOLO: panel di samping kotak + garis penghubung + strip aksen
+function E.cardHolo(rec, cm, x1, y1, x2, y2, bcol, bkey, cardT, hpOn)
+    local vpX, vpY = E.vpX, E.vpY
+    local n, total, t, c, z = cm.n, cm.total, cm.t, cm.c, cm.z
+    local cw = max(cm.maxW + 22, 116)
+    local px, side = x2 + 18, 1
+    if px + cw > vpX - 4 then px, side = x1 - 18 - cw, -1 end
+    local top = clamp(y1, 2, max(2, vpY - total - 6))
+    px, top = E.place(rec, px, top, cw, total + 4)
+    px, top = floor(px + 0.5), floor(top + 0.5)
+    rec.hpU = false
+    local hh = total + 4
+    do -- tinggi akhir panel (sama dgn perhitungan lama: tambahan pemisah 3px)
+        local yy = top + 5
+        for i = 1, n do yy = yy + z[i] + 1 if i == 1 and n > 1 then yy = yy + 3 end end
+        hh = yy - top + 2
+    end
+    rec.cardL, rec.cardT, rec.cardW, rec.cardH = px, top, cw, hh
+    E.fresh = false
+    local gbg, gbd, gbr = want(rec, "cbg", 1, true), want(rec, "cbd", 1, true), want(rec, "cbr", 1, true)
+    local gtx, gdv, gld = want(rec, "ctx", n, true), want(rec, "cdv", 1, n > 1), want(rec, "cld", 1, true)
+    if not (gbg and gbd and gbr and gtx and gld) then rec.cardKey = nil return false end
+    local key = E.mix(E.mix(E.sig4(px, top, floor(cw), floor(hh)), bkey), E.mix(cm.ver, floor(clamp(y1 + 10, top + 2, top + total))))
+    if not E.fresh and rec.cardKey == key then return true end
+    rec.cardKey = key
+    local acc = C.Accent
+    local o = gbg[1]
+    o.Filled = true o.Color = E.cardC o.Transparency = cardT o.Position = V2(px, top) o.Size = V2(cw, hh) setZ(o, 2) o.Visible = true
+    o = gbd[1]
+    o.Filled = false o.Thickness = 1 o.Color = bcol o.Transparency = 0.85 o.Position = V2(px, top) o.Size = V2(cw, hh) setZ(o, 3) o.Visible = true
+    o = gbr[1]
+    o.Filled = true o.Color = bcol o.Transparency = 1 o.Position = V2(px, top) o.Size = V2(cw, 2) setZ(o, 3) o.Visible = true
+    local ly = clamp(y1 + 10, top + 2, top + total)
+    o = gld[1]
+    o.From = V2(side == 1 and x2 or x1, ly) o.To = V2(side == 1 and px or px + cw, ly) o.Color = bcol o.Transparency = 0.8 o.Thickness = 1 setZ(o, 1) o.Visible = true
+    if gtx.ver ~= cm.ver or gtx.fresh then
+        gtx.ver = cm.ver
+        for i = 1, n do o = gtx[i] o.Text = t[i] o.Size = z[i] o.Color = c[i] setZ(o, 4) end
+    end
+    local yy = top + 5
+    for i = 1, n do
+        gtx[i].Position = V2(px + 9, yy) gtx[i].Visible = true
+        yy = yy + z[i] + 1
+        if i == 1 and n > 1 then
+            if gdv then
+                o = gdv[1]
+                o.From = V2(px + 8, yy + 1) o.To = V2(px + cw - 6, yy + 1) o.Color = acc o.Transparency = 0.7 o.Thickness = 1 setZ(o, 4) o.Visible = true
+            end
+            yy = yy + 3
+        end
+    end
+    for _, nm in ipairs(CARD_NAMES) do local g = rec.s[nm] if g then g.fresh = false end end
+    rec.s.cld.fresh = false
+    return true
+end
+
+--// ----- NEON: callout diagonal + chip nama miring
+function E.cardNeon(rec, cm, x1, y1, x2, y2, bcol, bkey, cardT, hpOn)
+    if E.noQuad then return false end
+    local vpX = E.vpX
+    local n, total, t, c, z = cm.n, cm.total, cm.t, cm.c, cm.z
+    local nameW = cm.wt[1] or 40
+    local hh = z[1] + 5
+    local maxW = cm.maxW
+    local tagW = max(maxW + 16, nameW + 30)
+    local dirx, ax = 1, x2
+    if x2 + 18 + tagW > vpX - 4 then dirx, ax = -1, x1 end
+    local ly = max(hh + 6, y1 - 16)
+    local sx = ax + dirx * 18
+    local ex2 = sx + dirx * tagW
+    local left = min(sx, ex2)
+    local hpH = hpOn and 9 or 0
+    local nl, nly = E.place(rec, left, ly, tagW, total + hpH + 4)
+    nl, nly = floor(nl + 0.5), floor(nly + 0.5)
+    local ox, oy = nl - left, nly - ly
+    left, ly = nl, nly
+    sx, ex2 = sx + ox, ex2 + ox
+    rec.cardL, rec.cardT, rec.cardW, rec.cardH = left, ly, tagW, total + hpH + 4
+    if hpH > 0 then rec.hpU, rec.hux, rec.huy, rec.huw = true, left, ly + 5, tagW else rec.hpU = false end
+    E.fresh = false
+    local gl, gl2 = want(rec, "cld", 1, true), want(rec, "cl2", 1, true)
+    local ghd, gdi = want(rec, "hdr", 1, true), want(rec, "dia", 1, true)
+    local gtx = want(rec, "ctx", n, true)
+    local gbg, gbr = want(rec, "cbg", 1, n > 1), want(rec, "cbr", 1, n > 1)
+    if not (gl and gl2 and ghd and gdi and gtx) then rec.cardKey = nil return false end
+    local key = E.mix(E.mix(E.sig4(left, ly, floor(tagW), floor(ax)), bkey), E.mix(cm.ver, floor(y1) * 3 + dirx))
+    if not E.fresh and rec.cardKey == key then return true end
+    rec.cardKey = key
+    local o = gl[1]
+    o.From = V2(ax, y1) o.To = V2(sx, ly) o.Color = bcol o.Transparency = 0.95 o.Thickness = 1.5 setZ(o, 1) o.Visible = true
+    o = gl2[1]
+    o.From = V2(sx, ly) o.To = V2(ex2, ly) o.Color = bcol o.Transparency = 0.95 o.Thickness = 1.5 setZ(o, 1) o.Visible = true
+    local cwid = nameW + 18
+    local chipL = dirx == 1 and sx or (sx - cwid)
+    o = ghd[1]
+    o.Filled = true
+    o.PointA = V2(chipL, ly - hh) o.PointB = V2(chipL + cwid, ly - hh) o.PointC = V2(chipL + cwid, ly - 1) o.PointD = V2(chipL, ly - 1)
+    o.Color = bcol o.Transparency = 1 setZ(o, 3) o.Visible = true
+    o = gdi[1]
+    o.Filled = true
+    o.PointA = V2(ax, y1 - 4) o.PointB = V2(ax + 4, y1) o.PointC = V2(ax, y1 + 4) o.PointD = V2(ax - 4, y1)
+    o.Color = bcol o.Transparency = 1 setZ(o, 3) o.Visible = true
+    if gtx.ver ~= cm.ver or gtx.fresh then
+        gtx.ver = cm.ver
+        for i = 1, n do o = gtx[i] o.Text = t[i] o.Size = z[i] o.Color = (i == 1) and DARK or c[i] setZ(o, 4) end
+    end
+    gtx[1].Position = V2(chipL + 9, ly - hh + 2) gtx[1].Visible = true
+    if n > 1 and gbg and gbr then
+        local bodyH = total - 4 - z[1] - 1 + 4 + hpH
+        o = gbg[1]
+        o.Filled = true o.Color = E.cardC o.Transparency = cardT o.Position = V2(left, ly + 2) o.Size = V2(tagW, bodyH) setZ(o, 2) o.Visible = true
+        o = gbr[1]
+        o.Filled = true o.Color = bcol o.Transparency = 1 o.Position = V2(dirx == 1 and left or (left + tagW - 2), ly + 2) o.Size = V2(2, bodyH) setZ(o, 3) o.Visible = true
+        local yy = ly + 5 + hpH
+        for i = 2, n do gtx[i].Position = V2(left + 9, yy) gtx[i].Visible = true yy = yy + z[i] + 1 end
+    end
+    for _, nm in ipairs(CARD_NAMES) do local g = rec.s[nm] if g then g.fresh = false end end
+    rec.s.cld.fresh = false
+    return true
+end
+
+--// ----- tulang karakter: 15 titik diproyeksikan sekali per frame (bukan 28 FindFirstChild + 28 proyeksi)
+function E.buildBones(rec, model)
+    local bones = model:FindFirstChild("UpperTorso") and R15 or R6
+    local parts, bi, nameIdx, np = {}, {}, {}, 0
+    for i = 1, #bones do
+        local pr = bones[i]
+        local a, b = pr[1], pr[2]
+        if not nameIdx[a] then np = np + 1 nameIdx[a] = np parts[np] = model:FindFirstChild(a) or false end
+        if not nameIdx[b] then np = np + 1 nameIdx[b] = np parts[np] = model:FindFirstChild(b) or false end
+        bi[#bi + 1] = nameIdx[a]
+        bi[#bi + 1] = nameIdx[b]
+    end
+    rec.parts, rec.bi, rec.nParts, rec.boneModel, rec.boneT = parts, bi, np, model, E.now
+end
+local SKX, SKY, SKV = {}, {}, {}
+local function drawSkeleton(rec, bcol, bkey)
+    local g = want(rec, "sk", 14, true)
+    if not g then return end
+    local parts, bi, np = rec.parts, rec.bi, rec.nParts
+    if not parts then gvis(g, false) return end
+    local cam = Camera
+    local sg = 0
+    for j = 1, np do
+        local part = parts[j]
+        if part then
+            local p, vis = cam:WorldToViewportPoint(part.Position)
+            SKX[j], SKY[j], SKV[j] = p.X, p.Y, vis
+            sg = E.mix(sg, vis and (floor(p.X) * 4099 + floor(p.Y)) or 5)
+        else
+            SKV[j] = false
+        end
+    end
+    sg = E.mix(sg, bkey)
+    if not g.fresh and g.sig == sg then return end
+    g.sig = sg
+    g.fresh = false
+    for i = 1, 14 do
+        local l = g[i]
+        local a, b = bi[i * 2 - 1], bi[i * 2]
+        if a and b and SKV[a] and SKV[b] then
+            l.From = V2(SKX[a], SKY[a]) l.To = V2(SKX[b], SKY[b]) l.Color = bcol l.Thickness = 1 l.Visible = true
+        else
+            l.Visible = false
+        end
+    end
+    g.vis = true
+end
+
+--// ----- pill teks di bawah kotak (jarak / senjata), dipakai bila info tidak ada di dalam kartu
+local function pill(rec, nT, nB, text, size, color, cx, below, plain, vmver, force)
+    local gT = rec.s[nT]
+    local gB = rec.s[nB]
+    if not gT then return below end
+    local o = gT[1]
+    if gT.fresh or force or gT.ver ~= vmver then
+        gT.ver = vmver
+        gT.fresh = false
+        local wb, wt = E.measure(rec, nT, text, size)
+        gT.wb, gT.wt = wb, wt
+        o.Text = text o.Size = size o.Color = color setZ(o, 4)
+    end
+    o.Position = V2(cx - gT.wt / 2, below)
+    o.Visible = true
+    gT.vis = true
+    if gB then
+        local b = gB[1]
+        if gB.fresh then
+            b.Filled = true b.Color = E.cardC b.Transparency = min(0.95, E.cardT + 0.06) setZ(b, 2)
+            gB.fresh = false
+        end
+        b.Position = V2(cx - gT.wb / 2 - 4, below - 1)
+        b.Size = V2(gT.wb + 8, size + 3)
+        b.Visible = true
+    end
+    return below + size + 4
+end
+
+local CARD_REL = {"cbg", "cbd", "cbr", "ctx", "cdv", "cl2", "cbk", "ctk", "csc", "cdt", "hdr", "dia", "cld"}
+
+--// ================= RENDER SATU ENTITY =================
+--// rank = urutan jarak (1 = terdekat); entity di luar E.fullCards otomatis memakai label ringan (bukan kartu penuh)
+function E.renderRec(rec, rank)
+    local vm, cfg = rec.vm, rec.cfg
+    local cf, size = E.geom(rec)
+    if not cf then return false end
+    local now, q = E.now, E.quality
+    local pos = cf.Position
+    local px0, py0, pz0 = pos.X, pos.Y, pos.Z
+    if not (px0 == px0 and py0 == py0 and pz0 == pz0) then return false end
+    rec.px, rec.py, rec.pz = px0, py0, pz0
+    local dist = (E.camPos - pos).Magnitude
+    local isChar = rec.isChar
+    local thr = vm.threat or 0
+    local pulse = 0
+    if cfg.Pulse ~= false and thr > 0 then pulse = 0.5 + 0.5 * math.sin(now * (thr >= 2 and 14 or 7)) end
+
+    --// 1) proyeksi
+    local x1, y1, x2, y2, have8
+    if cfg.Box3D or not isChar or (cfg.Corner and not cfg.Box2D and dist < 140 and q >= 2) then
+        x1, y1, x2, y2 = E.project8(cf, size)
+        have8 = x1 ~= nil
+        if have8 and cfg.Box2D and isChar then
+            local a, b, c, d = E.projectUpright(pos, size.Y / 2)
+            if a then x1, y1, x2, y2 = a, b, c, d end
+        end
+    else
+        x1, y1, x2, y2 = E.projectUpright(pos, size.Y / 2)
+    end
+    local vpX, vpY = E.vpX, E.vpY
+    if not x1 or not (x1 == x1 and y1 == y1 and x2 == x2 and y2 == y2) or x2 < 0 or x1 > vpX or y2 < 0 or y1 > vpY then
+        --// offscreen: badan dilepas, panah (kalau ancaman) saja yang digambar
+        local wantArrow = cfg.Arrow ~= false and vm.arrow and dist <= G.ArrowRange
+        if rec.hasSlot and not rec.arrowOnly then E.relAll(rec) end
+        if wantArrow and E.arrow(rec, pos, vm.cham or E.rainbow or vm.col, dist, pulse) then
+            rec.shown, rec.arrowOnly = true, true
+            return true
+        end
+        if rec.hasSlot then E.relAll(rec) end
+        return false
+    end
+    if rec.arrowOnly then E.relGrp(rec.s, "ar") E.relGrp(rec.s, "arT") rec.arrowOnly = false end
+    x1, y1, x2, y2 = floor(x1 + 0.5), floor(y1 + 0.5), floor(x2 + 0.5), floor(y2 + 0.5)
+    local w, h = x2 - x1, y2 - y1
+    if w > 20000 or h > 20000 then return false end
+    rec.shown = true
+    local cx = (x1 + x2) / 2
+    local ts = G.TextSize
+    local th = G.Thickness + (dist < 45 and 1 or 0)
+    local col = E.rainbow or vm.col
+    local bcol = pulse > 0 and col:Lerp(WHITE, pulse * 0.55) or col
+    local bkey = pk(bcol)
+    local thk = floor(th * 4)
+    local s = rec.s
+
+    --// 2) kotak: Box3D / Box2D / Corner / Fill  (masing-masing independen)
+    local g3 = want(rec, "b3", 12, (cfg.Box3D and have8) and true or false)
+    if g3 then
+        local px, py, pv = E.px, E.py, E.pv
+        local sg = 0
+        for i = 1, 8 do sg = E.mix(sg, pv[i] and (floor(px[i]) * 4099 + floor(py[i])) or 7) end
+        local k = E.mix(sg, E.mix(bkey, thk))
+        if g3.fresh or g3.sig ~= k then
+            g3.sig, g3.fresh, g3.vis = k, false, true
+            local EA = X.EDGE_ALPHA
+            for i = 1, 12 do
+                local e = EDGES[i]
+                local a, b = e[1], e[2]
+                local l = g3[i]
+                if pv[a] and pv[b] then
+                    l.From = V2(px[a], py[a]) l.To = V2(px[b], py[b]) l.Color = bcol l.Thickness = th l.Transparency = EA[i] l.Visible = true
+                else
+                    l.Visible = false
+                end
+            end
+        end
+    end
+    local gb2 = want(rec, "b2", 2, cfg.Box2D and true or false)
+    if gb2 then
+        local outOn = cfg.Outline ~= false
+        local k = E.mix(E.sig4(x1, y1, w, h), E.mix(bkey, thk * 2 + (outOn and 1 or 0)))
+        if gb2.fresh or gb2.sig ~= k then
+            local ob, bx = gb2[1], gb2[2]
+            if gb2.fresh then
+                ob.Filled = false ob.Color = BLACK setZ(ob, 1)
+                bx.Filled = false bx.Transparency = 1 setZ(bx, 2)
+                gb2.fresh = false
+            end
+            gb2.sig, gb2.vis = k, true
+            ob.Position = V2(x1, y1) ob.Size = V2(w, h) ob.Thickness = th + 2 ob.Visible = outOn
+            bx.Position = V2(x1, y1) bx.Size = V2(w, h) bx.Color = bcol bx.Thickness = th bx.Visible = true
+        end
+    end
+    local gco = want(rec, "cor", 8, (cfg.Corner and not cfg.Box2D) and true or false)
+    if gco then
+        local k = E.mix(E.sig4(x1, y1, w, h), E.mix(bkey, thk + (cfg.Holo and 1 or 0)))
+        if gco.fresh or gco.sig ~= k then
+            gco.sig, gco.fresh, gco.vis = k, false, true
+            local cl = cfg.Holo and clamp(min(w, h) * 0.2, 4, 22) or clamp(min(w, h) * 0.28, 4, 32)
+            bracketPts(gco, x1, y1, w, h, cl, bcol, th + 0.5, 1)
+            for i = 1, 8 do gco[i].Visible = true end
+        end
+    end
+    local fillOn = cfg.Fill or (pulse > 0 and thr >= 2)
+    local gf = want(rec, "fill", 1, fillOn and true or false)
+    if gf then
+        local k = E.mix(E.sig4(x1, y1, w, h), E.mix(pk(col), floor(pulse * 100)))
+        if gf.fresh or gf.sig ~= k then
+            gf.sig, gf.fresh, gf.vis = k, false, true
+            local o = gf[1]
+            o.Filled = true o.Position = V2(x1, y1) o.Size = V2(w, h) o.Color = col
+            o.Transparency = cfg.Fill and (cfg.FillAlpha or 0.25) or (0.08 + 0.22 * pulse)
+            o.Visible = true
+        end
+    end
+
+    --// 3) kartu / label nama
+    local cardStyle = cfg.CardStyle or cfg.Style or "Modern"
+    if not X.CARD_STYLE_SET[cardStyle] then cardStyle = "Modern" end
+    local plain = cfg.Plain and true or false
+    if plain then cardStyle = "Biasa" end
+    local useCard = (cfg.Name and vm.name and cfg.Card and not plain and cardStyle ~= "Biasa" and rank <= E.fullCards) and true or false
+    if useCard and cardStyle == "Neon" and E.noQuad then cardStyle = "Modern" end
+    local styleKey = useCard and cardStyle or false
+    if rec.cardStyle ~= styleKey then
+        for i = 1, #CARD_REL do if s[CARD_REL[i]] then E.relGrp(s, CARD_REL[i]) end end
+        for _, nm in ipairs({"nmT", "nmB"}) do if s[nm] then E.relGrp(s, nm) end end
+        rec.cardStyle, rec.cardKey, rec.cmSig = styleKey, nil, nil
+    end
+
+    --// density & prioritas informasi (Name > Health > Distance > status tambahan)
+    local mode = M.EspMode or "Balanced"
+    local dens = 3
+    if M.EspDetail ~= false then
+        if dist > 230 then dens = 1 elseif dist > 115 then dens = 2 end
+    end
+    if mode == "Minimal" then dens = min(dens, 1) elseif mode == "Balanced" then dens = min(dens, 2) end
+    if M.EspCompact then dens = min(dens, 1) end
+    if M.EspSmart ~= false then
+        local loadNow = E.loadPrev
+        local cap = max(3, floor((tonumber(M.EspDensity) or 65) * 0.30))
+        if loadNow > cap then dens = 1 elseif loadNow > cap * 0.65 then dens = min(dens, 2) end
+        local maxCards = tonumber(M.EspMaxCards) or 0
+        if maxCards > 0 and loadNow > maxCards then dens = 1 end
+    end
+    if q <= 1 then dens = min(dens, 2) end
+    if q <= 0 then dens = 1 end
+
+    local hpOn = (cfg.Health and vm.hum) and true or false
+    local hasDist, placed = false, false
+    rec.hpU = false
+    local cm
+    if useCard then
+        E.st.cards = E.st.cards + 1
+        local cmSig = E.mix(E.mix(E.mix(vm.ver, dens), E.mix(E.cardSig, styleKey == "Medical" and E.accSig or 0)), floor(dist / 3))
+        if rec.cmSig ~= cmSig then
+            rec.cmSig = cmSig
+            cm = E.cardModel(rec, vm, cfg, dens, cardStyle, dist)
+            E.cmVer = E.cmVer + 1
+            cm.ver = E.cmVer
+        else
+            cm = rec.cm
+        end
+        hasDist = cm.hasDist
+        local ok
+        if cardStyle == "Holo" then ok = E.cardHolo(rec, cm, x1, y1, x2, y2, bcol, bkey, E.cardT, hpOn)
+        elseif cardStyle == "Neon" then ok = E.cardNeon(rec, cm, x1, y1, x2, y2, bcol, bkey, E.cardT, hpOn)
+        else ok = E.cardGeneric(rec, cm, CS[cardStyle] or CS.Modern, x1, y1, x2, y2, cx, bcol, bkey, E.cardT, hpOn) end
+        placed = ok and cardStyle ~= "Holo" and cardStyle ~= "Neon"
+    elseif cfg.Name then
+        local gT = want(rec, "nmT", 1, true)
+        local gB = want(rec, "nmB", 1, not plain)
+        if gT then
+            local o = gT[1]
+            if gT.fresh or gT.ver ~= vm.ver or gT.ts ~= ts then
+                gT.ver, gT.ts, gT.fresh = vm.ver, ts, false
+                local txt = X.clean(X.cut(vm.flat or vm.name or "?", 46))
+                local wb, wt = E.measure(rec, "nm", txt, ts)
+                gT.wb, gT.wt = wb, wt
+                o.Text = txt o.Size = ts o.Color = WHITE setZ(o, 4)
+                gT.sig = nil
+            end
+            local nw = gT.wb
+            local bl, bt, bw, bh = cx - nw / 2 - 4, y1 - ts - 6, nw + 8, ts + 3
+            local nl, nt = bl, bt
+            if X.B.name ~= false then nl, nt = E.place(rec, bl, bt, bw, bh) end
+            nl, nt = floor(nl + 0.5), floor(nt + 0.5)
+            local k = E.mix(E.sig4(nl, nt, floor(bw), floor(cx)), plain and 1 or 2)
+            if gT.sig ~= k then
+                gT.sig = k
+                o.Position = V2(cx - gT.wt / 2 + (nl - bl), y1 - ts - 5 + (nt - bt))
+                o.Visible = true
+                if gB then
+                    local b = gB[1]
+                    b.Filled = true b.Color = E.cardC b.Transparency = min(0.95, E.cardT + 0.06) setZ(b, 2)
+                    b.Position = V2(nl, nt) b.Size = V2(bw, bh) b.Visible = true
+                    gB.fresh = false
+                end
+            end
+            rec.cardL, rec.cardT, rec.cardW, rec.cardH = nl, nt, bw, bh
+            placed = true
+        end
+    else
+        if s.nmT then E.relGrp(s, "nmT") end
+        if s.nmB then E.relGrp(s, "nmB") end
+    end
+    --// garis penghubung (independen: cfg.Connect)
+    if placed and cfg.Connect ~= false and X.B.place ~= false and X.B.conn ~= false and q >= 1 then
+        E.connect(rec, rec.cardL, rec.cardT, rec.cardW, rec.cardH, x1, y1, x2, y2, bcol)
+    elseif cardStyle ~= "Holo" and cardStyle ~= "Neon" or not useCard then
+        if s.cld then E.relGrp(s, "cld") end
+    end
+
+    --// 4) pill di bawah kotak: jarak + senjata
+    local below = y2 + 3
+    local showDist = cfg.Distance and not hasDist and dens >= 1
+    local gI = want(rec, "ifT", 1, showDist and true or false)
+    want(rec, "ifB", 1, (showDist and not plain) and true or false)
+    if gI then
+        local dk = floor(dist)
+        local force = false
+        if gI.fresh or gI.dk ~= dk and now - (gI.tt or 0) > 0.15 then
+            gI.dk, gI.tt, force = dk, now, true
+            local txt = dk .. "m"
+            if cfg.Speed ~= false and dens >= 2 and vm.speedText then txt = txt .. "  |  " .. vm.speedText end
+            gI.txt = txt
+        end
+        below = pill(rec, "ifT", "ifB", gI.txt or "", ts - 1, INFO_COL, cx, below, plain, vm.ver, force)
+    end
+    local wt = vm.weapon
+    local showTool = (cfg.Tool and wt and dens >= 2 and not M.EspCompact) and true or false
+    local gTl = want(rec, "tlT", 1, showTool)
+    want(rec, "tlB", 1, (showTool and not plain) and true or false)
+    if gTl then
+        below = pill(rec, "tlT", "tlB", X.clean(X.cut(wt, 46)), ts - 1, vm.weaponCol or TOOL_COL, cx, below, plain, vm.ver, false)
+    end
+
+    --// 5) health bar (di bawah kartu / rusuk box 3D / sisi kiri kotak)
+    local ghp = want(rec, "hp", 2, hpOn)
+    local ghpT = want(rec, "hpt", 1, hpOn and cfg.HealthText and true or false)
+    if ghp then
+        local pct = clamp(vm.hpPct or 0, 0, 1)
+        local bgF, bgT, fgF, fgT, tX, tY, shiftTxt
+        if rec.hpU then
+            local ux, uy, uw = rec.hux, rec.huy, rec.huw
+            bgF, bgT = V2(ux + 8, uy), V2(ux + uw - 8, uy)
+            fgF, fgT = V2(ux + 9, uy), V2(ux + 9 + (uw - 18) * pct, uy)
+            tX, tY, shiftTxt = ux + uw - 8, uy - 5, 0
+        else
+            local ea, eb
+            if cfg.Box3D and not cfg.Box2D and have8 then
+                local bestX
+                local px, py, pv = E.px, E.py, E.pv
+                for vi = 1, 6 do
+                    if vi == 1 or vi == 2 or vi == 5 or vi == 6 then
+                        if pv[vi] and pv[vi + 2] then
+                            local mx = (px[vi] + px[vi + 2]) / 2
+                            if not bestX or mx < bestX then bestX, ea, eb = mx, vi, vi + 2 end
+                        end
+                    end
+                end
+                if ea then
+                    local ax, ay, bx, by = px[ea], py[ea], px[eb], py[eb]
+                    if ay < by then ax, ay, bx, by = bx, by, ax, ay end
+                    ax, bx = ax - 5, bx - 5
+                    bgF, bgT = V2(ax, ay), V2(bx, by)
+                    fgF, fgT = V2(ax, ay), V2(ax + (bx - ax) * pct, ay + (by - ay) * pct)
+                    tX, tY, shiftTxt = bx, by, 5
+                end
+            end
+            if not ea then
+                local bx = x1 - 4
+                bgF, bgT = V2(bx, y2 + 1.5), V2(bx, y1 - 1.5)
+                fgF, fgT = V2(bx, y2), V2(bx, y2 - h * pct)
+                tX, tY, shiftTxt = bx, y1 + h * (1 - pct), 5
+            end
+        end
+        local k = E.mix(E.mix(E.sig4(floor(bgF.X), floor(bgF.Y), floor(bgT.X), floor(bgT.Y)), floor(pct * 200)), rec.hpU and 1 or 2)
+        if ghp.fresh or ghp.sig ~= k then
+            ghp.sig, ghp.vis = k, true
+            local bg, fg = ghp[1], ghp[2]
+            if ghp.fresh then bg.Color = BLACK bg.Transparency = 1 fg.Transparency = 1 ghp.fresh = false end
+            bg.Thickness, fg.Thickness = 5, 3
+            bg.From, bg.To, fg.From, fg.To = bgF, bgT, fgF, fgT
+            fg.Color = HP_RED:Lerp(HP_GRN, pct)
+            bg.Visible, fg.Visible = true, true
+            if ghpT then
+                local o = ghpT[1]
+                local txt = tostring(vm.hpVal or 0)
+                local _, hw = E.measure(rec, "hpt", txt, ts - 3)
+                if ghpT.fresh then o.Color = WHITE setZ(o, 4) ghpT.fresh = false end
+                o.Text = txt o.Size = ts - 3
+                o.Position = V2(tX - shiftTxt - hw, tY - 4)
+                o.Visible = true
+            end
+        end
+    end
+
+    --// 6) tracer / head dot / garis pandang / skeleton (opsional; dipangkas otomatis saat FPS turun)
+    local gtr = want(rec, "tr", 1, cfg.Tracer and true or false)
+    if gtr then
+        local k = E.mix(E.sig4(floor(cx), y2, vpX, vpY), E.mix(pk(col), thk))
+        if gtr.fresh or gtr.sig ~= k then
+            gtr.sig, gtr.fresh, gtr.vis = k, false, true
+            local o = G.TracerOrigin == "Top" and V2(vpX / 2, 0) or G.TracerOrigin == "Center" and V2(vpX / 2, vpY / 2) or V2(vpX / 2, vpY)
+            local l = gtr[1]
+            l.From = o l.To = V2(cx, y2) l.Color = col l.Thickness = th l.Visible = true
+        end
+    end
+    local head = vm.head
+    local headOn = head and isChar and cfg.HeadDot and q >= 1
+    local ghd = want(rec, "hd", 1, headOn and true or false)
+    if ghd then
+        local hp, vis = Camera:WorldToViewportPoint(head.Position)
+        if vis then
+            local o = ghd[1]
+            if ghd.fresh then o.Filled = false o.NumSides = 20 ghd.fresh = false end
+            o.Position = V2(hp.X, hp.Y) o.Radius = max(2, h / 12) o.Color = col o.Thickness = th
+            gvis(ghd, true)
+        else
+            gvis(ghd, false)
+        end
+    end
+    local lookOn = head and cfg.Look and vm.look and dist < 220 and q >= 2
+    local glk = want(rec, "lk", 1, lookOn and true or false)
+    if glk then
+        local cam = Camera
+        local a, va = cam:WorldToViewportPoint(head.Position)
+        local b, vb = cam:WorldToViewportPoint(head.Position + head.CFrame.LookVector * 7)
+        if va and vb then
+            local l = glk[1]
+            l.From = V2(a.X, a.Y) l.To = V2(b.X, b.Y) l.Color = bcol l.Thickness = 1.5
+            gvis(glk, true)
+        else
+            gvis(glk, false)
+        end
+    end
+    local skOn = cfg.Skeleton and isChar and dist <= 200 and (q >= 2 or (q >= 1 and rank <= 6))
+    if skOn then
+        if rec.boneModel ~= rec.model or not rec.parts or now - (rec.boneT or 0) > 2 then E.buildBones(rec, rec.model) end
+        drawSkeleton(rec, bcol, bkey)
+    elseif s.sk then
+        E.relGrp(s, "sk")
+    end
+    --// gaya HOLO: titik tengah + tanda skala di sisi kanan
+    local holoDeco = cfg.Holo and q >= 1
+    local gdt = holoDeco and want(rec, "cdt", 1, true) or nil
+    if not holoDeco and cardStyle ~= "Cyber" and cardStyle ~= "Nameplate" and not (useCard and CS[cardStyle] and CS[cardStyle].dot) and s.cdt then E.relGrp(s, "cdt") end
+    if gdt and not (useCard and CS[cardStyle] and CS[cardStyle].dot) then
+        local o = gdt[1]
+        o.Filled = true o.NumSides = 12
+        o.Position = V2(cx, (y1 + y2) / 2) o.Color = bcol o.Radius = clamp(h / 40, 1.5, 3) o.Transparency = 1 gdt.fresh = false
+        gvis(gdt, true)
+    end
+
+    --// 7) chams (Highlight dari pool, maks ~28)
+    local chamCol = vm.cham or (cfg.Chams and col) or nil
+    if chamCol and rank <= (E.HL_MAX or 28) then
+        local hl = s.hl
+        if not hl then
+            hl = E.hlGet()
+            if hl then s.hl, rec.hasSlot, rec.chK = hl, true, nil end
+        end
+        if hl then
+            local ck = E.mix(pk(chamCol), vm.cham and floor(pulse * 50) or 99)
+            if rec.chK ~= ck then
+                rec.chK = ck
+                hl.Adornee = rec.model hl.FillColor = chamCol hl.OutlineColor = WHITE
+                hl.FillTransparency = vm.cham and (0.55 - 0.3 * pulse) or 0.5
+                hl.Enabled = true
+            end
+        end
+    elseif s.hl then
+        E.hlPut(s.hl)
+        s.hl, rec.chK = nil, nil
+    end
+    return true
+end
+
+end -- do (ESP core)
+
+
 --// ENTITY MANAGEMENT
-local function addPlayer(p) if p ~= LP and not PEnts[p] then PEnts[p] = newObj() end end
-local function removePlayer(p) if PEnts[p] then destroyObj(PEnts[p]) PEnts[p] = nil end end
-local function removeEnt(m) if Ents[m] then destroyObj(Ents[m].d) Ents[m] = nil end end
+local function addPlayer(p) if p ~= LP and not PEnts[p] then X.E.add(PEnts, p, {kind = "Player", plr = p}) end end
+local function removePlayer(p) X.E.remove(PEnts, p) end
+local function removeEnt(m) X.E.remove(Ents, m) end
 local Rejected = setmetatable({}, {__mode = "k"})
 local scanning = false
 local npcKw = parseKw(G.NpcKeywords)
@@ -2884,7 +3277,7 @@ local function looksLikeCar(m)
 end
 local function trackNPC(m, hum)
     if m and m:IsA("Model") and m ~= Workspace and not Ents[m] and not Players:GetPlayerFromCharacter(m) and not (Camera and m:IsDescendantOf(Camera)) and not (LP.Character and m:IsDescendantOf(LP.Character)) and m.Name ~= "K9_" .. LP.Name then
-        Ents[m] = {kind = "NPC", hum = hum, d = newObj(), group = X.npcGroup(m)}
+        X.E.add(Ents, m, {kind = "NPC", hum = hum, group = X.npcGroup(m)})
     end
 end
 
@@ -2918,7 +3311,7 @@ local function refreshArmed(m, e)
     local muzzle = m:FindFirstChild("NpcMuzzle", true)
     if muzzle then armedNow = true end
     -- prop senjata di tubuh NPC (Handgun/KitchenKnife/dll), discan tiap ~1 detik biar murah. Tetap kedetek walau NPC lagi jalan.
-    if not e.wpnT or now - e.wpnT > 1 then
+    if not e.wpnT or now - e.wpnT > (e.wpnEvery or 1) then
         e.wpnT = now
         e.wpnFound = X.findWeapon(m)
     end
@@ -3171,6 +3564,7 @@ local function updateBolo()
 end
 
 local function consider(v)
+    if X.B.scan == false then return end
     if HLP.Evidence then pcall(trackEvidence, v) end
     if v.Name == "NpcMuzzle" then markShoot(v) end
     if v:IsA("Humanoid") then
@@ -3212,7 +3606,7 @@ local function consider(v)
             local m = X.exactCar(v)
             if m and not Ents[m] then
                 local seat = m:FindFirstChild("DriveSeat") or v
-                Ents[m] = {kind = "Car", ref = seat, sub = X.carSub(m), d = newObj()}
+                X.E.add(Ents, m, {kind = "Car", ref = seat, sub = X.carSub(m)})
                 return
             end
         end
@@ -3229,7 +3623,7 @@ local function consider(v)
                         else
                             local ok, ref = looksLikeCar(m)
                             local okS, sz = pcall(m.GetExtentsSize, m)
-                            if ok and okS and sz.Magnitude < 150 then Ents[m] = {kind = "Car", ref = ref, d = newObj()} else Rejected[m] = tick() end
+                            if ok and okS and sz.Magnitude < 150 then X.E.add(Ents, m, {kind = "Car", ref = ref}) else Rejected[m] = tick() end
                         end
                     end
                 end
@@ -3314,11 +3708,10 @@ local function updateRadar()
             end
         end
         for m, e in pairs(Ents) do
-            if S[e.kind].Enabled and m.Parent then
-                if e.kind == "NPC" then
-                    local h = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChild("Body") or m:FindFirstChildWhichIsA("BasePart")
-                    if h then add(h.Position, (e.armed and S.NPC.ShowArmed) and S.NPC.ArmedColor or S.NPC.Color) end
-                elseif e.ref and e.ref.Parent then add(e.ref.Position, e.sub == "Police" and S.Car.PoliceColor or S.Car.Color) end
+            if used >= #X.radarDots then break end
+            if S[e.kind].Enabled and e.px then -- posisi di-cache engine ESP (tanpa FindFirstChild per entity per frame)
+                if e.kind == "NPC" then add(Vector3.new(e.px, e.py, e.pz), (e.armed and S.NPC.ShowArmed) and S.NPC.ArmedColor or S.NPC.Color)
+                else add(Vector3.new(e.px, e.py, e.pz), e.sub == "Police" and S.Car.PoliceColor or S.Car.Color) end
             end
         end
     end
@@ -3394,6 +3787,654 @@ function X.drawHud(c)
     h.txt.Text = txt h.txt.Color = Color3.new(1, 1, 1) h.txt.Position = Vector2.new(vp.X / 2 + 1, 49)
 end
 
+
+--// ================= ESP ENGINE v10 -- bagian 2: entity manager, scheduler, visibility, step =================
+do
+local E = X.E
+local floor, max, min, abs, clamp = math.floor, math.max, math.min, math.abs, math.clamp
+local CLOCK = os.clock
+local pk = E.pk
+local CARD_FALLBACK = Color3.fromRGB(10, 17, 32)
+
+--// ---------------------------------------------------------------- Entity Manager
+--// registry TANPA objek Drawing: record murni data. Drawing baru dipegang saat entity benar-benar digambar (lewat pool).
+E.cmVer, E.loadPrev, E.slow, E.fullCards, E.frameBudget = 0, 0, 1, 22, 0.007
+E.cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
+E.tcnt = {SWAT = 0, K9 = 0, HWY = 0, SHERIFF = 0, POLICE = 0, OTHER = 0}
+E.pd, E.nPd, E.pd2 = {}, 0, {}
+E.avis = {Player = true, NPC = true, Car = true}
+
+function E.add(reg, key, rec)
+    local old = reg[key]
+    if old then return old end
+    E.uidN = E.uidN + 1
+    rec.uid, rec.key, rec.reg, rec.s, rec.nextT, rec.shown = E.uidN, key, reg, {}, 0, false
+    rec.isChar = rec.kind ~= "Car"
+    rec.cfg = S[rec.kind]
+    E.nList = E.nList + 1
+    rec.li = E.nList
+    E.list[E.nList] = rec
+    reg[key] = rec
+    return rec
+end
+function E.unlink(rec)
+    E.relAll(rec)
+    local i, n = rec.li, E.nList
+    if i and E.list[i] == rec then
+        local last = E.list[n]
+        E.list[i] = last
+        last.li = i
+        E.list[n] = nil
+        E.nList = n - 1
+    end
+    rec.li, rec.vm, rec.vmS, rec.root, rec.model, rec.hum, rec.occ, rec.parts, rec.boneModel, rec.animator = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+    rec.cm, rec.wc = nil, nil
+    E.st.removed = E.st.removed + 1
+end
+--// hapus aman: kalau frame sedang berjalan, ditunda sampai akhir frame (loop tidak pernah memegang record yang dibuang)
+function E.remove(reg, key)
+    local rec = reg[key]
+    if not rec then return end
+    reg[key] = nil
+    if rec.dead then return end
+    rec.dead, rec.vm = true, nil
+    if E.inStep then E.pend[#E.pend + 1] = rec else E.unlink(rec) end
+end
+function E.flushPend()
+    local p = E.pend
+    for i = #p, 1, -1 do
+        local rec = p[i]
+        p[i] = nil
+        if rec.li then E.unlink(rec) end
+    end
+end
+--// penumpang mobil: disimpan di record mobil (dengan cap waktu), bukan tabel global per frame
+function E.occSet(carModel, prec, text, col, driver, now)
+    local car = Ents[carModel]
+    if not car then return end
+    local occ = car.occ
+    if not occ then occ = {} car.occ = occ end
+    local o = occ[prec]
+    if not o then o = {} occ[prec] = o end
+    o[1], o[2], o[3], o[4] = text, col, driver, now
+end
+local function Bp(parts, lines, text, c) parts[#parts + 1] = text lines[#lines + 1] = {text, c} end
+
+local function newVm(rec)
+    local vm = rec.vmS
+    if not vm then vm = {ver = 0} rec.vmS = vm end
+    vm.ver = vm.ver + 1
+    vm.sub, vm.subCol, vm.cham, vm.weapon, vm.weaponCol, vm.speedText, vm.head, vm.look, vm.hum, vm.arrow = nil, nil, nil, nil, nil, nil, nil, nil, nil, false
+    vm.threat = 0
+    return vm
+end
+
+--// ---------------------------------------------------------------- builder data: PLAYER
+function E.refPlayer(rec, now)
+    local plr, cfg, CL = rec.plr, S.Player, X.COL
+    local ch = plr.Character
+    local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    rec.cA, rec.cS, rec.cSt, rec.cB, rec.cNd, rec.tkey = 0, 0, 0, 0, nil, nil
+    if not (G.Enabled and cfg.Enabled and hrp and hum and hum.Health > 0) then rec.vm = nil return end
+    if G.TeamCheck and plr.Team and plr.Team == LP.Team then rec.vm = nil return end
+    local tm = X.teamOf(plr)
+    rec.tkey = tm.key
+    if not X.teamShown(tm) then rec.vm = nil return end
+    local pos = hrp.Position
+    local dist = (E.camPos - pos).Magnitude
+    rec.root, rec.model, rec.px, rec.py, rec.pz, rec.dist, rec.rad = hrp, ch, pos.X, pos.Y, pos.Z, dist, 4
+    if dist > G.MaxDistance then rec.vm = nil return end
+    local rank = X.rankOf(plr)
+    local seatPart = hum.SeatPart
+    if seatPart then
+        local cm = X.entCarOf(seatPart)
+        if cm and X.carMergeOk(cm) then
+            -- orang di dalam mobil: ESP digabung ke ESP mobil (muncul terpisah lagi begitu turun)
+            E.occSet(cm, rec, (seatPart.Name == "DriveSeat" and "Sopir: " or "Penumpang: ") .. plr.DisplayName .. (rank and (" · " .. rank) or ""), CL.blue, seatPart.Name == "DriveSeat", now)
+            rec.vm = nil
+            return
+        end
+    end
+    local vm = newVm(rec)
+    vm.name, vm.flat, vm.head, vm.look, vm.hum = plr.DisplayName, plr.DisplayName, ch:FindFirstChild("Head"), true, hum
+    vm.hpPct, vm.hpVal = hum.Health / math.max(hum.MaxHealth, 1), floor(hum.Health)
+    local teamN = plr.Team and plr.Team.Name
+    local unitTxt = plr:GetAttribute("Unit")
+    local sp = {}
+    if G.TeamBadge and tm.key ~= "OTHER" then sp[#sp + 1] = tm.full elseif teamN then sp[#sp + 1] = teamN end
+    if rank then table.insert(sp, 1, rank) end
+    if unitTxt and unitTxt ~= "" and tm.key ~= "SWAT" and tm.key ~= "K9" then sp[#sp + 1] = tostring(unitTxt) end
+    local duty = plr:GetAttribute("DutyStatus")
+    if duty and duty ~= "" and duty ~= "AVAILABLE" then sp[#sp + 1] = tostring(duty) end
+    if plr:GetAttribute("NeedBackup") then sp[#sp + 1] = "BACKUP!" end
+    if #sp > 0 then vm.sub, vm.subCol = table.concat(sp, " · "), tm.col end
+    local lines = {}
+    if plr.Name ~= plr.DisplayName then lines[#lines + 1] = {"@" .. plr.Name, CL.grey} end
+    if seatPart then
+        local cm = seatPart:FindFirstAncestorOfClass("Model")
+        local cp = cm and X.plateOf(cm)
+        lines[#lines + 1] = {"Di mobil: " .. (cm and cm.Name or "?") .. (cp and (" · " .. cp) or ""), CL.blue}
+    end
+    local tool = ch:FindFirstChildOfClass("Tool")
+    if tool then
+        local am = tool:GetAttribute("Ammo")
+        vm.weapon = tool.Name .. (am and (" " .. tostring(am)) or "")
+    end
+    local v = hrp.AssemblyLinearVelocity
+    local spd = Vector3.new(v.X, 0, v.Z).Magnitude
+    if spd > 2 then vm.speedText = floor(spd * 0.626) .. "mph" end
+    local col = G.TeamColor and tm.col or cfg.Color
+    if cfg.VisCheck then
+        if not rec.visT or now - rec.visT > 0.2 then rec.visT = now rec.vis = X.visible(E.camPos, pos, ch) end
+        if rec.vis then col = CL.vis end
+    end
+    vm.col, vm.lines = col, lines
+    rec.vm, rec.vmT = vm, now
+end
+
+--// ---------------------------------------------------------------- builder data: NPC (port persis logika lama, dijalankan bertahap)
+function E.refNPC(rec, now, hot)
+    local m, cfg, CL = rec.key, S.NPC, X.COL
+    rec.cA, rec.cS, rec.cSt, rec.cB, rec.cNd = 0, 0, 0, 0, nil
+    if not m:IsDescendantOf(Workspace) then E.remove(Ents, m) return end
+    if Camera and m:IsDescendantOf(Camera) then E.remove(Ents, m) return end
+    local myCh = LP.Character
+    if m == myCh or m == E.myCarM or (myCh and m:IsDescendantOf(myCh)) then rec.vm = nil return end
+    if not (G.Enabled and cfg.Enabled) then rec.vm = nil return end
+    local hum = rec.hum
+    if hum and not hum:IsDescendantOf(m) then hum = m:FindFirstChildOfClass("Humanoid") rec.hum = hum end
+    local root = rec.root
+    if not root or not root:IsDescendantOf(m) then
+        root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChild("Torso")
+            or m:FindFirstChild("UpperTorso") or m:FindFirstChild("Body") or m:FindFirstChild("Head") or m:FindFirstChildWhichIsA("BasePart")
+        rec.root = root
+    end
+    rec.model = m
+    if not root then rec.vm = nil return end
+    if cfg.HideDead and isDead(hum) then rec.vm = nil return end
+    local pos = root.Position
+    local dist = (E.camPos - pos).Magnitude
+    rec.px, rec.py, rec.pz, rec.dist = pos.X, pos.Y, pos.Z, dist
+    if dist > G.MaxDistance then rec.vm = nil return end
+    if rec.boxRel == nil or (hot and now - (rec.boxT or 0) > 0.7) then
+        rec.boxT = now
+        local ok, cf, sz = pcall(m.GetBoundingBox, m)
+        if ok and sz.Y > 2 and sz.Y < 25 and sz.X < 25 and sz.Z < 25 then rec.boxRel, rec.boxSize = root.CFrame:ToObjectSpace(cf), sz
+        else rec.boxRel, rec.boxSize = E.OFF_Y, CHAR_SIZE end
+        rec.rad = rec.boxSize.Magnitude / 2 + 1
+    end
+    local lpT = rec.lpT
+    if lpT and now > lpT then
+        local dtt = now - lpT
+        local a = 1 - math.exp(-dtt / 0.08)
+        rec.spd = (rec.spd or 0) * (1 - a) + ((pos - rec.lpP).Magnitude / dtt) * a
+    end
+    rec.lpP, rec.lpT = pos, now
+    if not rec.nextArm or now > rec.nextArm then
+        rec.nextArm = now + (hot and 0.4 or 1.0)
+        rec.wpnEvery = hot and 1 or 3
+        rec.inCar = X.carAtPos(pos)
+        pcall(X.readAnim, rec, m)
+        pcall(refreshArmed, m, rec)
+        pcall(refreshTags, m, rec, hum)
+    end
+    local pname = (hum and hum.DisplayName ~= "" and hum.DisplayName) or rec.pname
+    if rec.pname == nil then
+        rec.pname = false
+        for k, v in pairs(m:GetAttributes()) do
+            local kl = tostring(k):lower()
+            if type(v) == "string" and v ~= "" and (kl == "displayname" or kl == "fullname" or kl == "name" or kl == "npcname") then rec.pname = v break end
+        end
+        pname = pname or (rec.pname or nil)
+    end
+    local spd = rec.spd or 0
+    local mv = spd > 11 and "Lari" or (spd > 2.5 and "Jalan" or "Diam")
+    local act = rec.act
+    if not act and spd > 11 then act = "Berlari" elseif not act and spd > 2.5 then act = "Jalan" elseif not act then act = "Berdiri" end
+    local nm = X.npcId(m, rec, pname)
+    pname = nm
+    local col = cfg.Color
+    local t = rec.tags or {}
+    local parts, lines = {}, {}
+    local shooting = rec.shootUntil and now < rec.shootUntil
+    local threat = 0
+    if cfg.ShowArmed then
+        if shooting then Bp(parts, lines, "SHOOTING", CL.red) threat = 2 end
+        if rec.armed then Bp(parts, lines, "ARMED", CL.orange) threat = math.max(threat, 1) end
+        if t.Attack and not shooting then Bp(parts, lines, "MENYERANG", CL.red) threat = 2 end
+    end
+    if HLP.Tags then
+        if t.Arrest then Bp(parts, lines, "BORGOL", CL.blue) end
+        if t.Surrender then Bp(parts, lines, "MENYERAH", CL.yellow) end
+        if t.Detain then Bp(parts, lines, "TAHAN", CL.yellow) end
+        if t.Fight then Bp(parts, lines, "BERKELAHI", CL.orange) threat = math.max(threat, 1) end
+        if t.Shot then Bp(parts, lines, "KENA TEMBAK", CL.pink)
+        elseif t.Down then Bp(parts, lines, "ROBOH", CL.pink)
+        elseif t.Injured then Bp(parts, lines, "LUKA", CL.pink) end
+        if t.Hit then Bp(parts, lines, "DITABRAK", CL.pink) end
+        if t.Panic then Bp(parts, lines, "PANIK", CL.grey) end
+        if t.Bolo then Bp(parts, lines, "BOLO", CL.purple) threat = math.max(threat, 2) end
+    end
+    if rec.inCar and X.carMergeOk(rec.inCar) then
+        local cs = rec.inCar:FindFirstChild("DriveSeat")
+        local drv = cs and (pos - cs.Position).Magnitude < 3.5
+        E.occSet(rec.inCar, rec, (drv and "Sopir NPC" or "Penumpang NPC") .. (#parts > 0 and (" [" .. table.concat(parts, "|") .. "]") or ""), CL.grey, drv, now)
+        rec.vm = nil
+        return
+    end
+    local flat = nm .. " · " .. mv
+    if pname then flat = pname .. " (" .. act .. ") · " .. mv end
+    if #parts > 0 then flat = flat .. " [" .. table.concat(parts, "|") .. "]" end
+    if HLP.ShowRaw and rec.raw and rec.raw[1] then flat = flat .. " {" .. rec.raw[1] .. "}" lines[#lines + 1] = {"{" .. rec.raw[1] .. "}", CL.grey} end
+    while #lines > 4 do table.remove(lines) end
+    if cfg.ShowArmed and shooting then col = CL.red
+    elseif cfg.ShowArmed and (t.Attack or rec.armed) then col = cfg.ArmedColor
+    elseif HLP.Tags and (t.Fight or t.Stab) then col = cfg.ArmedColor
+    elseif HLP.Tags and t.Arrest then col = CL.blue
+    elseif HLP.Tags and (t.Detain or t.Surrender) then col = CL.yellow
+    elseif HLP.Tags and (t.Shot or t.Down) then col = Color3.fromRGB(255, 120, 120)
+    elseif HLP.Tags and t.Bolo then col = CL.purple end
+    local vm = newVm(rec)
+    vm.name, vm.flat, vm.lines, vm.threat, vm.arrow, vm.col = nm, flat, lines, threat, (threat >= 1 and cfg.ShowArmed) and true or false, col
+    vm.sub = act .. " · " .. mv
+    vm.subCol = spd > 11 and CL.orange or CL.grey
+    if threat >= 1 then vm.subCol = col end
+    if cfg.ShowArmed and rec.armed then
+        vm.weapon = rec.weaponName or "Armed"
+        vm.weaponCol = shooting and CL.red or CL.orange
+        if cfg.ArmedChams then vm.cham = (shooting or t.Attack) and CL.red or cfg.ArmedColor end
+        rec.cA, rec.cNd = 1, dist
+    end
+    if not vm.weapon and cfg.Tool then
+        local tool = m:FindFirstChildOfClass("Tool")
+        if tool then vm.weapon = tool.Name end
+    end
+    if shooting then rec.cS = 1 end
+    if t.Bolo then rec.cB = 1 end
+    vm.head = m:FindFirstChild("Head")
+    vm.hum = hum
+    if hum then vm.hpPct, vm.hpVal = hum.Health / math.max(hum.MaxHealth, 1), floor(hum.Health) end
+    rec.vm, rec.vmT = vm, now
+end
+
+--// ---------------------------------------------------------------- builder data: CAR
+function E.refCar(rec, now, hot)
+    local m, cfg, CL = rec.key, S.Car, X.COL
+    rec.cA, rec.cS, rec.cSt, rec.cB, rec.cNd = 0, 0, 0, 0, nil
+    if not m:IsDescendantOf(Workspace) then E.remove(Ents, m) return end
+    if Camera and m:IsDescendantOf(Camera) then E.remove(Ents, m) return end
+    local myCh = LP.Character
+    if m == myCh or m == E.myCarM or (myCh and m:IsDescendantOf(myCh)) then rec.vm = nil return end
+    if not (G.Enabled and cfg.Enabled) then rec.vm = nil return end
+    rec.model, rec.root = m, rec.ref or m
+    local pv = m:GetPivot()
+    if rec.boxRel == nil or (hot and now - (rec.boxT or 0) > 1.5) then
+        rec.boxT = now
+        local ok, cf, size = pcall(m.GetBoundingBox, m)
+        if not ok then rec.vm = nil return end
+        rec.boxRel, rec.boxSize = pv:ToObjectSpace(cf), size
+        rec.rad = size.Magnitude / 2 + 1
+    end
+    local pos = (pv * rec.boxRel).Position
+    local dist = (E.camPos - pos).Magnitude
+    rec.px, rec.py, rec.pz, rec.dist = pos.X, pos.Y, pos.Z, dist
+    if dist > G.MaxDistance then rec.vm = nil return end
+    if rec.sub == "Police" and not cfg.ShowPolice then rec.vm = nil return end
+    if not rec.nextArm or now > rec.nextArm then rec.nextArm = now + (hot and 0.8 or 1.6) pcall(refreshTags, m, rec, nil) end
+    local police = rec.sub == "Police"
+    if not rec.titleT or now - rec.titleT > 1.5 then
+        rec.titleT = now
+        local title = (m.Name == "CivCar" and "Mobil sipil") or m.Name
+        for k, v in pairs(m:GetAttributes()) do
+            local kl = tostring(k):lower()
+            if type(v) == "string" and v ~= "" and (kl == "displayname" or kl == "carname" or kl == "vehiclename" or kl == "model" or kl == "make") then title = v break end
+        end
+        rec.title = title
+    end
+    local title = rec.title
+    local nm, col = title, cfg.Color
+    if police then col = cfg.PoliceColor nm = title .. (rec.subName and (" [" .. rec.subName .. "]") or " [POLISI]") end
+    if rec.plate then nm = nm .. " · " .. rec.plate .. (rec.plateState and (" " .. rec.plateState) or "") end
+    local t = rec.tags or {}
+    local parts, lines = {}, {}
+    local threat, tcol = 0, nil
+    if HLP.Tags and cfg.Flags ~= false then
+        local function T(level, c) if level > threat then threat, tcol = level, c end end
+        if t.Stolen then Bp(parts, lines, "MOBIL CURIAN", CL.red) T(2, CL.red) rec.cSt = 1 end
+        if t.Warrant then Bp(parts, lines, "WARRANT", CL.red) T(2, CL.red) end
+        if t.Pursuit then Bp(parts, lines, "PURSUIT", CL.red) T(2, CL.red) end
+        if t.Search then Bp(parts, lines, "DICARI", CL.orange) T(1.5, CL.orange) end
+        if t.Bolo then Bp(parts, lines, "BOLO", CL.purple) T(2, CL.purple) rec.cB = 1 end
+        if t.FakePlate then Bp(parts, lines, "PLAT PALSU", CL.orange) T(1, CL.orange) end
+        if t.Suspended then Bp(parts, lines, "SUSPEND", CL.orange) T(1, CL.orange) end
+        if t.Expired then Bp(parts, lines, "LISENSI/REG EXPIRED", CL.yellow) T(1, CL.yellow) end
+        if t.NoIns then Bp(parts, lines, "TANPA ASURANSI", CL.yellow) T(1, CL.yellow) end
+        if t.Impaired then Bp(parts, lines, "SOPIR MABUK", CL.orange) T(1, CL.orange) end
+        if t.Contraband then Bp(parts, lines, "BARANG ILEGAL", CL.orange) T(1, CL.orange) end
+        if t.NpcDriver then Bp(parts, lines, "SOPIR NPC", CL.grey) end
+    end
+    local gcol
+    if cfg.Grappler ~= false then
+        if not rec.nextGr or now > rec.nextGr then rec.nextGr = now + 0.4 rec.gr = X.grapplerStatus(m) end
+        local gr = rec.gr
+        if gr then
+            local gc = gr.kind == "hit" and CL.red or CL.orange
+            Bp(parts, lines, gr.text, gc)
+            gcol = gc
+            if gr.kind == "hit" and 2 > threat then threat, tcol = 2, gc end
+        end
+    end
+    if m:GetAttribute("CivParked") == true then Bp(parts, lines, "PARKIR", CL.grey) end
+    local flat = nm
+    if #parts > 0 then flat = nm .. " [" .. table.concat(parts, "|") .. "]" end
+    if gcol then col = gcol end
+    if tcol then col = tcol end
+    if HLP.ShowRaw and rec.raw and rec.raw[1] then flat = flat .. " {" .. rec.raw[1] .. "}" lines[#lines + 1] = {"{" .. rec.raw[1] .. "}", CL.grey} end
+    local vm = newVm(rec)
+    vm.name, vm.flat, vm.threat, vm.arrow, vm.col = title, flat, threat, threat >= 2, col
+    local pstr = rec.plate and ("Plat/Seri: " .. rec.plate .. (rec.plateState and (" " .. rec.plateState) or "")) or "Plat tidak terbaca"
+    if police then vm.sub, vm.subCol = (rec.subName or "Unit polisi") .. " · " .. pstr, CL.green
+    else vm.sub, vm.subCol = pstr, rec.plate and Color3.fromRGB(235, 235, 245) or CL.grey end
+    -- penumpang (dikumpulkan dari record orang yang duduk di mobil ini; entri basi > 1.5 dtk dibuang)
+    local occ = rec.occ
+    local occRows
+    if occ then
+        local drv, oth
+        for prec, o in pairs(occ) do
+            if prec.dead or now - o[4] > 1.5 then occ[prec] = nil
+            elseif o[3] then drv = drv or {} drv[#drv + 1] = o
+            else oth = oth or {} oth[#oth + 1] = o end
+        end
+        if drv or oth then
+            occRows = {}
+            if drv then for i = 1, #drv do occRows[#occRows + 1] = drv[i] end end
+            if oth then for i = 1, #oth do occRows[#occRows + 1] = oth[i] end end
+        end
+    end
+    if occRows then
+        for i = #occRows, 1, -1 do table.insert(lines, 1, {occRows[i][1], occRows[i][2]}) end
+    elseif rec.driver then table.insert(lines, 1, {"Sopir: " .. rec.driver, CL.grey}) end
+    while #lines > 4 do table.remove(lines) end
+    vm.lines = lines
+    local ref = rec.ref
+    if ref and ref.Parent then
+        local sp = ref.AssemblyLinearVelocity.Magnitude * 0.626
+        if sp > 1 then vm.speedText = floor(sp) .. "mph" end
+    end
+    if cfg.ThreatChams ~= false and threat >= 2 then vm.cham = tcol end
+    if threat >= 2 then rec.cNd = dist end
+    rec.vm, rec.vmT = vm, now
+end
+
+--// ---------------------------------------------------------------- Update Scheduler (bertahap, dibatasi waktu)
+local function isHot(rec, now) return now - (rec.hotT or -9) < 0.6 end
+function E.refresh(rec, now)
+    local hot = isHot(rec, now)
+    local k = rec.kind
+    local ok, err
+    if k == "Player" then ok, err = pcall(E.refPlayer, rec, now)
+    elseif k == "NPC" then ok, err = pcall(E.refNPC, rec, now, hot)
+    else ok, err = pcall(E.refCar, rec, now, hot) end
+    if not ok then
+        E.st.errs = E.st.errs + 1
+        rec.vm = nil
+        if not X.warnE then X.warnE = true warn("[DRAXX] ESP data: " .. tostring(err)) end
+        rec.nextT = now + 2
+        return
+    end
+    local base = hot and 0.12 or ((rec.dist or 0) < G.MaxDistance and 0.8 or 1.6)
+    rec.nextT = now + base * E.slow + (rec.uid % 7) * 0.01
+end
+--// putar daftar entity; hentikan begitu anggaran waktu habis (sisanya frame berikut). Tidak ada scan penuh per frame.
+function E.slice(now, budget)
+    local n = E.nList
+    if n == 0 then return end
+    local list, i, t0 = E.list, E.cur, CLOCK()
+    for _ = 1, n do
+        i = i + 1
+        if i > n then i = 1 end
+        local rec = list[i]
+        if rec and not rec.dead and now >= rec.nextT then
+            E.refresh(rec, now)
+            if CLOCK() - t0 > budget then break end
+        end
+    end
+    E.cur = i
+    E.st.sliceMs = (CLOCK() - t0) * 1000
+end
+
+--// ---------------------------------------------------------------- Visibility Manager
+local function byKey(a, b) return a.ck < b.ck end
+local function anyVisual(c)
+    return (c.Box3D or c.Box2D or c.Corner or c.Fill or c.Name or c.Distance or c.Health or c.Tool or c.Tracer
+        or c.Skeleton or c.HeadDot or c.Chams or c.Look or c.ArmedChams or c.ThreatChams ~= false) and true or false
+end
+local HB = {}
+function E.cull(now, cx, cy, cz)
+    local list, cand, arrows = E.list, E.cand, E.arrows
+    local maxD = G.MaxDistance
+    local maxD2, arrR = maxD * maxD, G.ArrowRange
+    local arr2 = arrR * arrR
+    local lx, ly, lz, rx, ry, rz, ux, uy, uz = E.lx, E.ly, E.lz, E.rx, E.ry, E.rz, E.ux, E.uy, E.uz
+    local tanH, tanV = E.tanH, E.tanV
+    local avis = E.avis
+    local nC, nA = 0, 0
+    for i = 1, E.nList do
+        local rec = list[i]
+        local vm = rec.vm
+        if vm and not rec.dead and rec.cfg.Enabled and (rec.hideUntil or 0) < now then
+            local dx, dy, dz = rec.px - cx, rec.py - cy, rec.pz - cz
+            local d2 = dx * dx + dy * dy + dz * dz
+            if d2 <= maxD2 then
+                local R = rec.rad or 4
+                local f = dx * lx + dy * ly + dz * lz
+                local inView = false
+                if avis[rec.kind] and f + R > 0 then
+                    local mg = rec.pdrawn and 1.35 or 1.15
+                    local fr = f + R
+                    if abs(dx * rx + dy * ry + dz * rz) <= fr * tanH * mg + R and abs(dx * ux + dy * uy + dz * uz) <= fr * tanV * mg + R then inView = true end
+                end
+                if inView then
+                    rec.hotT = now
+                    rec.ck = rec.pdrawn and d2 * 0.8 or d2   -- sticky: yang sedang digambar sedikit diprioritaskan (anti kedip)
+                    nC = nC + 1
+                    cand[nC] = rec
+                elseif vm.arrow and rec.cfg.Arrow ~= false and d2 <= arr2 and nA < 12 then
+                    nA = nA + 1
+                    arrows[nA] = rec
+                end
+            end
+        end
+    end
+    -- kalau kandidat sangat banyak, buang yang paling jauh dengan histogram (murah) sebelum sort
+    if nC > 200 then
+        for b = 1, 64 do HB[b] = 0 end
+        local bw = maxD2 / 64
+        for i = 1, nC do local b = floor(cand[i].ck / bw) + 1 if b > 64 then b = 64 end HB[b] = HB[b] + 1 end
+        local cum, cut = 0, 64
+        for b = 1, 64 do cum = cum + HB[b] if cum >= 160 then cut = b break end end
+        local w = 0
+        for i = 1, nC do
+            local rec = cand[i]
+            if floor(rec.ck / bw) + 1 <= cut then w = w + 1 cand[w] = rec end
+        end
+        for i = w + 1, nC do cand[i] = nil end
+        nC = w
+    end
+    for i = nC + 1, #cand do cand[i] = nil end
+    for i = nA + 1, #arrows do arrows[i] = nil end
+    if nC > 1 then table.sort(cand, byKey) end
+    E.nCand, E.nArrows = nC, nA
+end
+
+--// ---------------------------------------------------------------- Governor adaptif (FPS -> kualitas, batas gambar, anggaran waktu)
+function E.panic() E.panicUntil = (E.now or 0) + 4 E.quality, E.cap, E.degT, E.upT = 0, 10, 0, 0 end
+function E.govern(dt)
+    dt = math.min(dt, 0.1)
+    E.dtEma = (E.dtEma or 0.0167) * 0.92 + dt * 0.08
+    local fps = 1 / E.dtEma
+    local target = fps >= 52 and 3 or (fps >= 40 and 2 or (fps >= 28 and 1 or 0))
+    local user = tonumber(M.EspMaxDraw) or 0
+    if M.EspAdaptive == false then
+        E.quality = 3
+        E.cap = user > 0 and user or 56
+        E.slow, E.fullCards, E.frameBudget = 1, 22, 0.012
+        return
+    end
+    if (E.now or 0) < (E.panicUntil or 0) then E.quality = 0 end
+    if target < E.quality then
+        E.degT, E.upT = (E.degT or 0) + dt, 0
+        if E.degT > 0.5 then E.quality, E.degT = E.quality - 1, 0 end
+    elseif target > E.quality then
+        E.upT, E.degT = (E.upT or 0) + dt, 0
+        if E.upT > 2.5 then E.quality, E.upT = E.quality + 1, 0 end
+    else
+        E.degT, E.upT = 0, 0
+    end
+    local q = E.quality
+    local capT = (q >= 3 and 56) or (q == 2 and 40) or (q == 1 and 26) or 14
+    if user > 0 then capT = min(capT, user) end
+    if (E.msEma or 0) > 7 then capT = min(capT, 20) end  -- engine sendiri terlalu mahal -> kurangi
+    if E.cap < capT then E.cap = min(capT, E.cap + 2) elseif E.cap > capT then E.cap = max(capT, E.cap - 4) end
+    E.fullCards = (q >= 3 and 22) or (q == 2 and 14) or (q == 1 and 8) or 4
+    E.slow = (q >= 3 and 1) or (q == 2 and 1.3) or (q == 1 and 2) or 3
+    E.frameBudget = (q >= 2 and 0.007) or 0.005
+end
+
+--// ---------------------------------------------------------------- agregasi HUD (jumlah ancaman) -- 5x per detik, bukan per frame
+function E.agg(now)
+    local c, tc = E.cnt, E.tcnt
+    c.armed, c.shooting, c.stolen, c.bolo, c.near = 0, 0, 0, 0, nil
+    for k in pairs(tc) do tc[k] = 0 end
+    for i = 1, E.nList do
+        local rec = E.list[i]
+        if rec.vm and not rec.dead and now - (rec.vmT or -9) < 3 then
+            c.armed, c.shooting, c.stolen, c.bolo = c.armed + (rec.cA or 0), c.shooting + (rec.cS or 0), c.stolen + (rec.cSt or 0), c.bolo + (rec.cB or 0)
+            local nd = rec.cNd
+            if nd and (not c.near or nd < c.near) then c.near = nd end
+            local tk = rec.tkey
+            if tk then tc[tk] = tc[tk] + 1 end
+        end
+    end
+    X.threatN = c.armed + c.shooting + c.stolen + c.bolo
+    X.cnt, X.tcnt = c, tc
+end
+
+--// ---------------------------------------------------------------- STEP: satu panggilan per frame dari RenderStepped utama
+function E.stepInner(dt, camPos, now, rainbow)
+    local t0 = CLOCK()
+    local cam = Camera
+    local vp = cam.ViewportSize
+    local cf = cam.CFrame
+    local look, right, up = cf.LookVector, cf.RightVector, cf.UpVector
+    E.vpX, E.vpY, E.camPos, E.camCF, E.now, E.rainbow = vp.X, vp.Y, camPos, cf, now, rainbow
+    E.lx, E.ly, E.lz, E.rx, E.ry, E.rz, E.ux, E.uy, E.uz = look.X, look.Y, look.Z, right.X, right.Y, right.Z, up.X, up.Y, up.Z
+    local tv = math.tan(math.rad(cam.FieldOfView) / 2)
+    E.tanV, E.tanH = tv, tv * (vp.X / math.max(vp.Y, 1))
+    E.frameId = E.frameId + 1
+    E.govern(dt)
+    E.mk, E.mkDeadline, E.starved = (E.quality >= 2) and 48 or 16, t0 + 0.003, false
+    E.nRects = 0
+    E.loadPrev = E.st.cards
+    E.st.cards = 0
+    E.cardC = C.Card or G.CardColor or CARD_FALLBACK
+    E.cardT = 1 - clamp(G.CardAlpha or 0.92, 0.05, 1)
+    E.accSig = pk(C.Accent)
+    E.cardSig = E.mix(E.mix(G.TextSize, M.EspCompact and 1 or 0), E.mix(floor(E.cardT * 100), E.mix(tonumber(M.EspDensity) or 65, (M.EspDetail ~= false and 1 or 0) + (M.EspSmart ~= false and 2 or 0) + (tonumber(M.EspMaxCards) or 0) * 4)))
+    E.cardSig = E.mix(E.cardSig, (M.EspMode == "Full" and 1) or (M.EspMode == "Minimal" and 3) or 2)
+    E.avis.Player, E.avis.NPC, E.avis.Car = anyVisual(S.Player), anyVisual(S.NPC), anyVisual(S.Car)
+    E.myCarM = X.myCar()
+    if E.myCarT ~= now then E.myCarT = now end
+
+    X.refreshCarCache(now)
+    E.slice(now, (E.quality >= 2) and 0.0012 or 0.0008)
+    E.cull(now, camPos.X, camPos.Y, camPos.Z)
+
+    local nC = E.nCand
+    local cap = min(E.cap, nC)
+    local fid = E.frameId
+    local cand = E.cand
+    for i = 1, cap do cand[i].sel = fid end
+    local core = min(cap, 14)
+    local drawn = 0
+    local tr0 = CLOCK()
+    local nPd = 0
+    local pd = E.pd2
+    for i = 1, cap do
+        local rec = cand[i]
+        if i > core and CLOCK() - t0 > E.frameBudget then E.st.late = (E.st.late or 0) + 1 break end
+        if not rec.dead then
+            local ok, res = pcall(E.renderRec, rec, i)
+            if ok then
+                if res then drawn = drawn + 1 end
+            else
+                E.st.errs = E.st.errs + 1
+                rec.errN = (rec.errN or 0) + 1
+                if not X.warnE then X.warnE = true warn("[DRAXX] ESP render: " .. tostring(res)) end
+                if rec.errN >= 3 then rec.hideUntil, rec.errN = now + 5, 0 end
+                E.relAll(rec)
+            end
+            if rec.shown then rec.pdrawn = true nPd = nPd + 1 pd[nPd] = rec end
+        end
+    end
+    -- panah ancaman offscreen (maks 12)
+    for i = 1, E.nArrows do
+        local rec = E.arrows[i]
+        if not rec.dead and rec.sel ~= fid then
+            rec.sel = fid
+            local ok, res = pcall(E.renderRec, rec, 999)
+            if not ok then E.st.errs = E.st.errs + 1 E.relAll(rec) end
+            if rec.shown then rec.pdrawn = true nPd = nPd + 1 pd[nPd] = rec end
+        end
+    end
+    -- yang frame lalu digambar tapi sekarang tidak terpilih: lepas slotnya (kembali ke pool)
+    local old = E.pd
+    for i = 1, E.nPd do
+        local rec = old[i]
+        if rec.sel ~= fid then
+            rec.pdrawn = false
+            if rec.hasSlot then E.relAll(rec) end
+        end
+        old[i] = nil
+    end
+    for i = nPd + 1, #pd do pd[i] = nil end
+    E.pd, E.pd2, E.nPd = pd, old, nPd
+    E.st.drawn = drawn
+    E.st.renderMs = (CLOCK() - tr0) * 1000
+
+    E.flushPend()
+    if now - (E.aggT or 0) > 0.2 then E.aggT = now E.agg(now) end
+    if now - (E.trimT or 0) > 3 then E.trimT = now E.trim() end
+    if E.starved then E.st.starved = E.st.starved + 1 end
+    local ms = (CLOCK() - t0) * 1000
+    E.st.stepMs = ms
+    E.msEma = (E.msEma or ms) * 0.95 + ms * 0.05
+    X.espLoad = E.st.cards
+end
+function E.step(dt, camPos, now, rainbow)
+    if not G.Enabled then
+        if not E.idle then E.flush() E.idle = true end   -- ESP OFF: lepas semua, lalu tidak ada pekerjaan lagi
+        return
+    end
+    if E.inStep then return end
+    E.idle = false
+    E.inStep = true
+    local ok, err = pcall(E.stepInner, dt, camPos, now, rainbow)
+    E.inStep = false
+    if not ok then
+        E.st.errs = E.st.errs + 1
+        E.flushPend()
+        if not X.warnE then X.warnE = true warn("[DRAXX] ESP: " .. tostring(err)) end
+    end
+end
+function E.stats()
+    local a = E.audit()
+    return string.format("E q%d cap%d ent%d cand%d drawn%d cards%d | draw %d free %d | step %.1fms (render %.1f)", E.quality, E.cap, E.nList, E.nCand, E.st.drawn, E.st.cards, a.total, a.free, E.st.stepMs, E.st.renderMs)
+end
+X.cnt, X.tcnt = E.cnt, E.tcnt
+end -- do (ESP ENGINE v10 bagian 2)
+
 local function frame(dt)
     Camera = Workspace.CurrentCamera
     fps = fps + ((1 / math.max(dt, 0.001)) - fps) * 0.1
@@ -3401,257 +4442,9 @@ local function frame(dt)
     local camPos = Camera.CFrame.Position
     local rainbow = G.Rainbow and Color3.fromHSV(tick() % 5 / 5, 1, 1) or nil
     local now = tick()
-    --// density / overlap: reset tiap frame, hasil frame lalu dipakai sebagai acuan
-    X.frameDrawn = 0
-    X.frameRects = {}
-
-    local cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
-    local tcnt = {SWAT = 0, K9 = 0, HWY = 0, SHERIFF = 0, POLICE = 0, OTHER = 0}
-    local CL = X.COL
-    X.occ, X.occNew = X.occNew or {}, {}
-    X.refreshCarCache(now)
-    local function noteThreat(dist) if not cnt.near or dist < cnt.near then cnt.near = dist end end
-
-    for plr, d in pairs(PEnts) do
-        local okE, errE = pcall(function()
-        local ch = plr.Character
-        local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-        local cfg = S.Player
-        if not (G.Enabled and cfg.Enabled and hrp and hum and hum.Health > 0) then hide(d) return end
-        if G.TeamCheck and plr.Team and plr.Team == LP.Team then hide(d) return end
-        local tm = X.teamOf(plr)
-        tcnt[tm.key] = tcnt[tm.key] + 1
-        if not X.teamShown(tm) then hide(d) return end
-        local dist = (camPos - hrp.Position).Magnitude
-        if dist > G.MaxDistance then hide(d) return end
-        local col = rainbow or (G.TeamColor and tm.col or cfg.Color)
-        local rank = X.rankOf(plr)
-        local seatPart = hum.SeatPart
-        if seatPart then
-            local cm = X.entCarOf(seatPart)
-            if cm and X.carMergeOk(cm) then
-                -- orang di dalam mobil: ESP digabung ke ESP mobil (muncul terpisah lagi begitu turun)
-                X.occAdd(cm, (seatPart.Name == "DriveSeat" and "Sopir: " or "Penumpang: ") .. plr.DisplayName .. (rank and (" · " .. rank) or ""), CL.blue, seatPart.Name == "DriveSeat")
-                hide(d) return
-            end
-        end
-        local ex = {head = ch:FindFirstChild("Head"), look = true, name = plr.DisplayName}
-        local teamN = plr.Team and plr.Team.Name
-        local unitTxt = plr:GetAttribute("Unit")
-        local sp = {}
-        if G.TeamBadge and tm.key ~= "OTHER" then
-            sp[#sp + 1] = tm.full
-        elseif teamN then sp[#sp + 1] = teamN end
-        if rank then table.insert(sp, 1, rank) end
-        if unitTxt and unitTxt ~= "" and tm.key ~= "SWAT" and tm.key ~= "K9" then sp[#sp + 1] = tostring(unitTxt) end
-        local duty = plr:GetAttribute("DutyStatus")
-        if duty and duty ~= "" and duty ~= "AVAILABLE" then sp[#sp + 1] = tostring(duty) end
-        if plr:GetAttribute("NeedBackup") then sp[#sp + 1] = "BACKUP!" end
-        if #sp > 0 then ex.sub = table.concat(sp, " · ") ex.subCol = tm.col end
-        local lines = {}
-        if plr.Name ~= plr.DisplayName then lines[#lines + 1] = {"@" .. plr.Name, CL.grey} end
-        if seatPart then
-            local cm = seatPart:FindFirstAncestorOfClass("Model")
-            local cp = cm and X.plateOf(cm)
-            lines[#lines + 1] = {"Di mobil: " .. (cm and cm.Name or "?") .. (cp and (" · " .. cp) or ""), CL.blue}
-        end
-        local tool = ch:FindFirstChildOfClass("Tool")
-        if tool then
-            local am = tool:GetAttribute("Ammo")
-            ex.weapon = tool.Name .. (am and (" " .. tostring(am)) or "")
-        end
-        local v = hrp.AssemblyLinearVelocity
-        local spd = Vector3.new(v.X, 0, v.Z).Magnitude
-        if spd > 2 then ex.speedText = math.floor(spd * 0.626) .. "mph" end
-        if cfg.VisCheck then
-            if not d.visT or now - d.visT > 0.2 then d.visT = now d.vis = X.visible(camPos, hrp.Position, ch) end
-            if d.vis and not rainbow then col = CL.vis end
-        end
-        ex.lines = lines
-        render(d, cfg, ch, hrp.CFrame * CFrame.new(0, -0.2, 0), CHAR_SIZE, hum, col, dist, plr.DisplayName, true, ex)
-        end)
-        if not okE and not X.warnE then X.warnE = true warn("[DRAXX] " .. tostring(errE)) notify("ESP error: " .. tostring(errE):sub(1, 60)) end
-    end
-
-    local myCh, myCarM = LP.Character, X.myCar()
-    for m, e in pairs(Ents) do
-        local okE, errE = pcall(function()
-        if not m:IsDescendantOf(Workspace) then removeEnt(m) return end
-        if Camera and m:IsDescendantOf(Camera) then removeEnt(m) return end -- viewmodel / FPArm (muncul pas pegang senjata)
-        if m == myCh or m == myCarM or (myCh and m:IsDescendantOf(myCh)) then hide(e.d) return end -- jangan ESP diri sendiri / mobil sendiri
-        local cfg = S[e.kind]
-        local d = e.d
-        if not (G.Enabled and cfg.Enabled) then hide(d) return end
-        if e.kind == "NPC" then
-            local hum = e.hum
-            if hum and not hum:IsDescendantOf(m) then hum = m:FindFirstChildOfClass("Humanoid") e.hum = hum end
-            local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChild("Torso")
-                or m:FindFirstChild("UpperTorso") or m:FindFirstChild("Body") or m:FindFirstChild("Head") or m:FindFirstChildWhichIsA("BasePart")
-            if not root then hide(d) return end
-            if cfg.HideDead and isDead(hum) then hide(d) return end
-            local dist = (camPos - root.Position).Magnitude
-            if dist > G.MaxDistance then hide(d) return end
-            do -- kecepatan NPC (halus) utk status Diam/Jalan/Lari & auto aim
-                local pr = e.lp
-                if pr and now > pr.t then e.spd = (e.spd or 0) * 0.8 + ((root.Position - pr.p).Magnitude / (now - pr.t)) * 0.2 end
-                e.lp = {p = root.Position, t = now}
-            end
-            if not e.nextArm or now > e.nextArm then
-                e.nextArm = now + 0.4
-                e.inCar = X.carAtPos(root.Position)
-                pcall(X.readAnim, e, m)
-                pcall(refreshArmed, m, e)
-                pcall(refreshTags, m, e, hum)
-            end
-            local pname = (hum and hum.DisplayName ~= "" and hum.DisplayName) or e.pname
-            if e.pname == nil then
-                e.pname = false
-                for k, v in pairs(m:GetAttributes()) do
-                    local kl = tostring(k):lower()
-                    if type(v) == "string" and v ~= "" and (kl == "displayname" or kl == "fullname" or kl == "name" or kl == "npcname") then e.pname = v break end
-                end
-                pname = pname or (e.pname or nil)
-            end
-            local spd = e.spd or 0
-            local mv = spd > 11 and "Lari" or (spd > 2.5 and "Jalan" or "Diam")
-            local act = e.act
-            if not act and spd > 11 then act = "Berlari" elseif not act and spd > 2.5 then act = "Jalan" elseif not act then act = "Berdiri" end
-            local nm = X.npcId(m, e, pname)
-            pname = nm
-            local col = rainbow or cfg.Color
-            local t = e.tags or {}
-            local parts, lines = {}, {}
-            local function B(text, c) parts[#parts + 1] = text lines[#lines + 1] = {text, c} end
-            local shooting = e.shootUntil and now < e.shootUntil
-            local threat = 0
-            if cfg.ShowArmed then
-                if shooting then B("SHOOTING", CL.red) threat = 2 end
-                if e.armed then B("ARMED", CL.orange) threat = math.max(threat, 1) end
-                if t.Attack and not shooting then B("MENYERANG", CL.red) threat = 2 end
-            end
-            if HLP.Tags then
-                if t.Arrest then B("BORGOL", CL.blue) end
-                if t.Surrender then B("MENYERAH", CL.yellow) end
-                if t.Detain then B("TAHAN", CL.yellow) end
-                if t.Fight then B("BERKELAHI", CL.orange) threat = math.max(threat, 1) end
-                if t.Shot then B("KENA TEMBAK", CL.pink)
-                elseif t.Down then B("ROBOH", CL.pink)
-                elseif t.Injured then B("LUKA", CL.pink) end
-                if t.Hit then B("DITABRAK", CL.pink) end
-                if t.Panic then B("PANIK", CL.grey) end
-                if t.Bolo then B("BOLO", CL.purple) threat = math.max(threat, 2) end
-            end
-            if e.inCar and X.carMergeOk(e.inCar) then
-                local cs = e.inCar:FindFirstChild("DriveSeat")
-                local drv = cs and (root.Position - cs.Position).Magnitude < 3.5
-                X.occAdd(e.inCar, (drv and "Sopir NPC" or "Penumpang NPC") .. (#parts > 0 and (" [" .. table.concat(parts, "|") .. "]") or ""), CL.grey, drv)
-                hide(d) return
-            end
-            local flat = nm .. " · " .. mv
-            if pname then flat = pname .. " (" .. act .. ") · " .. mv end
-            if #parts > 0 then flat = flat .. " [" .. table.concat(parts, "|") .. "]" end
-            if HLP.ShowRaw and e.raw and e.raw[1] then flat = flat .. " {" .. e.raw[1] .. "}" lines[#lines + 1] = {"{" .. e.raw[1] .. "}", CL.grey} end
-            while #lines > 4 do table.remove(lines) end
-            if cfg.ShowArmed and shooting then col = CL.red
-            elseif cfg.ShowArmed and (t.Attack or e.armed) then col = cfg.ArmedColor
-            elseif HLP.Tags and (t.Fight or t.Stab) then col = cfg.ArmedColor
-            elseif HLP.Tags and t.Arrest then col = CL.blue
-            elseif HLP.Tags and (t.Detain or t.Surrender) then col = CL.yellow
-            elseif HLP.Tags and (t.Shot or t.Down) then col = Color3.fromRGB(255, 120, 120)
-            elseif HLP.Tags and t.Bolo then col = CL.purple end
-            if rainbow then col = rainbow end
-            local ex = {name = nm, lines = lines, threat = threat, arrow = threat >= 1 and cfg.ShowArmed}
-            ex.sub = act .. " · " .. mv
-            ex.subCol = spd > 11 and CL.orange or CL.grey
-            if threat >= 1 then ex.subCol = col end
-            if cfg.ShowArmed and e.armed then
-                ex.weapon = e.weaponName or "Armed"
-                ex.weaponCol = shooting and CL.red or CL.orange
-                if cfg.ArmedChams then ex.cham = (shooting or t.Attack) and CL.red or cfg.ArmedColor end
-                cnt.armed = cnt.armed + 1 noteThreat(dist)
-            end
-            if shooting then cnt.shooting = cnt.shooting + 1 end
-            if t.Bolo then cnt.bolo = cnt.bolo + 1 end
-            ex.head = m:FindFirstChild("Head")
-            local cf, sz = npcBox(m, root)
-            render(d, cfg, m, cf, sz, hum, col, dist, flat, true, ex)
-        else
-            local ok, cf, size = pcall(m.GetBoundingBox, m)
-            if not ok then hide(d) return end
-            local dist = (camPos - cf.Position).Magnitude
-            if dist > G.MaxDistance then hide(d) return end
-            if e.sub == "Police" and not cfg.ShowPolice then hide(d) return end
-            if not e.nextArm or now > e.nextArm then e.nextArm = now + 0.8 pcall(refreshTags, m, e, nil) end
-            local police = e.sub == "Police"
-            local title = (m.Name == "CivCar" and "Mobil sipil") or m.Name
-            for k, v in pairs(m:GetAttributes()) do
-                local kl = tostring(k):lower()
-                if type(v) == "string" and v ~= "" and (kl == "displayname" or kl == "carname" or kl == "vehiclename" or kl == "model" or kl == "make") then title = v break end
-            end
-            local nm, col = title, rainbow or cfg.Color
-            if police then col = rainbow or cfg.PoliceColor nm = title .. (e.subName and (" [" .. e.subName .. "]") or " [POLISI]") end
-            if e.plate then nm = nm .. " · " .. e.plate .. (e.plateState and (" " .. e.plateState) or "") end
-            local occL = X.occ[m]
-            local t = e.tags or {}
-            local parts, lines = {}, {}
-            local function B(text, c) parts[#parts + 1] = text lines[#lines + 1] = {text, c} end
-            local threat, tcol = 0, nil
-            if HLP.Tags and cfg.Flags ~= false then
-                local function T(level, c) if level > threat then threat, tcol = level, c end end
-                if t.Stolen then B("MOBIL CURIAN", CL.red) T(2, CL.red) cnt.stolen = cnt.stolen + 1 end
-                if t.Warrant then B("WARRANT", CL.red) T(2, CL.red) end
-                if t.Pursuit then B("PURSUIT", CL.red) T(2, CL.red) end
-                if t.Search then B("DICARI", CL.orange) T(1.5, CL.orange) end
-                if t.Bolo then B("BOLO", CL.purple) T(2, CL.purple) cnt.bolo = cnt.bolo + 1 end
-                if t.FakePlate then B("PLAT PALSU", CL.orange) T(1, CL.orange) end
-                if t.Suspended then B("SUSPEND", CL.orange) T(1, CL.orange) end
-                if t.Expired then B("LISENSI/REG EXPIRED", CL.yellow) T(1, CL.yellow) end
-                if t.NoIns then B("TANPA ASURANSI", CL.yellow) T(1, CL.yellow) end
-                if t.Impaired then B("SOPIR MABUK", CL.orange) T(1, CL.orange) end
-                if t.Contraband then B("BARANG ILEGAL", CL.orange) T(1, CL.orange) end
-                if t.NpcDriver then B("SOPIR NPC", CL.grey) end
-            end
-            if cfg.Grappler ~= false then
-                if not e.nextGr or now > e.nextGr then e.nextGr = now + 0.4 e.gr = X.grapplerStatus(m) end
-                local gr = e.gr
-                if gr then
-                    local gc = gr.kind == "hit" and CL.red or CL.orange
-                    B(gr.text, gc)
-                    if not rainbow then col = gc end
-                    if gr.kind == "hit" and 2 > threat then threat, tcol = 2, gc end
-                end
-            end
-            if m:GetAttribute("CivParked") == true then parts[#parts + 1] = "PARKIR" lines[#lines + 1] = {"PARKIR", CL.grey} end
-            local flat = nm
-            if #parts > 0 then flat = nm .. " [" .. table.concat(parts, "|") .. "]" end
-            if tcol and not rainbow then col = tcol end
-            if HLP.ShowRaw and e.raw and e.raw[1] then flat = flat .. " {" .. e.raw[1] .. "}" lines[#lines + 1] = {"{" .. e.raw[1] .. "}", CL.grey} end
-            local ex = {name = title, lines = lines, threat = threat, arrow = threat >= 2}
-            local pstr = e.plate and ("Plat/Seri: " .. e.plate .. (e.plateState and (" " .. e.plateState) or "")) or "Plat tidak terbaca"
-            if police then ex.sub = (e.subName or "Unit polisi") .. " · " .. pstr ex.subCol = CL.green
-            else ex.sub = pstr ex.subCol = e.plate and Color3.fromRGB(235, 235, 245) or CL.grey end
-            if occL then
-                for i = #occL, 1, -1 do table.insert(lines, 1, {occL[i][1], occL[i][2]}) end
-            elseif e.driver then table.insert(lines, 1, {"Sopir: " .. e.driver, CL.grey}) end
-            while #lines > 4 do table.remove(lines) end
-            local ref = e.ref
-            if ref and ref.Parent then
-                local sp = ref.AssemblyLinearVelocity.Magnitude * 0.626
-                if sp > 1 then ex.speedText = math.floor(sp) .. "mph" end
-            end
-            if cfg.ThreatChams ~= false and threat >= 2 then ex.cham = tcol end
-            if threat >= 2 then noteThreat(dist) end
-            render(d, cfg, m, cf, size, nil, col, dist, flat, false, ex)
-        end
-        end)
-        if not okE and not X.warnE then X.warnE = true warn("[DRAXX] " .. tostring(errE)) notify("ESP error: " .. tostring(errE):sub(1, 60)) end
-    end
-    X.threatN = cnt.armed + cnt.shooting + cnt.stolen + cnt.bolo
-    X.cnt, X.tcnt = cnt, tcnt
-    X.espLoad = X.frameDrawn or 0
-    X.frameDrawn = 0
-    X.drawHud(cnt)
+    --// ESP: satu panggilan engine (scan/proses/render dipisah & dibatasi waktu di dalamnya)
+    X.E.step(dt, camPos, now, rainbow)
+    X.drawHud(X.E.cnt)
     updateRadar()
     drawEvidence(camPos)
 
@@ -3925,7 +4718,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "9.0", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "9.5", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -3943,6 +4736,7 @@ local function saveCfg(silent)
     if silent ~= true then notify(ok and ("Config disimpan (" .. #json .. " byte)") or "Gagal simpan (writefile/JSON)") end
 end
 local function loadCfg(silent)
+    if X.B.cfg == false then return false end
     X.cfgStatus = nil
     if not readfile then X.cfgStatus = "executor tidak punya readfile" return false end
     local data, existed, bad
@@ -3992,11 +4786,13 @@ local function loadCfg(silent)
             c.CardStyle = (X.STYLES[c.Style or ""] and X.STYLES[c.Style].CardStyle) or "Modern"
         end
         if not X.CARD_STYLE_SET[c.CardStyle or ""] then c.CardStyle = "Modern" end
+        if X.STYLES[c.CardStyle] then c.Style = c.CardStyle end -- config lama punya dua pilihan: yang tampil dipertahankan
     end
     if not X.CARD_STYLE_SET[M.GlobalCardStyle or ""] then M.GlobalCardStyle = "Modern" end
     if not ({Full = true, Balanced = true, Minimal = true})[M.EspMode or ""] then M.EspMode = "Balanced" end
     M.EspDensity = math.clamp(tonumber(M.EspDensity) or 65, 0, 100)
     M.EspMaxCards = math.clamp(math.floor(tonumber(M.EspMaxCards) or 0), 0, 80)
+    M.EspMaxDraw = math.clamp(math.floor(tonumber(M.EspMaxDraw) or 0), 0, 80)
     X.cfgLoaded = true
     --// migrasi: file lama yang masih menyimpan Accent diabaikan total.
     --// Warna aksen sekarang HANYA berasal dari tema aktif.
@@ -4029,22 +4825,14 @@ function X.colorPick(T, text, tbl, key)
 end
 function X.cardUI(T, cfg)
     T:Section("Kartu ESP")
-    if cfg then
-        T:Segment("Desain kartu ESP", cfg, "CardStyle", X.CARD_STYLES, function()
-            X.applyCardStyle(cfg, cfg.CardStyle)
-            -- segarkan tampilan langsung tanpa perlu membuka ulang menu
-            if Win and Win.current and Win.Select then pcall(Win.Select, Win.current) end
-        end)
-        T:Note("14 desain: Biasa, Modern, Holo, Neon, Minimal, Glass, Tactical, Cyber, Compact, Medical, Nameplate, Premium, Corner, Outline. Desain kartu hanya mengubah tampilan kartu; kotak/health/tracer tetap mengikuti setelan di bawah.", 52)
-    end
     T:Slider("Opacity kartu", G, "CardAlpha", 0.1, 1, 0.02)
     T:Note("Opacity 1 = kartu pekat, kecil = tembus pandang. Warna kartu otomatis mengikuti tema aktif (tidak ada warna aksen terpisah).", 34)
 end
 local function buildCharTab(T, cfg, title, npc)
     T:Section(title)
     T:Toggle("Enable", cfg, "Enabled")
-    T:Segment("Gaya ESP (preset kotak + kartu)", cfg, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(cfg) end)
-    T:Note("Gaya ESP = preset lengkap (kotak + kartu). Untuk mengganti HANYA desain kartu, pakai pilihan Desain Kartu di bawah.", 34)
+    T:Segment("Gaya ESP", cfg, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(cfg) end)
+    T:Note("Satu pilihan gaya per ESP (kotak + kartu). Posisi kartu diatur Layout Engine global: anti-tumpuk, dalam layar, ada garis penghubung ke target.", 40)
     X.cardUI(T, cfg)
     T:Section("Kotak ESP (kustom, bebas kombinasi)")
     T:Toggle("Box 2D (kotak penuh)", cfg, "Box2D") T:Toggle("Box 3D", cfg, "Box3D") T:Toggle("Corner box", cfg, "Corner")
@@ -4072,6 +4860,7 @@ local function buildCharTab(T, cfg, title, npc)
     T:Section("Info")
     T:Toggle("Name", cfg, "Name") T:Toggle("Health Bar", cfg, "Health") T:Toggle("Health Text", cfg, "HealthText")
     T:Toggle("Distance", cfg, "Distance") T:Toggle("Kecepatan", cfg, "Speed") T:Toggle("Senjata / Tool", cfg, "Tool")
+    T:Toggle("Kartu ESP (card)", cfg, "Card") T:Toggle("Garis penghubung kartu", cfg, "Connect")
     T:Section("Extras")
     T:Toggle("Tracer", cfg, "Tracer") T:Toggle("Skeleton", cfg, "Skeleton") T:Toggle("Head Dot", cfg, "HeadDot") T:Toggle("Chams", cfg, "Chams")
     T:Toggle("Box Fill", cfg, "Fill")
@@ -4088,7 +4877,7 @@ local function debugNPC()
     for _, e in pairs(Ents) do
         if e.kind == "NPC" then
             tracked = tracked + 1
-            if e.d.shown then drawn = drawn + 1 end
+            if e.shown then drawn = drawn + 1 end
             groups[e.group or "?"] = (groups[e.group or "?"] or 0) + 1
             for k in pairs(e.anim or {}) do states[k] = (states[k] or 0) + 1 end
         end
@@ -5901,13 +6690,13 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     tc:Cat("Car")
     tc:Section("Car ESP")
     tc:Toggle("Enabled", S.Car, "Enabled")
-    tc:Segment("Gaya ESP (preset kotak + kartu)", S.Car, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(S.Car) end)
+    tc:Segment("Gaya ESP", S.Car, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(S.Car) end)
     X.cardUI(tc, S.Car)
     tc:Section("Kotak ESP (kustom)")
     tc:Toggle("Box 2D (kotak penuh)", S.Car, "Box2D") tc:Toggle("Box 3D", S.Car, "Box3D") tc:Toggle("Corner box", S.Car, "Corner")
     tc:Toggle("Isi kotak (fill)", S.Car, "Fill")
     tc:Section("Info")
-    for _, k in ipairs({"Name", "Distance", "Speed", "Flags", "ShowPolice", "Grappler"}) do tc:Toggle(k, S.Car, k) end
+    for _, k in ipairs({"Name", "Distance", "Speed", "Flags", "ShowPolice", "Grappler", "Card", "Connect", "Tracer"}) do tc:Toggle(k, S.Car, k) end
     tc:Button("SALIN STATUS GRAPPLER (debug)", function()
         local r = myRoot()
         local out = {"Status Grappler kendaraan terdekat (hanya atribut asli game):"}
@@ -7097,7 +7886,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v9.0  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v9.5  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -7385,10 +8174,7 @@ do
     pSet:Slider("Line Thickness", G, "Thickness", 1, 5, 1)
     pSet:Cycle("Tracer Origin", G, "TracerOrigin", {"Bottom", "Center", "Top"})
     pSet:Section("ESP Appearance")
-    pSet:Segment("Desain kartu (semua ESP)", M, "GlobalCardStyle", X.CARD_STYLES, function(v)
-        for _, c in ipairs({S.Player, S.NPC, S.Car}) do X.applyCardStyle(c, v) end
-    end)
-    pSet:Note("Desain kartu global. Pilihan per-tab ESP (Player / NPC / Car) tetap bisa menimpa desain global.", 34)
+    pSet:Note("Gaya ESP dipilih per tab (Player / NPC / Car): satu pilihan gaya untuk tiap ESP. Tata letak kartu (anti-tumpuk, batas layar, garis penghubung) diatur otomatis oleh Layout Engine global.", 52)
     pSet:Section("ESP Density / Display")
     pSet:Segment("Mode tampilan", M, "EspMode", {"Full", "Balanced", "Minimal"})
     pSet:Toggle("Distance-based detail", M, "EspDetail")
@@ -7397,6 +8183,8 @@ do
     pSet:Toggle("Overlap management", M, "EspOverlap")
     pSet:Slider("Kepadatan informasi", M, "EspDensity", 0, 100, 5)
     pSet:Slider("Batas kartu padat (0 = auto)", M, "EspMaxCards", 0, 80, 5)
+    pSet:Toggle("Adaptive performance (anti-freeze)", M, "EspAdaptive")
+    pSet:Slider("Batas entity digambar (0 = auto)", M, "EspMaxDraw", 0, 80, 2)
     pSet:Note("Full = semua info | Balanced = info penting | Minimal = nama + indikator. Smart visibility mengurangi info sekunder saat layar ramai; kepadatan tinggi = lebih banyak kartu boleh detail.", 48)
     pSet:Cat("Tema & Config")
     pSet:Section("Tema lengkap (pratinjau)")
@@ -7466,8 +8254,8 @@ do
             pcall(function()
                 local np, nc, npd, ncd = 0, 0, 0, 0
                 for _, e in pairs(Ents) do
-                    if e.kind == "NPC" then np = np + 1 if e.d.shown then npd = npd + 1 end
-                    else nc = nc + 1 if e.d.shown then ncd = ncd + 1 end end
+                    if e.kind == "NPC" then np = np + 1 if e.shown then npd = npd + 1 end
+                    else nc = nc + 1 if e.shown then ncd = ncd + 1 end end
                 end
                 local r = myRoot()
                 local gi = X.GI
@@ -7506,6 +8294,7 @@ unload = function()
     X.stopFly()
     for p in pairs(PEnts) do removePlayer(p) end
     for m in pairs(Ents) do removeEnt(m) end
+    pcall(X.E.destroyAll) -- lepas SEMUA Drawing / Highlight milik engine ESP
     for _, l in ipairs(cross) do l:Remove() end
     for _, o in ipairs(X.radarDots) do o:Remove() end
     X.radarBG:Remove() X.radarOut:Remove() X.radarH:Remove() X.radarV:Remove() X.radarSelf:Remove() X.radarRing:Remove() X.radarSweep:Remove()
@@ -7534,10 +8323,40 @@ conn(RunService.RenderStepped, function(dt)
     if not ok and not warned then warned = true warn("[DRAXX] " .. tostring(err)) end
 end)
 conn(Workspace.DescendantAdded, function(v) pcall(consider, v) end)
+--// [v9.5] panel lag kecil (kiri bawah, ketuk = copy). Catat frame >80 ms + waktu yang dipakai penempatan kartu.
+pcall(function() -- panel lag dibungkus pcall: kalau ada masalah di sini, script utama tetap jalan
+X.spikeLog = {}
+X.spikeBtn = make("TextButton", {Size = UDim2.fromOffset(330, 96), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8),
+    BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Text = "", AutoButtonColor = false,
+    TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+    Font = Enum.Font.Code, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), Visible = false, ZIndex = 60}, gui)
+X.spikeBtn.Activated:Connect(function() copy(table.concat(X.spikeLog, "\n")) end)
+conn(RunService.Heartbeat, function(dt)
+    if dt > 0.3 then -- jaring pengaman: frame sangat lambat -> engine ESP otomatis diringankan sementara (tanpa mematikan fitur permanen)
+        X.bigSpike = (X.bigSpike or 0) + 1
+        pcall(X.E.panic)
+        if X.bigSpike <= 3 then notify("Lag besar: ESP diringankan sementara") end
+    end
+    if dt < 0.08 then return end
+    local t = os.clock()
+    if t - (X.spikeT or -99) < 2 then return end
+    X.spikeT = t
+    X.spikeN = (X.spikeN or 0) + 1
+    local ec = 0 for _ in pairs(Ents) do ec = ec + 1 end
+    local line = string.format("#%d %dms esp=%.1fms ent=%d drawn=%s q=%d t=%ds", X.spikeN, math.floor(dt * 1000),
+        X.E.st.stepMs, ec, tostring(X.E.st.drawn), X.E.quality, math.floor(t))
+    local log = X.spikeLog
+    log[#log + 1] = line
+    if #log > 40 then table.remove(log, 1) end
+    X.spikeBtn.Text = "LAG v9.5 B=" .. tostring(X.B.place) .. "/" .. tostring(X.B.scan) .. "/" .. tostring(X.B.cfg) .. " (ketuk=copy)\n" .. table.concat(log, "\n", math.max(1, #log - 5), #log)
+    X.spikeBtn.Visible = true
+    pcall(function() if appendfile then appendfile("DRAXX_lag.txt", line .. "\n") end end)
+end)
+end)
 --// scan NPC + mobil OTOMATIS (interval di Settings, ringan: lompat kalau ESP-nya mati / auto scan dimatikan)
 task.spawn(function()
     while running do
-        if M.AutoScan and (S.NPC.Enabled or S.Car.Enabled) then scan() end
+        if M.AutoScan and G.Enabled and (S.NPC.Enabled or S.Car.Enabled) then scan() end
         task.wait(math.max(8, tonumber(M.ScanEvery) or 15)) -- objek baru sudah ditangkap DescendantAdded, scan penuh cuma buat jaga-jaga
     end
 end)
@@ -7589,7 +8408,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "9.0",
+        version = "9.5",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -7687,7 +8506,7 @@ task.spawn(function()
     X.loadUI(1, "Siap")
     task.wait(0.25)
     X.loadDone()
-    notify("DRAXX v9.0 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v9.5 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
