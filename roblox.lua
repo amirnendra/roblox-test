@@ -1,4 +1,4 @@
---// DRAXX v8.9 | Multi-Game Hub + Patrol Helper (Delta)
+--// DRAXX v9.0 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -75,13 +75,9 @@ local C = {
     Item = Color3.fromRGB(19, 28, 44), Item2 = Color3.fromRGB(29, 41, 62),
     Border = Color3.fromRGB(38, 54, 80), Accent = Color3.fromRGB(40, 205, 230),
     Text = Color3.fromRGB(226, 233, 243), Dim = Color3.fromRGB(125, 140, 162),
+    Card = Color3.fromRGB(10, 15, 25), -- warna kartu selalu ikut tema (bukan setelan aksen terpisah)
 }
-local THEMES = {
-    {"DRAXX", Color3.fromRGB(40, 205, 230)}, {"Phantom", Color3.fromRGB(40, 235, 70)}, {"Crimson", Color3.fromRGB(235, 60, 90)},
-    {"Violet", Color3.fromRGB(150, 100, 255)}, {"Ocean", Color3.fromRGB(60, 150, 255)},
-    {"Cyan", Color3.fromRGB(40, 210, 230)}, {"Sunset", Color3.fromRGB(255, 140, 50)},
-    {"Gold", Color3.fromRGB(255, 205, 50)}, {"Pink", Color3.fromRGB(255, 100, 200)},
-}
+--// Accent Color berdiri sendiri DIHAPUS. Aksen hanya berasal dari palet tema.
 local accentFns = {}
 local function reg(fn) fn(C.Accent) table.insert(accentFns, fn) end
 local function setAccent(c)
@@ -160,7 +156,8 @@ function X.applyTheme(name)
             end
         end
     end
-    setAccent(p.Accent)
+    C.Card = card
+    setAccent(p.Accent) -- aksen TIDAK berdiri sendiri: selalu mengikuti palet tema
     M.Theme = name
     G.CardColor = card
     if X.bannerPaint then pcall(X.bannerPaint) end
@@ -175,7 +172,7 @@ local function charCfg(col)
         HeadDot = false, Chams = false, HideDead = true, ShowArmed = true, ArmedAlert = true, Color = col,
         ArmedColor = Color3.fromRGB(255, 40, 40),
         Corner = true, Card = true, Look = false, Arrow = true, Pulse = true, ArmedChams = true, VisCheck = false,
-        Speed = true, Outline = true}
+        Speed = true, Outline = true, Style = "Modern", CardStyle = "Modern"}
 end
 local S = {
     Player = charCfg(Color3.fromRGB(255, 70, 70)),
@@ -183,7 +180,8 @@ local S = {
     Car = {Enabled = true, Box3D = false, Box2D = false, Fill = false, Name = true, Distance = true,
         Tracer = false, Chams = false, Color = Color3.fromRGB(70, 170, 255),
         ShowPolice = true, PoliceColor = Color3.fromRGB(80, 255, 140),
-        Corner = true, Card = true, Arrow = true, Pulse = true, ThreatChams = true, Speed = true, Flags = true, Grappler = true, Outline = true},
+        Corner = true, Card = true, Arrow = true, Pulse = true, ThreatChams = true, Speed = true, Flags = true, Grappler = true, Outline = true,
+        Style = "Modern", CardStyle = "Modern"},
 }
 S.Player.Tool = true
 S.Player.Skeleton = true
@@ -199,20 +197,55 @@ local M = {Theme = "DRAXX", PerfHud = false, Banner = true, ProfilePick = "Auto"
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
     JumpOn = false, JumpValue = 80, GravityOn = false, GravityValue = 60, AntiAFK = true,
-    UnlimitedZoom = false, JoinNotify = true, ClickTP = false, UIScale = 1}
+    UnlimitedZoom = false, JoinNotify = true, ClickTP = false, UIScale = 1,
+    --// ESP Card density / display (dipakai semua jenis ESP)
+    EspMode = "Balanced", EspDetail = true, EspSmart = true, EspCompact = false, EspOverlap = true,
+    EspDensity = 65, EspMaxCards = 0, GlobalCardStyle = "Modern"}
 
---// GAYA ESP: pilih satu (Box / Biasa / Modern), tiap ESP (Player, NPC, Car) punya pilihan sendiri
+--// ESP CARD COLLECTION -------------------------------------------------------
+--// Desain kartu lama tetap ada (Biasa, Modern, Holo, Neon). Ditambah 10 desain
+--// baru. Gaya ESP = preset kotak + desain kartu. Desain kartu juga bisa dipilih
+--// sendiri lewat "Desain Kartu" di tab ESP atau Settings > ESP Appearance.
+X.CARD_STYLES = {
+    "Biasa", "Modern", "Holo", "Neon",
+    "Minimal", "Glass", "Tactical", "Cyber", "Compact",
+    "Medical", "Nameplate", "Premium", "Corner", "Outline",
+}
+X.CARD_STYLE_SET = {}
+for _, n in ipairs(X.CARD_STYLES) do X.CARD_STYLE_SET[n] = true end
+
+--// GAYA ESP: pilih satu, tiap ESP (Player, NPC, Car) punya pilihan sendiri
 X.STYLES = {
-    Box = {Neon = false, Box2D = true, Outline = true, Box3D = false, Corner = true, Card = false, Pulse = false, Arrow = false, Look = false, Fill = true, FillAlpha = 0.9, BoxCombo = true},
-    Biasa = {Neon = false, Plain = true, Holo = false, Box3D = true, Box2D = false, Corner = false, Outline = false, Card = false, Pulse = false, Arrow = false, Look = false, Fill = false, BoxCombo = false},
-    Holo = {Neon = false, Plain = false, Holo = true, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false},
-    Neon = {Neon = true, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false},
-    Modern = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false},
+    Box = {Neon = false, Box2D = true, Outline = true, Box3D = false, Corner = true, Card = false, Pulse = false, Arrow = false, Look = false, Fill = true, FillAlpha = 0.9, BoxCombo = true, CardStyle = "Modern"},
+    Biasa = {Neon = false, Plain = true, Holo = false, Box3D = true, Box2D = false, Corner = false, Outline = false, Card = false, Pulse = false, Arrow = false, Look = false, Fill = false, BoxCombo = false, CardStyle = "Biasa"},
+    Holo = {Neon = false, Plain = false, Holo = true, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false, CardStyle = "Holo"},
+    Neon = {Neon = true, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false, CardStyle = "Neon"},
+    Modern = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false, CardStyle = "Modern"},
+    -- 10 desain kartu baru
+    Minimal = {Neon = false, Plain = false, Holo = false, Corner = false, Box2D = true, Box3D = false, Outline = true, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = true, CardStyle = "Minimal"},
+    Glass = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false, CardStyle = "Glass"},
+    Tactical = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false, CardStyle = "Tactical"},
+    Cyber = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false, CardStyle = "Cyber"},
+    Compact = {Neon = false, Plain = false, Holo = false, Corner = false, Box2D = true, Box3D = false, Outline = true, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = true, CardStyle = "Compact"},
+    Medical = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false, CardStyle = "Medical"},
+    Nameplate = {Neon = false, Plain = false, Holo = false, Corner = false, Box2D = false, Box3D = false, Outline = false, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Nameplate"},
+    Premium = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false, CardStyle = "Premium"},
+    Corner = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = false, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Corner"},
+    Outline = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = false, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Outline"},
 }
 function X.applyStyle(cfg)
     if cfg.Style == "Box" or not X.STYLES[cfg.Style or ""] then cfg.Style = "Modern" end
     local st = X.STYLES[cfg.Style]
     if st then for k, v in pairs(st) do cfg[k] = v end end
+    cfg.CardStyle = (st and st.CardStyle) or cfg.Style or "Modern"
+    if not X.CARD_STYLE_SET[cfg.CardStyle] then cfg.CardStyle = "Modern" end
+end
+function X.applyCardStyle(cfg, name)
+    if not X.CARD_STYLE_SET[name or ""] then name = "Modern" end
+    cfg.CardStyle = name
+    -- desain kartu tidak mematikan fitur lama: hanya menentukan tampilan kartu
+    if name == "Biasa" then cfg.Plain = true cfg.Card = false
+    else cfg.Plain = false cfg.Card = true end
 end
 for _, c in ipairs({S.Player, S.NPC, S.Car}) do c.Style = "Modern" X.applyStyle(c) end
 S.Player.Look = true S.NPC.Look = false
@@ -377,7 +410,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v8.9", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v9.0", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -636,10 +669,11 @@ do
     eTog("TRACER", X4(1), 28, {{S.Player, "Tracer"}, {S.NPC, "Tracer"}, {S.Car, "Tracer"}}) eTog("SKELETON", X4(2), 28, {{S.Player, "Skeleton"}})
     eTog("HEALTH", X4(3), 28, {{S.Player, "Health"}, {S.NPC, "Health"}}) eTog("CHAMS", X4(4), 28, {{S.Player, "Chams"}, {S.NPC, "Chams"}, {S.Car, "Chams"}})
     local styleBtn = smallBtn(pg5, "STYLE", 14, 54, 72, function()
-        local order = {"Biasa", "Modern", "Holo", "Neon"}
-        local nxt = order[(table.find(order, S.Player.Style) or 0) % #order + 1]
+        local order = X.CARD_STYLES
+        local cur = S.Player.CardStyle or S.Player.Style or "Modern"
+        local nxt = order[(table.find(order, cur) or 0) % #order + 1]
         for _, c in ipairs({S.Player, S.NPC, S.Car}) do c.Style = nxt X.applyStyle(c) end
-        notify("Gaya ESP: " .. nxt)
+        notify("Desain kartu ESP: " .. nxt)
     end)
     styleBtn.Size = UDim2.fromOffset(72, 22)
     eTog("FULLBRIGHT", X4(2), 54, {{M, "Fullbright"}}, function(on) if not on then X.restoreLighting() end end)
@@ -864,7 +898,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 8.8    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 9.0    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -968,7 +1002,7 @@ do
                 t.b.TextColor3 = on and C.Accent or C.Dim
                 t.st.Color = on and C.Accent or C.Border
             end
-            styleBtn.Text = "GAYA: " .. string.upper(tostring(S.Player.Style))
+            styleBtn.Text = "CARD: " .. string.upper(tostring(S.Player.CardStyle or S.Player.Style or "Modern"))
             styleBtn.TextColor3 = C.Accent
         elseif page == 4 then
             if rr then
@@ -1533,6 +1567,11 @@ local function hide(d)
         if x.Hdr then x.Hdr.Visible = false x.Dia.Visible = false end if x.Lead2 then x.Lead2.Visible = false end if x.Div then x.Div.Visible = false end
         x.Scan.Visible = false x.Tri.Visible = false x.Dot.Visible = false x.Lead.Visible = false
         for _, l in ipairs(x.Tick) do l.Visible = false end
+        if x.CCard then for _, l in ipairs(x.CCard) do l.Visible = false end end
+        if x.CTick then for _, l in ipairs(x.CTick) do l.Visible = false end end
+        if x.CScan then x.CScan.Visible = false end
+        if x.CDot then x.CDot.Visible = false end
+        x._placed = false x.cardHasDistance = false
         if x.Arrow then x.Arrow.Visible = false end
     end
 end
@@ -1569,6 +1608,13 @@ function X.ensureExt(d)
     x.Lead = draw("Line", {Thickness = 1, Visible = false})
     x.Tick = {}
     for i = 1, 8 do x.Tick[i] = draw("Line", {Thickness = 1, Visible = false}) end
+    --// objek tambahan untuk 10 desain kartu baru (dipakai ulang / pooling, tidak dibuat per frame)
+    x.CCard = {}
+    for i = 1, 8 do x.CCard[i] = draw("Line", {Thickness = 1, Visible = false}) end
+    x.CTick = {}
+    for i = 1, 4 do x.CTick[i] = draw("Line", {Thickness = 1, Visible = false}) end
+    x.CScan = draw("Line", {Thickness = 1, Visible = false})
+    x.CDot = draw("Circle", {Filled = true, NumSides = 10, Radius = 2, Visible = false})
     pcall(function()
         x.BoxOut.ZIndex = 1 d.Box.ZIndex = 2 x.CardBg.ZIndex = 2 x.CardBar.ZIndex = 3 x.CardBorder.ZIndex = 3
         x.NameBg.ZIndex = 2 x.InfoBg.ZIndex = 2 x.ToolBg.ZIndex = 2
@@ -1640,6 +1686,116 @@ function X.putTxt(obj, text, size, col, cx, y)
     obj.Color = col
     obj.Position = Vector2.new(cx - wt / 2, y)
     return wb
+end
+
+--// UPDATE HANYA YANG BERUBAH: ukuran teks di-cache per kartu (text + size).
+--// Kalau teks sama, TextBounds tidak dihitung ulang setiap frame (hemat CPU).
+function X.measure(d, key, obj, text, size)
+    d.wcache = d.wcache or {}
+    local c = d.wcache[key]
+    if c and c.t == text and c.s == size then return c.wb, c.wt end
+    local wb, wt = X.txtW(obj, text, size)
+    d.wcache[key] = {t = text, s = size, wb = wb, wt = wt}
+    return wb, wt
+end
+
+--// CARD OVERLAP MANAGEMENT ------------------------------------------------
+--// Kartu yang saling menumpuk digeser vertikal secara proporsional. Posisi
+--// sebelumnya dipakai sebagai acuan (bukan hasil frame berjalan) supaya urutan
+--// render tidak membuat kartu "berkedip". Offset dihaluskan agar tidak goyang.
+function X.placeCard(d, left, top, w, h)
+    if M.EspOverlap == false then
+        d.rectOff = (d.rectOff or 0) * 0.75
+        if math.abs(d.rectOff) < 0.2 then d.rectOff = 0 end
+        return left, top + d.rectOff
+    end
+    local vp = Camera.ViewportSize
+    local prev = X.frameRects
+    local function hit(l, t)
+        if not prev then return false end
+        for _, r in ipairs(prev) do
+            if r.d ~= d and l < r.x + r.w + 2 and l + w + 2 > r.x and t < r.y + r.h + 2 and t + h + 2 > r.y then return true end
+        end
+        return false
+    end
+    local step = math.max(7, math.floor(h * 0.62))
+    local dir = (top + h / 2 < vp.Y / 2) and -1 or 1
+    local base = top + (d.rectOff or 0)
+    local best = base
+    if hit(left, base) then
+        local found = false
+        for i = 1, 4 do
+            local a = base + dir * step * i
+            if not hit(left, a) then best, found = a, true break end
+            local b = base - dir * step * i
+            if not hit(left, b) then best, found = b, true break end
+        end
+        if not found then best = base + dir * step end
+    end
+    best = math.clamp(best, 2, math.max(2, vp.Y - h - 2))
+    local target = best - top
+    d.rectOff = (d.rectOff or 0) + (target - (d.rectOff or 0)) * 0.35
+    if math.abs(d.rectOff - target) < 0.4 then d.rectOff = target end
+    local ty = top + d.rectOff
+    X.frameRects = X.frameRects or {}
+    if #X.frameRects < 28 then X.frameRects[#X.frameRects + 1] = {d = d, x = left, y = ty, w = w, h = h} end
+    return left, ty
+end
+
+function X.shiftCardExt(x, dx, dy)
+    if dx == 0 and dy == 0 then return end
+    local dv = Vector2.new(dx, dy)
+    local function pos(o) if o and o.Visible ~= false then o.Position = o.Position + dv end end
+    pos(x.CardBg) pos(x.CardBorder) pos(x.CardBar) pos(x.NameBg) pos(x.InfoBg) pos(x.ToolBg)
+    for _, t in ipairs(x.Lines or {}) do if t.Visible then t.Position = t.Position + dv end end
+    local function seg(o) if o and o.Visible then o.From = o.From + dv o.To = o.To + dv end end
+    seg(x.Div) seg(x.Lead2) seg(x.Lead)
+    for _, l in ipairs(x.CCard or {}) do seg(l) end
+    for _, l in ipairs(x.CTick or {}) do seg(l) end
+    seg(x.CScan)
+    if x.CDot and x.CDot.Visible then x.CDot.Position = x.CDot.Position + dv end
+    if x.Hdr and x.Hdr.Visible then
+        x.Hdr.PointA = x.Hdr.PointA + dv x.Hdr.PointB = x.Hdr.PointB + dv
+        x.Hdr.PointC = x.Hdr.PointC + dv x.Hdr.PointD = x.Hdr.PointD + dv
+    end
+    if x.Dia and x.Dia.Visible then
+        x.Dia.PointA = x.Dia.PointA + dv x.Dia.PointB = x.Dia.PointB + dv
+        x.Dia.PointC = x.Dia.PointC + dv x.Dia.PointD = x.Dia.PointD + dv
+    end
+    if x.hpUnder then x.hpUnder.x = x.hpUnder.x + dx x.hpUnder.y = x.hpUnder.y + dy end
+end
+
+--// tulis baris teks kartu (dipakai semua desain baru; satu implementasi terpusat)
+function X.cardRows(x, rows, nrows, left, top, padX, gapAfterFirst)
+    local yy = top
+    for i = 1, nrows do
+        local t = x.Lines[i]
+        t.Position = Vector2.new(left + padX, yy)
+        t.Visible = true
+        yy = yy + rows[i][3] + 1
+        if gapAfterFirst and i == 1 and nrows > 1 then yy = yy + 3 end
+    end
+    return yy
+end
+
+--// bingkai sudut untuk kartu (Corner Bracket / Tactical / Premium)
+function X.cardBrackets(x, left, top, w, h, len, col, thick, transparency)
+    len = math.clamp(len or math.min(w, h) * 0.22, 3, 16)
+    local pts = {
+        {left, top, left + len, top}, {left, top, left, top + len},
+        {left + w, top, left + w - len, top}, {left + w, top, left + w, top + len},
+        {left, top + h, left + len, top + h}, {left, top + h, left, top + h - len},
+        {left + w, top + h, left + w - len, top + h}, {left + w, top + h, left + w, top + h - len},
+    }
+    for i, l in ipairs(x.CCard or {}) do
+        local p = pts[i]
+        if p then
+            l.From = Vector2.new(p[1], p[2]) l.To = Vector2.new(p[3], p[4])
+            l.Color = col l.Thickness = thick or 1
+            l.Transparency = transparency or 0
+            l.Visible = true
+        else l.Visible = false end
+    end
 end
 
 --// status Grappler kendaraan: HANYA dari atribut yang benar-benar ada di game
@@ -1722,7 +1878,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         x.BoxOut.Position = Vector2.new(x1, y1) x.BoxOut.Size = Vector2.new(w, h) x.BoxOut.Thickness = th + 2
     end
     local cornerOn = cfg.Corner and not cfg.Box2D
-    local cl = cfg.Holo and math.clamp(math.min(w, h) * 0.2, 4, 22) or math.clamp(math.min(w, h) * 0.28, 4, 32)
+    local cl = (cfg.Holo and math.clamp(math.min(w, h) * 0.2, 4, 22)) or math.clamp(math.min(w, h) * 0.28, 4, 32)
     local cs = {
         {x1, y1, x1 + cl, y1}, {x1, y1, x1, y1 + cl}, {x2, y1, x2 - cl, y1}, {x2, y1, x2, y1 + cl},
         {x1, y2, x1 + cl, y2}, {x1, y2, x1, y2 - cl}, {x2, y2, x2 - cl, y2}, {x2, y2, x2, y2 - cl},
@@ -1734,42 +1890,115 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     d.Fill.Visible = cfg.Fill or (pulse > 0 and thr >= 2)
     if d.Fill.Visible then d.Fill.Position = Vector2.new(x1, y1) d.Fill.Size = Vector2.new(w, h) d.Fill.Color = col d.Fill.Transparency = cfg.Fill and (cfg.FillAlpha or 0.25) or (0.08 + 0.22 * pulse) end
 
-    -- kartu nama: panel gelap + aksen warna + baris-baris badge (teks dipusatkan manual, lebar kartu = teks terlebar + padding)
-    local useCard = cfg.Name and ex.name and cfg.Card and not plain
-    d.Name.Visible = cfg.Name and not useCard
+    local cardStyle = cfg.CardStyle or cfg.Style or "Modern"
+    if not X.CARD_STYLE_SET[cardStyle] then cardStyle = "Modern" end
+    if plain then cardStyle = "Biasa" end
     for _, t in ipairs(x.Lines) do t.Visible = false end
     x.CardBg.Visible = false x.CardBar.Visible = false x.Lead.Visible = false
     x.CardBorder.Visible = false x.NameBg.Visible = false x.InfoBg.Visible = false x.ToolBg.Visible = false
-    if x.Hdr then x.Hdr.Visible = false x.Dia.Visible = false end if x.Lead2 then x.Lead2.Visible = false end if x.Div then x.Div.Visible = false end
-    local cardC, cardA = G.CardColor or Color3.fromRGB(12, 12, 18), G.CardAlpha or 0.92
+    if x.Hdr then x.Hdr.Visible = false x.Dia.Visible = false end
+    if x.Lead2 then x.Lead2.Visible = false end
+    if x.Div then x.Div.Visible = false end
+    for _, l in ipairs(x.CCard) do l.Visible = false end
+    for _, l in ipairs(x.CTick) do l.Visible = false end
+    x.CScan.Visible = false x.CDot.Visible = false
+    x._placed = false x.cardHasDistance = false
+
+    --// warna kartu SELALU dari tema (tidak ada accent/card color terpisah)
+    local cardC = C.Card or G.CardColor or Color3.fromRGB(10, 17, 32)
+    local cardA = G.CardAlpha or 0.92
+    local cardT = 1 - math.clamp(cardA, 0.05, 1) -- slider Opacity: 1 = pekat
     x.CardBg.Color = cardC x.NameBg.Color = cardC x.InfoBg.Color = cardC x.ToolBg.Color = cardC
-    x.NameBg.Transparency = cardA * 0.87 x.InfoBg.Transparency = cardA * 0.87 x.ToolBg.Transparency = cardA * 0.87
+    x.NameBg.Transparency = math.min(0.95, cardT + 0.06)
+    x.InfoBg.Transparency = x.NameBg.Transparency x.ToolBg.Transparency = x.NameBg.Transparency
+
+    local useCard = cfg.Name and ex.name and cfg.Card and not plain and cardStyle ~= "Biasa"
+    d.Name.Visible = cfg.Name and not useCard
+    if useCard then X.frameDrawn = (X.frameDrawn or 0) + 1 end
+
+    --// DENSITY & INFORMATION PRIORITY
+    --// urutan: Player Name > Health > Distance > Status tambahan
+    local mode = M.EspMode or "Balanced"
+    local densLvl = 3
+    if M.EspDetail ~= false then
+        if dist > 230 then densLvl = 1 elseif dist > 115 then densLvl = 2 end
+    end
+    if mode == "Minimal" then densLvl = math.min(densLvl, 1)
+    elseif mode == "Balanced" then densLvl = math.min(densLvl, 2) end
+    if M.EspCompact then densLvl = math.min(densLvl, 1) end
+    if M.EspSmart ~= false then
+        local loadNow = X.espLoad or 0
+        local cap = math.max(3, math.floor((tonumber(M.EspDensity) or 65) * 0.30))
+        if loadNow > cap then densLvl = 1
+        elseif loadNow > cap * 0.65 then densLvl = math.min(densLvl, 2) end
+        local maxCards = tonumber(M.EspMaxCards) or 0
+        if maxCards > 0 and loadNow > maxCards then densLvl = 1 end
+    end
+
     if useCard then
-        local rows = {{X.cut(ex.name, 30), Color3.new(1, 1, 1), ts + 1}}
-        if ex.sub then rows[#rows + 1] = {X.cut(ex.sub, 38), ex.subCol or Color3.fromRGB(190, 190, 200), ts - 2} end
-        local maxLn = dist > 140 and 1 or (dist > 70 and 3 or 4)
-        for li, ln in ipairs(ex.lines or {}) do
-            if li > maxLn then break end
-            rows[#rows + 1] = {X.cut(ln[1], 38), ln[2], ts - 1}
+        local newLayout = cardStyle ~= "Holo" and cardStyle ~= "Neon" and cardStyle ~= "Modern"
+        local baseTs = ts
+        if M.EspCompact or cardStyle == "Compact" then baseTs = math.max(8, ts - 2) end
+        local maxRows = densLvl >= 3 and 4 or (densLvl >= 2 and 3 or 1)
+        if cardStyle == "Compact" then maxRows = math.min(maxRows, 2)
+        elseif cardStyle == "Minimal" then maxRows = math.min(maxRows, 3) end
+        local cardDim = Color3.fromRGB(176, 190, 210)
+        local rows = {{X.cut(ex.name, densLvl >= 2 and 30 or 18), Color3.new(1, 1, 1), baseTs + (newLayout and 0 or 1)}}
+        local seen = {[rows[1][1]] = true}
+        if densLvl >= 2 and ex.sub then
+            local stxt = X.cut(ex.sub, 38)
+            rows[#rows + 1] = {stxt, ex.subCol or cardDim, math.max(8, baseTs - 2)}
+            seen[stxt] = true
         end
-        local nrows = math.min(#rows, #x.Lines)
+        if cardStyle == "Medical" and hum and cfg.Health then
+            local hp = math.floor(math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1) * 100)
+            rows[#rows + 1] = {string.format("HP %d%%", hp), C.Accent, math.max(8, baseTs - 1)}
+        end
+        local maxLn = densLvl >= 3 and (dist > 140 and 2 or 4) or (densLvl >= 2 and 1 or 0)
+        --// prioritas: Name > Health (bar) > Distance > Status tambahan
+        if cfg.Distance and newLayout then
+            local dtxt = math.floor(dist) .. "m"
+            if cfg.Speed ~= false and densLvl >= 2 and ex.speedText then dtxt = dtxt .. " | " .. ex.speedText end
+            rows[#rows + 1] = {dtxt, Color3.fromRGB(170, 185, 205), math.max(8, baseTs - 2)}
+            x.cardHasDistance = true
+        end
+        for li, ln in ipairs(ex.lines or {}) do
+            if #rows >= maxRows + 2 or li > maxLn then break end
+            local txt = X.cut(ln[1], 38)
+            if not seen[txt] then
+                seen[txt] = true
+                rows[#rows + 1] = {txt, ln[2] or cardDim, math.max(8, baseTs - 1)}
+            end
+        end
+        if x.cardHasDistance then
+            local maxTotal = (cardStyle == "Compact" and 3) or (cardStyle == "Minimal" and 4) or #x.Lines
+            while #rows > maxTotal do table.remove(rows) end -- buang status sekunder paling akhir, jarak tetap
+        end
+        while #rows > #x.Lines do table.remove(rows) end
+        local nrows = #rows
         local maxW, total = 0, 4
         for i = 1, nrows do
             local r, t = rows[i], x.Lines[i]
             t.Color = r[2]
-            local wb, wt = X.txtW(t, r[1], r[3])
+            local wb, wt = X.measure(d, "card" .. i, t, r[1], r[3])
             r.wt = wt
             if wb > maxW then maxW = wb end
             total = total + r[3] + 1
         end
+        local hpOn = (cfg.Health and hum) and true or false
+        local hpSpace = hpOn and 5 or 0
         x.Lead.Visible = false
-        if cfg.Holo then
-            -- HOLO: panel di SAMPING kotak (bukan di atas), ada garis penghubung + strip aksen di atas, teks rata kiri
+
+        if cardStyle == "Holo" then
+            -- HOLO lama: panel di samping kotak + garis penghubung + strip aksen
             local cw = math.max(maxW + 22, 116)
             local px, side = x2 + 18, 1
             if px + cw > vp.X - 4 then px, side = x1 - 18 - cw, -1 end
             local top = math.clamp(y1, 2, math.max(2, vp.Y - total - 6))
-            x.CardBg.Position = Vector2.new(px, top) x.CardBg.Size = Vector2.new(cw, total + 4) x.CardBg.Transparency = cardA x.CardBg.Visible = true
+            local nx, ny = X.placeCard(d, px, top, cw, total + 4)
+            px, top = nx, ny
+            x._placed = true
+            x.CardBg.Position = Vector2.new(px, top) x.CardBg.Size = Vector2.new(cw, total + 4) x.CardBg.Transparency = cardT x.CardBg.Visible = true
             x.CardBorder.Position = Vector2.new(px, top) x.CardBorder.Size = Vector2.new(cw, total + 4) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.85 x.CardBorder.Visible = true
             x.CardBar.Position = Vector2.new(px, top) x.CardBar.Size = Vector2.new(cw, 2) x.CardBar.Color = bcol x.CardBar.Visible = true
             x.Lead.From = Vector2.new(side == 1 and x2 or x1, math.clamp(y1 + 10, top + 2, top + total))
@@ -1786,8 +2015,8 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
                 end
             end
             x.CardBg.Size = Vector2.new(cw, yy - top + 2) x.CardBorder.Size = x.CardBg.Size
-        elseif cfg.Neon and x.Hdr and x.Lead2 and nrows >= 1 then
-            -- NEON CALLOUT: garis penunjuk diagonal dari pojok kotak ke garis datar; chip nama miring di atas garis, info di bawah garis
+        elseif cardStyle == "Neon" and x.Hdr and x.Lead2 and nrows >= 1 then
+            -- NEON lama: callout diagonal + chip nama miring
             local nameW = rows[1].wt or 40
             local hh = rows[1][3] + 5
             local tagW = math.max(maxW + 16, nameW + 30)
@@ -1797,6 +2026,12 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
             local sx = ax + dirx * 18
             local ex2 = sx + dirx * tagW
             local left = math.min(sx, ex2)
+            local hpH = hpOn and 9 or 0
+            local nl, nly = X.placeCard(d, left, ly, tagW, total + hpH + 4)
+            local ox, oy = nl - left, nly - ly
+            left, ly = nl, nly
+            sx, ex2 = sx + ox, ex2 + ox
+            x._placed = true
             x.Lead.From = Vector2.new(ax, y1) x.Lead.To = Vector2.new(sx, ly) x.Lead.Color = bcol x.Lead.Transparency = 0.95 x.Lead.Thickness = 1.5 x.Lead.Visible = true
             x.Lead2.From = Vector2.new(sx, ly) x.Lead2.To = Vector2.new(ex2, ly) x.Lead2.Color = bcol x.Lead2.Transparency = 0.95 x.Lead2.Thickness = 1.5 x.Lead2.Visible = true
             local cwid = nameW + 18
@@ -1806,11 +2041,10 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
             x.Hdr.Color = bcol x.Hdr.Transparency = 1 x.Hdr.Visible = true
             x.Lines[1].Color = Color3.fromRGB(10, 10, 14)
             x.Lines[1].Position = Vector2.new(chipL + 9, ly - hh + 2) x.Lines[1].Visible = true
-            local hpH = (cfg.Health and hum) and 9 or 0 -- ruang health bar tepat di bawah nama (Neon)
             if hpH > 0 then x.hpUnder = {x = left, y = ly + 5, w = tagW} end
             if nrows > 1 then
                 local bodyH = total - 4 - rows[1][3] - 1 + 4 + hpH
-                x.CardBg.Position = Vector2.new(left, ly + 2) x.CardBg.Size = Vector2.new(tagW, bodyH) x.CardBg.Transparency = cardA x.CardBg.Visible = true
+                x.CardBg.Position = Vector2.new(left, ly + 2) x.CardBg.Size = Vector2.new(tagW, bodyH) x.CardBg.Transparency = cardT x.CardBg.Visible = true
                 x.CardBar.Position = Vector2.new(dirx == 1 and left or (left + tagW - 2), ly + 2) x.CardBar.Size = Vector2.new(2, bodyH) x.CardBar.Color = bcol x.CardBar.Visible = true
                 local yy = ly + 5 + hpH
                 for i = 2, nrows do
@@ -1822,25 +2056,226 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
             x.Dia.PointA = Vector2.new(ax, y1 - 4) x.Dia.PointB = Vector2.new(ax + 4, y1) x.Dia.PointC = Vector2.new(ax, y1 + 4) x.Dia.PointD = Vector2.new(ax - 4, y1)
             x.Dia.Color = bcol x.Dia.Transparency = 1 x.Dia.Visible = true
         else
-            -- KARTU DRAXX: persegi panjang rata kiri sejajar kotak, lebar minimum seragam, bar status di kiri, garis pemisah di bawah nama
-            local cw = math.max(maxW + 22, 116)
-            local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
-            local top = math.max(2, y1 - 5 - total)
-            x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, total) x.CardBg.Transparency = cardA x.CardBg.Visible = true
-            x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, total) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.88 x.CardBorder.Visible = true
-            x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(3, total) x.CardBar.Color = bcol x.CardBar.Visible = true
-            local yy = top + 2
-            for i = 1, nrows do
-                local t = x.Lines[i]
-                t.Position = Vector2.new(left + 9, yy) t.Visible = true
-                yy = yy + rows[i][3] + 1
-                if i == 1 and nrows > 1 then
-                    if x.Div then x.Div.From = Vector2.new(left + 8, yy + 1) x.Div.To = Vector2.new(left + cw - 6, yy + 1)
-                    x.Div.Color = C.Accent x.Div.Transparency = 0.7 x.Div.Thickness = 1 x.Div.Visible = true end
-                    yy = yy + 3
+            --// ================= 10 DESAIN KARTU BARU + MODERN =================
+            if cardStyle == "Modern" then
+                local cw = math.max(maxW + 22, 116)
+                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
+                local top = math.max(2, y1 - 5 - total)
+                local cardH = total + hpSpace + 2
+                local nx, ny = X.placeCard(d, left, top, cw, cardH)
+                left, top = nx, ny
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = cardT x.CardBg.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.55 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(3, cardH) x.CardBar.Color = bcol x.CardBar.Visible = true
+                local yy = top + 2
+                for i = 1, nrows do
+                    local t = x.Lines[i]
+                    t.Position = Vector2.new(left + 9, yy) t.Visible = true
+                    yy = yy + rows[i][3] + 1
+                    if i == 1 and nrows > 1 then
+                        if x.Div then
+                            x.Div.From = Vector2.new(left + 8, yy + 1) x.Div.To = Vector2.new(left + cw - 6, yy + 1)
+                            x.Div.Color = C.Accent x.Div.Transparency = 0.7 x.Div.Thickness = 1 x.Div.Visible = true
+                        end
+                        yy = yy + 3
+                    end
                 end
+                if hpOn then x.hpUnder = {x = left + 8, y = top + cardH - 4, w = cw - 16} end
+
+            elseif cardStyle == "Minimal" then
+                local cw = math.max(maxW + 14, 64)
+                local cardH = total + hpSpace + 2
+                local left = math.clamp(cx - cw / 2, 4, math.max(4, vp.X - cw - 4))
+                local top = math.max(2, y1 - 6 - cardH)
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.min(0.94, cardT + 0.10) x.CardBg.Visible = true
+                x.CardBar.Position = Vector2.new(left, top + cardH - 1) x.CardBar.Size = Vector2.new(cw, 1) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.5 x.CardBar.Visible = true
+                X.cardRows(x, rows, nrows, left, top + 3, 7, true)
+                if hpOn then x.hpUnder = {x = left + 5, y = top + cardH - 4, w = cw - 10} end
+
+            elseif cardStyle == "Glass" then
+                local cw = math.max(maxW + 28, 108)
+                local cardH = total + hpSpace + 6
+                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
+                local top = math.max(2, y1 - 7 - cardH)
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.18, cardT - 0.10) x.CardBg.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.45 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left + 1, top) x.CardBar.Size = Vector2.new(cw - 2, 2) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.25 x.CardBar.Visible = true
+                for i = 1, 3 do
+                    local l = x.CTick[i]
+                    l.From = Vector2.new(left + cw - 10 - i * 3, top + 3) l.To = Vector2.new(left + cw - 8 - i * 3, top + 3)
+                    l.Color = C.Accent l.Transparency = 0.45 l.Thickness = 1 l.Visible = true
+                end
+                local yy = X.cardRows(x, rows, nrows, left, top + 4, 10, true)
+                if x.Div and nrows > 1 then
+                    local dy = top + 4 + rows[1][3] + 2
+                    x.Div.From = Vector2.new(left + 9, dy) x.Div.To = Vector2.new(left + cw - 9, dy)
+                    x.Div.Color = C.Accent x.Div.Transparency = 0.72 x.Div.Thickness = 1 x.Div.Visible = true
+                end
+                if hpOn then x.hpUnder = {x = left + 7, y = top + cardH - 4, w = cw - 14} end
+
+            elseif cardStyle == "Tactical" then
+                local cw = math.max(maxW + 34, 132)
+                local px = x2 + 14
+                if px + cw > vp.X - 4 then px = x1 - 14 - cw end
+                local left = math.clamp(px, 4, math.max(4, vp.X - cw - 4))
+                local cardH = total + hpSpace + 8
+                local top = math.clamp(y1, 2, math.max(2, vp.Y - cardH - 2))
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.05, cardT - 0.04) x.CardBg.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Border x.CardBorder.Transparency = 0.5 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(3, cardH) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.1 x.CardBar.Visible = true
+                X.cardBrackets(x, left, top, cw, cardH, 10, C.Accent, 1.5, 0.15)
+                local yy = X.cardRows(x, rows, nrows, left, top + 5, 11, true)
+                if x.Div and nrows > 1 then
+                    local dy = top + 5 + rows[1][3] + 2
+                    x.Div.From = Vector2.new(left + 10, dy) x.Div.To = Vector2.new(left + cw - 10, dy)
+                    x.Div.Color = C.Accent x.Div.Transparency = 0.55 x.Div.Thickness = 1 x.Div.Visible = true
+                end
+                for i = 1, 3 do
+                    local l = x.CTick[i]
+                    local ty = top + 7 + (cardH - 16) * (i / 4)
+                    l.From = Vector2.new(left + cw - 7, ty) l.To = Vector2.new(left + cw - (i % 2 == 0 and 3 or 4), ty)
+                    l.Color = C.Accent l.Transparency = 0.55 l.Thickness = 1 l.Visible = true
+                end
+                if hpOn then x.hpUnder = {x = left + 9, y = top + cardH - 4, w = cw - 18} end
+
+            elseif cardStyle == "Cyber" then
+                local cw = math.max(maxW + 30, 126)
+                local px = x2 + 16
+                if px + cw > vp.X - 4 then px = x1 - 16 - cw end
+                local left = math.clamp(px, 4, math.max(4, vp.X - cw - 4))
+                local cardH = total + hpSpace + 8
+                local top = math.clamp(y1, 2, math.max(2, vp.Y - cardH - 2))
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.06, cardT - 0.02) x.CardBg.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.62 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(cw, 2) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.25 x.CardBar.Visible = true
+                X.cardBrackets(x, left, top, cw, cardH, 8, C.Accent, 1, 0.1)
+                x.CDot.Position = Vector2.new(left + 7, top + 7) x.CDot.Radius = 2 x.CDot.Color = C.Accent x.CDot.Transparency = 0.15 x.CDot.Visible = true
+                x.CScan.From = Vector2.new(left + 6, top + cardH * 0.68) x.CScan.To = Vector2.new(left + cw - 6, top + cardH * 0.68)
+                x.CScan.Color = C.Accent x.CScan.Transparency = 0.78 x.CScan.Thickness = 1 x.CScan.Visible = true
+                for i = 1, 4 do
+                    local l = x.CTick[i]
+                    local ty = top + 8 + i * 4
+                    l.From = Vector2.new(left + cw - 6, ty) l.To = Vector2.new(left + cw - (i % 2 == 0 and 8 or 10), ty)
+                    l.Color = C.Accent l.Transparency = 0.35 l.Thickness = 1 l.Visible = true
+                end
+                X.cardRows(x, rows, nrows, left, top + 6, 13, true)
+                if hpOn then x.hpUnder = {x = left + 8, y = top + cardH - 4, w = cw - 16} end
+
+            elseif cardStyle == "Compact" then
+                local cw = math.max(maxW + 10, 50)
+                local cardH = total + (hpOn and 4 or 1)
+                local left = math.clamp(cx - cw / 2, 4, math.max(4, vp.X - cw - 4))
+                local top = math.max(2, y1 - 4 - cardH)
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.min(0.92, cardT + 0.05) x.CardBg.Visible = true
+                x.CardBar.Position = Vector2.new(left, top + cardH - 1) x.CardBar.Size = Vector2.new(cw, 1) x.CardBar.Color = bcol x.CardBar.Transparency = 0.2 x.CardBar.Visible = true
+                X.cardRows(x, rows, nrows, left, top + 2, 5, false)
+                if hpOn then x.hpUnder = {x = left + 4, y = top + cardH - 3, w = cw - 8} end
+
+            elseif cardStyle == "Medical" then
+                local cw = math.max(maxW + 42, 142)
+                local px = x2 + 16
+                if px + cw > vp.X - 4 then px = x1 - 16 - cw end
+                local left = math.clamp(px, 4, math.max(4, vp.X - cw - 4))
+                local cardH = total + hpSpace + 10
+                local top = math.clamp(y1, 2, math.max(2, vp.Y - cardH - 2))
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.05, cardT - 0.06) x.CardBg.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.5 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(3, cardH) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.1 x.CardBar.Visible = true
+                local cxm, cym = left + 13, top + 11
+                x.CTick[1].From = Vector2.new(cxm, cym - 5) x.CTick[1].To = Vector2.new(cxm, cym + 5)
+                x.CTick[2].From = Vector2.new(cxm - 5, cym) x.CTick[2].To = Vector2.new(cxm + 5, cym)
+                for i = 1, 2 do
+                    x.CTick[i].Color = C.Accent x.CTick[i].Thickness = 1.5 x.CTick[i].Transparency = 0.05 x.CTick[i].Visible = true
+                end
+                local yy = X.cardRows(x, rows, nrows, left, top + 5, 25, true)
+                if x.Div and nrows > 1 then
+                    local dy = top + 5 + rows[1][3] + 2
+                    x.Div.From = Vector2.new(left + 23, dy) x.Div.To = Vector2.new(left + cw - 10, dy)
+                    x.Div.Color = C.Accent x.Div.Transparency = 0.6 x.Div.Thickness = 1 x.Div.Visible = true
+                end
+                if hpOn then x.hpUnder = {x = left + 9, y = top + cardH - 5, w = cw - 18} end
+
+            elseif cardStyle == "Nameplate" then
+                local cw = math.max(maxW + 12, 60)
+                local cardH = total + hpSpace + 2
+                local left = math.clamp(cx - cw / 2, 4, math.max(4, vp.X - cw - 4))
+                local top = math.max(2, y1 - 5 - cardH)
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.min(0.92, cardT + 0.16) x.CardBg.Visible = true
+                x.CardBar.Position = Vector2.new(left + 4, top + rows[1][3] + 2) x.CardBar.Size = Vector2.new(math.max(8, cw - 8), 1) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.35 x.CardBar.Visible = true
+                x.CDot.Position = Vector2.new(left + 4, top + 6) x.CDot.Radius = 1.5 x.CDot.Color = C.Accent x.CDot.Transparency = 0.3 x.CDot.Visible = true
+                X.cardRows(x, rows, nrows, left, top + 2, 8, false)
+                if hpOn then x.hpUnder = {x = left + 5, y = top + cardH - 3, w = cw - 10} end
+
+            elseif cardStyle == "Premium" then
+                local cw = math.max(maxW + 32, 150)
+                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
+                local cardH = total + hpSpace + 12
+                local top = math.max(2, y1 - 8 - cardH)
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.04, cardT - 0.05) x.CardBg.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.35 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(cw, 2) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.05 x.CardBar.Visible = true
+                X.cardBrackets(x, left, top, cw, cardH, 12, C.Accent, 1.5, 0.25)
+                X.cardRows(x, rows, nrows, left, top + 6, 12, true)
+                if x.Div and nrows > 1 then
+                    local dy = top + 6 + rows[1][3] + 2
+                    x.Div.From = Vector2.new(left + 11, dy) x.Div.To = Vector2.new(left + cw - 11, dy)
+                    x.Div.Color = C.Accent x.Div.Transparency = 0.5 x.Div.Thickness = 1 x.Div.Visible = true
+                end
+                if x.Lead2 and nrows > 2 then
+                    local dy = top + cardH - hpSpace - 8
+                    x.Lead2.From = Vector2.new(left + 11, dy) x.Lead2.To = Vector2.new(left + cw - 11, dy)
+                    x.Lead2.Color = C.Border x.Lead2.Transparency = 0.55 x.Lead2.Thickness = 1 x.Lead2.Visible = true
+                end
+                for i = 1, 2 do
+                    local l = x.CTick[i]
+                    local ty = top + 8 + i * 5
+                    l.From = Vector2.new(left + cw - 9, ty) l.To = Vector2.new(left + cw - 15, ty)
+                    l.Color = C.Accent l.Transparency = 0.3 l.Thickness = 1 l.Visible = true
+                end
+                if hpOn then x.hpUnder = {x = left + 11, y = top + cardH - 4, w = cw - 22} end
+
+            elseif cardStyle == "Corner" then
+                local cw = math.max(maxW + 22, 96)
+                local cardH = total + hpSpace + 8
+                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
+                local top = math.max(2, y1 - 6 - cardH)
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.min(0.9, cardT + 0.14) x.CardBg.Visible = true
+                X.cardBrackets(x, left, top, cw, cardH, 14, C.Accent, 1.5, 0.1)
+                x.CardBar.Position = Vector2.new(left + cw / 2 - 8, top + cardH - 1) x.CardBar.Size = Vector2.new(16, 1) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.4 x.CardBar.Visible = true
+                X.cardRows(x, rows, nrows, left, top + 5, 10, true)
+                if hpOn then x.hpUnder = {x = left + 9, y = top + cardH - 4, w = cw - 18} end
+
+            else -- Outline (juga fallback desain baru)
+                local cw = math.max(maxW + 22, 92)
+                local cardH = total + hpSpace + 6
+                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
+                local top = math.max(2, y1 - 6 - cardH)
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.35 x.CardBorder.Thickness = 1 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(2, cardH) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.25 x.CardBar.Visible = true
+                X.cardRows(x, rows, nrows, left, top + 4, 10, true)
+                if hpOn then x.hpUnder = {x = left + 9, y = top + cardH - 4, w = cw - 18} end
             end
-            x.CardBg.Size = Vector2.new(cw, yy - top + 2) x.CardBorder.Size = x.CardBg.Size x.CardBar.Size = Vector2.new(3, yy - top + 2)
         end
     elseif cfg.Name then
         local nm = X.cut(nameText, 46)
@@ -1864,10 +2299,11 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         end
         below = below + size + 4
     end
-    d.Info.Visible = cfg.Distance
-    if cfg.Distance then
+    local showDist = cfg.Distance and not x.cardHasDistance and densLvl >= 1
+    d.Info.Visible = showDist
+    if showDist then
         local txt = math.floor(dist) .. "m"
-        if cfg.Speed ~= false and ex.speedText then txt = txt .. "  |  " .. ex.speedText end
+        if cfg.Speed ~= false and densLvl >= 2 and ex.speedText then txt = txt .. "  |  " .. ex.speedText end
         pill(x.InfoBg, d.Info, txt, ts - 1, Color3.fromRGB(215, 215, 225))
     end
     local wt = ex.weapon
@@ -1875,7 +2311,8 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         local t = model:FindFirstChildOfClass("Tool")
         wt = t and t.Name
     end
-    local showTool = cfg.Tool and wt and true or false
+    -- informasi sekunder hanya muncul kalau layar tidak terlalu padat
+    local showTool = cfg.Tool and wt and densLvl >= 2 and not M.EspCompact or false
     d.Tool.Visible = showTool
     if showTool then
         pill(x.ToolBg, d.Tool, wt, ts - 1, ex.weaponCol or Color3.fromRGB(255, 220, 120))
@@ -2964,6 +3401,9 @@ local function frame(dt)
     local camPos = Camera.CFrame.Position
     local rainbow = G.Rainbow and Color3.fromHSV(tick() % 5 / 5, 1, 1) or nil
     local now = tick()
+    --// density / overlap: reset tiap frame, hasil frame lalu dipakai sebagai acuan
+    X.frameDrawn = 0
+    X.frameRects = {}
 
     local cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
     local tcnt = {SWAT = 0, K9 = 0, HWY = 0, SHERIFF = 0, POLICE = 0, OTHER = 0}
@@ -3209,6 +3649,8 @@ local function frame(dt)
     end
     X.threatN = cnt.armed + cnt.shooting + cnt.stolen + cnt.bolo
     X.cnt, X.tcnt = cnt, tcnt
+    X.espLoad = X.frameDrawn or 0
+    X.frameDrawn = 0
     X.drawHud(cnt)
     updateRadar()
     drawEvidence(camPos)
@@ -3483,7 +3925,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "8.8", Accent = {math.floor(C.Accent.R * 255 + 0.5), math.floor(C.Accent.G * 255 + 0.5), math.floor(C.Accent.B * 255 + 0.5)}, Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "9.0", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -3544,12 +3986,23 @@ local function loadCfg(silent)
     if X.OBJ and type(data.OBJ) == "table" then X.OBJ.pick = data.OBJ.pick == true end
     if M.TextOutline ~= nil and X.texts then for o in pairs(X.texts) do pcall(function() o.Outline = M.TextOutline == true end) end end
     npcKw = parseKw(G.NpcKeywords) rebuildTagKw() evKw = parseKw(HLP.EvKw)
-    for _, c in ipairs({S.Player, S.NPC, S.Car}) do if not X.STYLES[c.Style or ""] then c.Style = "Modern" end end
+    for _, c in ipairs({S.Player, S.NPC, S.Car}) do
+        if not X.STYLES[c.Style or ""] then c.Style = "Modern" end
+        if not X.CARD_STYLE_SET[c.CardStyle or ""] then
+            c.CardStyle = (X.STYLES[c.Style or ""] and X.STYLES[c.Style].CardStyle) or "Modern"
+        end
+        if not X.CARD_STYLE_SET[c.CardStyle or ""] then c.CardStyle = "Modern" end
+    end
+    if not X.CARD_STYLE_SET[M.GlobalCardStyle or ""] then M.GlobalCardStyle = "Modern" end
+    if not ({Full = true, Balanced = true, Minimal = true})[M.EspMode or ""] then M.EspMode = "Balanced" end
+    M.EspDensity = math.clamp(tonumber(M.EspDensity) or 65, 0, 100)
+    M.EspMaxCards = math.clamp(math.floor(tonumber(M.EspMaxCards) or 0), 0, 80)
     X.cfgLoaded = true
-    if (tonumber(tostring(data.Ver or "0"):match("^(%d+%.%d+)")) or 0) < 8.3 then data.Accent = nil end -- tema baru DRAXX (navy/cyan) jadi bawaan, setelan lama tidak menimpa
+    --// migrasi: file lama yang masih menyimpan Accent diabaikan total.
+    --// Warna aksen sekarang HANYA berasal dari tema aktif.
     X.pendingUI = data.U
     if type(M.Theme) ~= "string" then M.Theme = "DRAXX" end
-    if type(data.Accent) == "table" and data.Accent[1] then X.pendingAccent = Color3.fromRGB(data.Accent[1], data.Accent[2] or 0, data.Accent[3] or 0) end
+    G.CardColor = C.Card or G.CardColor
     if type(data.Msgs) == "table" then X.AdminMsgs = data.Msgs end
     if silent ~= true then notify("Config dimuat (ganti tab buat refresh tampilan)") end
     return true
@@ -3574,18 +4027,25 @@ function X.colorPick(T, text, tbl, key)
     T:Slider("   hijau (custom)", P, "G", 0, 255, 1, upd)
     T:Slider("   biru (custom)", P, "B", 0, 255, 1, upd)
 end
-function X.cardUI(T)
-    T:Section("Kartu ESP (opacity & warna)")
+function X.cardUI(T, cfg)
+    T:Section("Kartu ESP")
+    if cfg then
+        T:Segment("Desain kartu ESP", cfg, "CardStyle", X.CARD_STYLES, function()
+            X.applyCardStyle(cfg, cfg.CardStyle)
+            -- segarkan tampilan langsung tanpa perlu membuka ulang menu
+            if Win and Win.current and Win.Select then pcall(Win.Select, Win.current) end
+        end)
+        T:Note("14 desain: Biasa, Modern, Holo, Neon, Minimal, Glass, Tactical, Cyber, Compact, Medical, Nameplate, Premium, Corner, Outline. Desain kartu hanya mengubah tampilan kartu; kotak/health/tracer tetap mengikuti setelan di bawah.", 52)
+    end
     T:Slider("Opacity kartu", G, "CardAlpha", 0.1, 1, 0.02)
-    X.colorPick(T, "Warna kartu", G, "CardColor")
-    T:Note("Opacity 1 = kartu pekat, kecil = tembus pandang. Berlaku untuk semua gaya yang pakai kartu (Modern, Holo, Neon) di Player, NPC, dan Car.", 40)
+    T:Note("Opacity 1 = kartu pekat, kecil = tembus pandang. Warna kartu otomatis mengikuti tema aktif (tidak ada warna aksen terpisah).", 34)
 end
 local function buildCharTab(T, cfg, title, npc)
     T:Section(title)
     T:Toggle("Enable", cfg, "Enabled")
-    T:Segment("Gaya ESP (pilih satu)", cfg, "Style", {"Biasa", "Modern", "Holo", "Neon"}, function() X.applyStyle(cfg) end)
-    T:Note("Biasa = teks klasik tanpa latar | Modern = kartu nama di atas kotak | Holo = panel di samping + pemindai | Neon = callout: garis penunjuk dari pojok kotak + chip nama miring + info di bawah garis", 40)
-    X.cardUI(T)
+    T:Segment("Gaya ESP (preset kotak + kartu)", cfg, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(cfg) end)
+    T:Note("Gaya ESP = preset lengkap (kotak + kartu). Untuk mengganti HANYA desain kartu, pakai pilihan Desain Kartu di bawah.", 34)
+    X.cardUI(T, cfg)
     T:Section("Kotak ESP (kustom, bebas kombinasi)")
     T:Toggle("Box 2D (kotak penuh)", cfg, "Box2D") T:Toggle("Box 3D", cfg, "Box3D") T:Toggle("Corner box", cfg, "Corner")
     T:Toggle("Isi kotak (fill)", cfg, "Fill") T:Toggle("Outline hitam", cfg, "Outline")
@@ -5441,7 +5901,8 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     tc:Cat("Car")
     tc:Section("Car ESP")
     tc:Toggle("Enabled", S.Car, "Enabled")
-    tc:Segment("Gaya ESP (pilih satu)", S.Car, "Style", {"Biasa", "Modern", "Holo", "Neon"}, function() X.applyStyle(S.Car) end)
+    tc:Segment("Gaya ESP (preset kotak + kartu)", S.Car, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(S.Car) end)
+    X.cardUI(tc, S.Car)
     tc:Section("Kotak ESP (kustom)")
     tc:Toggle("Box 2D (kotak penuh)", S.Car, "Box2D") tc:Toggle("Box 3D", S.Car, "Box3D") tc:Toggle("Corner box", S.Car, "Corner")
     tc:Toggle("Isi kotak (fill)", S.Car, "Fill")
@@ -6636,7 +7097,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v8.9  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v9.0  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -6923,6 +7384,20 @@ do
     pSet:Slider("Text Size", G, "TextSize", 10, 24, 1)
     pSet:Slider("Line Thickness", G, "Thickness", 1, 5, 1)
     pSet:Cycle("Tracer Origin", G, "TracerOrigin", {"Bottom", "Center", "Top"})
+    pSet:Section("ESP Appearance")
+    pSet:Segment("Desain kartu (semua ESP)", M, "GlobalCardStyle", X.CARD_STYLES, function(v)
+        for _, c in ipairs({S.Player, S.NPC, S.Car}) do X.applyCardStyle(c, v) end
+    end)
+    pSet:Note("Desain kartu global. Pilihan per-tab ESP (Player / NPC / Car) tetap bisa menimpa desain global.", 34)
+    pSet:Section("ESP Density / Display")
+    pSet:Segment("Mode tampilan", M, "EspMode", {"Full", "Balanced", "Minimal"})
+    pSet:Toggle("Distance-based detail", M, "EspDetail")
+    pSet:Toggle("Smart visibility", M, "EspSmart")
+    pSet:Toggle("Compact mode", M, "EspCompact")
+    pSet:Toggle("Overlap management", M, "EspOverlap")
+    pSet:Slider("Kepadatan informasi", M, "EspDensity", 0, 100, 5)
+    pSet:Slider("Batas kartu padat (0 = auto)", M, "EspMaxCards", 0, 80, 5)
+    pSet:Note("Full = semua info | Balanced = info penting | Minimal = nama + indikator. Smart visibility mengurangi info sekunder saat layar ramai; kepadatan tinggi = lebih banyak kartu boleh detail.", 48)
     pSet:Cat("Tema & Config")
     pSet:Section("Tema lengkap (pratinjau)")
     local sel = X.FULL[1]
@@ -6977,18 +7452,7 @@ do
             if X.saveCfg then X.saveCfg(true) end
         end
     end, "primary")
-    pSet:Note("Pilih tema untuk melihat pratinjau, lalu tekan TERAPKAN TEMA. Tema mengubah dashboard, kartu ESP, dan Smart Floating, lalu tersimpan otomatis.", 42)
-    pSet:Section("Warna aksen saja")
-    local tr = pSet:Raw(70)
-    for i, t in ipairs(THEMES) do
-        local col, rw = (i - 1) % 4, math.floor((i - 1) / 4)
-        local b = make("TextButton", {Size = UDim2.new(0.25, -4, 0, 28), Position = UDim2.new(col * 0.25, 0, 0, 4 + rw * 32), BackgroundColor3 = t[2],
-            Text = t[1], Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.fromRGB(10, 10, 10), AutoButtonColor = false, BorderSizePixel = 0}, tr)
-        corner(b, 2)
-        b.MouseEnter:Connect(function() tw(b, {BackgroundTransparency = 0.3}, 0.1) end)
-        b.MouseLeave:Connect(function() tw(b, {BackgroundTransparency = 0}, 0.1) end)
-        b.MouseButton1Click:Connect(function() setAccent(t[2]) notify("Tema: " .. t[1]) if Win.current then Win.Select(Win.current) end end)
-    end
+    pSet:Note("Pilih tema untuk melihat pratinjau, lalu tekan TERAPKAN TEMA. Satu tema mengatur SELURUH warna: background, panel, border, highlight, tombol, indikator, kartu ESP, dan aksen. Tidak ada pengaturan warna aksen terpisah.", 52)
     pSet:Section("Config")
     pSet:Button("SAVE CONFIG", function() saveCfg() end, "primary")
     pSet:Button("LOAD CONFIG", function() loadCfg() end)
@@ -7125,7 +7589,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "7.0",
+        version = "9.0",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -7212,12 +7676,10 @@ task.spawn(function()
     local okP, eP = pcall(loadProfile, p)
     if not okP then notify("Profil error: " .. tostring(eP):sub(1, 70)) end
     if M.Theme and M.Theme ~= "DRAXX" then pcall(X.applyTheme, M.Theme) end
-    if X.pendingAccent then pcall(setAccent, X.pendingAccent) end
     if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
     pcall(function() X.perfSet(M.PerfHud) end)
     if loaded then -- pass kedua: profil bisa menimpa nilai default saat dibangun, terapkan lagi setelan tersimpan lalu sinkronkan semua toggle/slider
         pcall(loadCfg, true)
-        if X.pendingAccent then pcall(setAccent, X.pendingAccent) end
         for _, t in pairs(Win.tabs) do if t.sync then pcall(t.sync) end end
     end
     pcall(X.reapplyUI)
@@ -7225,7 +7687,7 @@ task.spawn(function()
     X.loadUI(1, "Siap")
     task.wait(0.25)
     X.loadDone()
-    notify("DRAXX v8.9 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v9.0 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
