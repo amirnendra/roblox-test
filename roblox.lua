@@ -5589,8 +5589,20 @@ function X.crossHit(range)
     rp.FilterDescendantsInstances = {LP.Character, Camera}
     return Workspace:Raycast(ray.Origin, ray.Direction * range, rp)
 end
+local function isNpcSafe(e, m)
+    if e and e.tags then
+        local t = e.tags
+        if t.Arrest or t.Down or t.Surrender then return true end
+    end
+    if m and m.GetAttribute then
+        if m:GetAttribute("Arrested") or m:GetAttribute("Handcuffed") or m:GetAttribute("Downed") or m:GetAttribute("Surrendered") or m:GetAttribute("OfficerKit") == true then
+            return true
+        end
+    end
+    return false
+end
 function X.taserFind(range)
-    -- 0) crosshair berada DI DALAM kotak ESP NPC (cukup masuk kotak, tidak perlu pas di badan)
+    -- 0) crosshair berada DI DALAM kotak ESP NPC (lewati NPC yang sudah aman)
     do
         local vp = Camera.ViewportSize
         local cx, cy = vp.X / 2, vp.Y / 2
@@ -5598,7 +5610,7 @@ function X.taserFind(range)
         local bm, be, bd
         for m, e in pairs(Ents) do
             local d = e.d
-            if e.kind == "NPC" and d and d.shown and d.boxFrame and (X.frameId or 0) - d.boxFrame <= 2 and m.Parent then
+            if e.kind == "NPC" and d and d.shown and d.boxFrame and (X.frameId or 0) - d.boxFrame <= 2 and m.Parent and not isNpcSafe(e, m) then
                 local pad = 4
                 if cx >= d.bx1 - pad and cx <= d.bx2 + pad and cy >= d.by1 - pad and cy <= d.by2 + pad then
                     local pos = X.aimPoint(m, e)
@@ -5615,11 +5627,11 @@ function X.taserFind(range)
         local p = res.Instance
         while p and p ~= Workspace do
             local e = Ents[p]
-            if e and e.kind == "NPC" then return p, e end
+            if e and e.kind == "NPC" and not isNpcSafe(e, p) then return p, e end
             -- model NPC yg hilang dari daftar ESP saat crosshair kena (petunjuk dari game): tetap dianggap target
             if not e and p:IsA("Model") and not Players:GetPlayerFromCharacter(p)
-                and (p:FindFirstChildOfClass("Humanoid") or p:FindFirstChildOfClass("AnimationController")) and p:GetAttribute("OfficerKit") ~= true then
-                X.taserRaw = X.taserRaw or {tags = {}}
+                and (p:FindFirstChildOfClass("Humanoid") or p:FindFirstChildOfClass("AnimationController")) and not isNpcSafe(nil, p) then
+                X.taserRaw = X.taserRaw or {kind = "NPC", tags = {}}
                 X.taserRawName = p.Name
                 return p, X.taserRaw
             end
@@ -5629,24 +5641,54 @@ function X.taserFind(range)
     local vp = Camera.ViewportSize
     local cp = Camera.CFrame.Position
     local bm, be, bd
+    local hasNpc = false
     for m, e in pairs(Ents) do
         if e.kind == "NPC" and m.Parent then
-            local pos = X.aimPoint(m, e)
-            if pos and (pos - cp).Magnitude <= range then
-                local sp, on = Camera:WorldToViewportPoint(pos)
-                if on and sp.Z > 0 then
-                    local d = (Vector2.new(sp.X, sp.Y) - vp / 2).Magnitude
-                    if d <= 48 and (not bd or d < bd) then bm, be, bd = m, e, d end
+            hasNpc = true
+            if not isNpcSafe(e, m) then
+                local pos = X.aimPoint(m, e)
+                if pos and (pos - cp).Magnitude <= range then
+                    local sp, on = Camera:WorldToViewportPoint(pos)
+                    if on and sp.Z > 0 then
+                        local d = (Vector2.new(sp.X, sp.Y) - vp / 2).Magnitude
+                        if d <= 48 and (not bd or d < bd) then bm, be, bd = m, e, d end
+                    end
+                end
+            end
+        end
+    end
+    -- Fallback jika ESP NPC dimatikan: cek folder Scenes / CivilianCrowd
+    if not hasNpc then
+        for _, fn in ipairs({"Scenes", "CivilianCrowd"}) do
+            local fld = Workspace:FindFirstChild(fn)
+            if fld then
+                for _, m in ipairs(fld:GetDescendants()) do
+                    if m:IsA("Model") and not Players:GetPlayerFromCharacter(m) and (m:FindFirstChildOfClass("Humanoid") or m:FindFirstChildOfClass("AnimationController")) and not isNpcSafe(nil, m) then
+                        local pos = X.aimPoint(m, {kind = "NPC"})
+                        if pos and (pos - cp).Magnitude <= range then
+                            local sp, on = Camera:WorldToViewportPoint(pos)
+                            if on and sp.Z > 0 then
+                                local d = (Vector2.new(sp.X, sp.Y) - vp / 2).Magnitude
+                                if d <= 48 and (not bd or d < bd) then
+                                    X.taserRaw = X.taserRaw or {kind = "NPC", tags = {}}
+                                    bm, be, bd = m, X.taserRaw, d
+                                end
+                            end
+                        end
+                    end
                 end
             end
         end
     end
     if bm then
         local pos = X.aimPoint(bm, be)
-        local rp = X.crossRP
-        rp.FilterDescendantsInstances = {LP.Character, Camera}
-        local los = Workspace:Raycast(cp, pos - cp, rp)
-        if not los or los.Instance:IsDescendantOf(bm) then return bm, be end
+        if pos then
+            local rp = X.crossRP
+            if not rp then rp = RaycastParams.new() rp.FilterType = Enum.RaycastFilterType.Exclude X.crossRP = rp end
+            rp.FilterDescendantsInstances = {LP.Character, Camera}
+            local los = Workspace:Raycast(cp, pos - cp, rp)
+            if not los or los.Instance:IsDescendantOf(bm) then return bm, be end
+        end
     end
 end
 function X.taserStep()
@@ -5671,7 +5713,7 @@ function X.taserStep()
     if not hit then X.taserStatus = "siaga" return end
     local t = hit.tags or {}
     if t.Arrest or t.Down or t.Surrender then X.taserStatus = "target sudah aman" return end
-    X.taserLast = X.taserLast or {}
+    X.taserLast = X.taserLast or setmetatable({}, {__mode = "k"})
     if (X.taserLast[m] or 0) > now - 2.5 then return end -- jangan tembak target yang sama berulang sebelum statusnya sempat berubah
     X.taserLast[m] = now
     X.taserT = now
@@ -6043,13 +6085,21 @@ end
 --// Auto Aim ke target yg lagi dikejar: mobil dgn pursuit aktif, NPC yg lari (kabur) / panik / lawan
 X.AIM = {On = false, Range = 250, Smooth = 0.4, Part = "Head", Hold = false, Mode = "Pursuit/BOLO", FOV = 180, ShowFOV = true}
 function X.aimPoint(m, e)
-    if e.kind == "Car" then
+    if e and e.kind == "Car" then
         local r = carRoot(m)
         return r and r.Position
     end
-    local pn = X.AIM.Part == "Kaki" and "Legs" or (X.AIM.Part == "Body" and "Body" or "Head")
-    local part = m:FindFirstChild(pn) or m:FindFirstChild("Body") or m:FindFirstChild("HumanoidRootPart") or m:FindFirstChildWhichIsA("BasePart")
-    if part and X.AIM.Part == "Kaki" and pn == "Legs" then return part.Position - Vector3.new(0, part.Size.Y * 0.25, 0) end
+    local part
+    if X.AIM.Part == "Kaki" then
+        part = m:FindFirstChild("Legs") or m:FindFirstChild("LeftLowerLeg") or m:FindFirstChild("RightLowerLeg") or m:FindFirstChild("Left Leg") or m:FindFirstChild("Right Leg")
+        if part and part:IsA("BasePart") then return part.Position - Vector3.new(0, part.Size.Y * 0.2, 0) end
+        part = m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("Body") or m:FindFirstChildWhichIsA("BasePart")
+        return part and (part.Position - Vector3.new(0, 1.5, 0))
+    elseif X.AIM.Part == "Body" then
+        part = m:FindFirstChild("Body") or m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso") or m:FindFirstChild("HumanoidRootPart") or m:FindFirstChildWhichIsA("BasePart")
+    else
+        part = m:FindFirstChild("Head") or m:FindFirstChild("Body") or m:FindFirstChild("UpperTorso") or m:FindFirstChild("HumanoidRootPart") or m:FindFirstChildWhichIsA("BasePart")
+    end
     return part and part.Position
 end
 --// target valid: suspek pursuit (Adornee PursuitSuspect) / mobil pursuit / tag BOLO; mode "Semua" juga NPC yg lari kabur
@@ -6112,15 +6162,22 @@ function X.aimStep()
                     end
                 end
             end
+            -- Fallback jika psus belum masuk Ents (misal ESP NPC dimatikan)
+            if not best and psus and psus.Parent and psus ~= mine then
+                local fe = Ents[psus] or {kind = psus:FindFirstChildOfClass("Humanoid") and "NPC" or "Car", tags = {Pursuit = true}}
+                local okv = inView(psus, fe)
+                if okv then best = psus end
+            end
             if best ~= X.aimTarget then X.aimLock = best and {m = best, t = now} or nil end
             X.aimTarget = best
         end
     end
     local tm = X.aimTarget
-    if tm and (not tm.Parent or not Ents[tm]) then X.aimTarget = nil tm = nil end
+    if tm and (not tm.Parent or (not Ents[tm] and tm ~= psus)) then X.aimTarget = nil tm = nil end
     if tm then
-        local bpos = X.aimPoint(tm, Ents[tm])
-        if bpos then
+        local te = Ents[tm] or {kind = tm:FindFirstChildOfClass("Humanoid") and "NPC" or "Car", tags = {Pursuit = true}}
+        local bpos = X.aimPoint(tm, te)
+        if bpos and (bpos - cp).Magnitude > 0.05 then
             local want = CFrame.lookAt(cp, bpos)
             local ang = math.acos(math.clamp(Camera.CFrame.LookVector:Dot((bpos - cp).Unit), -1, 1))
             if ang > 0.008 then -- deadzone ~0.5 derajat: kamera tidak bergetar saat sudah pas
@@ -7435,7 +7492,15 @@ function X.apRoutePath()
             push(p.Position)
         end
     end
-    if #nodes >= 2 then AP.path = nodes end
+    if #nodes >= 2 then
+        local lastN = nodes[#nodes]
+        if AP.lastDest and (lastN - AP.lastDest).Magnitude > 15 then AP.idx = nil end
+        AP.lastDest = lastN
+        AP.path = nodes
+    else
+        AP.lastDest = nil
+        AP.idx = nil
+    end
     return AP.path
 end
 --// garis GPS 3D di jalan (pita hijau muda): part/texture/beam hijau yang tipis dan tidak bertabrakan
@@ -7488,6 +7553,8 @@ function X.apRibbonPath(pos, fwd)
         if o.Parent and o.Enabled and o.Attachment0 and o.Attachment1 then
             local a, b = o.Attachment0.WorldPosition, o.Attachment1.WorldPosition
             if (a - pos).Magnitude < 300 then pts[#pts + 1] = a pts[#pts + 1] = b end
+        elseif not o.Parent then
+            AP.beams[o] = nil
         end
     end
     if #pts < 3 then return nil end
@@ -7728,17 +7795,21 @@ function X.apPlan(seat, cf, fwd, spd, ang)
 end
 -- ambil alih manual: kalau lo pegang gas / setir sendiri, autopilot diam dulu
 X.apTouch = {}
-conn(UIS.InputBegan, function(i)
+conn(UIS.InputBegan, function(i, gpe)
+    if gpe then return end
     if i.UserInputType == Enum.UserInputType.Touch then
         local vp, p = Camera.ViewportSize, i.Position
-        if p.Y > vp.Y * 0.6 and (p.X < vp.X * 0.3 or p.X > vp.X * 0.7) then X.apTouch[i] = true end
+        if p.Y > vp.Y * 0.6 and (p.X < vp.X * 0.3 or p.X > vp.X * 0.7) then X.apTouch[i] = tick() end
     end
 end)
 conn(UIS.InputEnded, function(i) X.apTouch[i] = nil end)
 function X.apManual()
     local AP = X.AP
     if not AP.Manual then return false end
-    for _ in pairs(X.apTouch) do return true end
+    local now = tick()
+    for k, t0 in pairs(X.apTouch) do
+        if type(t0) ~= "number" or now - t0 > 4 then X.apTouch[k] = nil else return true end
+    end
     if AP.Mode ~= "Tombol" then
         for _, k in ipairs({Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D, Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right}) do
             if UIS:IsKeyDown(k) then return true end
@@ -7823,11 +7894,13 @@ function X.apStep(dt)
             if not bd or score < bd then best, bd = p, score end
         end
     end
-    local seatDrive = seat:IsA("VehicleSeat") and AP.Mode ~= "Fisika" and AP.Mode ~= "Tombol"
+    local isVS = seat:IsA("VehicleSeat")
+    local seatDrive = isVS and AP.Mode ~= "Fisika" and AP.Mode ~= "Tombol"
+    local keyDrive = (AP.Mode == "Tombol") or (AP.Mode == "Auto" and not isVS and X.VIM ~= nil)
     local function drive(thr, steer)
         if seatDrive then
             pcall(function() seat.SteerFloat = steer if AP.AutoGas then seat.ThrottleFloat = thr end end)
-        elseif AP.Mode == "Tombol" then
+        elseif keyDrive then
             X.apKeys(AP.AutoGas and thr or 0, steer)
         else
             local root = seat.AssemblyRootPart or seat
@@ -8919,6 +8992,7 @@ end
 function X.mapCleanup()
     for _, c in ipairs(X.MAP.conns) do pcall(function() c:Disconnect() end) end
     X.MAP.conns = {}
+    X.MAP.imapConn = nil
     X.MAP.ui = nil
 end
 
@@ -8992,8 +9066,36 @@ function X.mapDetectNative()
                 if not tilesMap[k] then tilesMap[k] = t end
             end
         end
+        if imap and not X.MAP.imapConn then
+            X.MAP.imapConn = X.mapAddConn(imap.ChildAdded, function(part)
+                if not part:IsA("BasePart") then return end
+                task.delay(0.15, function()
+                    if not part.Parent then return end
+                    local day = part:FindFirstChild("Day") or part:FindFirstChildOfClass("Decal")
+                    local tex = day and day.Texture
+                    if type(tex) == "string" and tex ~= "" then
+                        X.MAP.tiles = X.MAP.tiles or {}
+                        local k = tostring(part:GetAttribute("Key") or part.Name)
+                        local entry = {key = k, x = part.Position.X, z = part.Position.Z, s = math.max(part.Size.X, part.Size.Z, 1024), img = tex}
+                        local replaced = false
+                        for idx, old in ipairs(X.MAP.tiles) do
+                            if old.key == k or (math.abs(old.x - entry.x) < 10 and math.abs(old.z - entry.z) < 10) then
+                                X.MAP.tiles[idx] = entry
+                                replaced = true
+                                break
+                            end
+                        end
+                        if not replaced then X.MAP.tiles[#X.MAP.tiles + 1] = entry end
+                        if X.MAP.ui and X.MAP.ui.redrawGeo then pcall(X.MAP.ui.redrawGeo) end
+                    end
+                end)
+            end)
+        end
         local tileArr = {}
-        for _, t in pairs(tilesMap) do tileArr[#tileArr + 1] = t end
+        for k, t in pairs(tilesMap) do
+            t.key = t.key or k
+            tileArr[#tileArr + 1] = t
+        end
         if #tileArr > 0 then X.MAP.tiles = tileArr end
     end)
     X.MAP.nativeMap = res
@@ -9672,16 +9774,16 @@ function X.buildMapTab()
         end
 
         if MP.showLandmarks and (MP.filter == "ALL" or MP.filter == "LANDMARK") then
-            local showLms = MP.zoom >= 0.08 or MP.filter == "LANDMARK"
-            if showLms then
-                for _, l in ipairs(X.landmarks()) do
+            local detailLm = MP.zoom >= 0.08 or MP.filter == "LANDMARK"
+            for idx, l in ipairs(X.landmarks()) do
+                if detailLm or (idx % 2 == 1) then
                     local sx, sy = w2s(l.x, l.z)
                     if sx >= 0 and sx <= mw and sy >= 0 and sy <= mh then
                         li = li + 1
                         local lb = MP.lmPool[li] or ensurePool(MP.lmPool, lmLayer, 6, true)
                         lb.Position = UDim2.fromOffset(sx - 45, sy - 7)
                         lb.Size = UDim2.fromOffset(90, 14)
-                        lb.Text = "• " .. X.cut(l.n, 16)
+                        lb.Text = detailLm and ("• " .. X.cut(l.n, 16)) or "•"
                         lb.TextColor3 = MP.filter == "LANDMARK" and C.Accent or C.Dim
                         lb.Visible = true
                     end
@@ -10540,7 +10642,10 @@ unload = function()
     if X.loadedOK then pcall(saveCfg, true) end -- simpan terakhir sebelum semua dibersihkan
     running = false
     if X.actionsOff then pcall(X.actionsOff) end
+    if X.apStop then pcall(X.apStop) end
     if X.mapCleanup then pcall(X.mapCleanup) end
+    if X.aimCircle then pcall(function() X.aimCircle:Remove() end) X.aimCircle = nil end
+    X.aimBound = false X.aimTarget = nil X.aimLock = nil
     if X.teleSend then pcall(X.teleSend, "leave") end
     for _, c in ipairs(Conn) do pcall(function() c:Disconnect() end) end
     for _, c in ipairs(modConns) do pcall(function() c:Disconnect() end) end
@@ -10568,6 +10673,8 @@ if getgenv then getgenv().DRAXX_UNLOAD = unload end
 
 --// INIT
 X.t0 = os.clock()
+if X.AIM and X.AIM.On then pcall(X.aimStart) end
+if X.AP and X.AP.On then pcall(X.apInit) end
 for _, p in ipairs(Players:GetPlayers()) do addPlayer(p) end
 conn(Players.PlayerAdded, addPlayer)
 conn(Players.PlayerRemoving, removePlayer)
