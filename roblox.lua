@@ -1,4 +1,4 @@
---// DRAXX v10.0 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
+--// DRAXX v10.2 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -300,7 +300,7 @@ end
 --// Pesan yang sama digabung (hitungan), jadi tidak membanjiri memori walau error terjadi tiap frame.
 X.ErrLog = {}
 function X.logErr(tag, err)
-    local msg = tostring(err)
+    local msg = tostring(err):sub(1, 2500)
     local key = tag .. "|" .. msg:sub(1, 200)
     local e = X.ErrIdx and X.ErrIdx[key]
     if e then e.n = e.n + 1 e.last = os.date("%H:%M:%S") return false end
@@ -327,7 +327,14 @@ function X.errText()
     if #X.ErrLog == 0 then out[#out + 1] = "(kosong)" end
     return table.concat(out, "\n\n")
 end
-X.tbH = function(e) return debug.traceback(tostring(e), 2) end
+X.tbSeen = {}
+X.tbH = function(e)
+    local m = tostring(e)
+    local k = m:sub(1, 150)
+    if X.tbSeen[k] then return m end -- error yang sama: tanpa traceback lagi (traceback mahal)
+    X.tbSeen[k] = true
+    return debug.traceback(m, 2):sub(1, 1800)
+end
 --// pekerja latar belakang menunggu menu selesai dibangun (loadedOK) + jeda bertahap supaya tidak start serentak
 function X.waitReady(extra)
     local t = os.clock()
@@ -492,7 +499,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.0", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.2", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -1678,11 +1685,16 @@ local function hide(d)
         if x.Arrow then x.Arrow.Visible = false end
     end
 end
-function X.killDraw(o)
-    if type(o) == "table" then for _, v in pairs(o) do X.killDraw(v) end
+function X.killDraw(o, seen)
+    if type(o) == "table" then
+        seen = seen or {}
+        if seen[o] then return end -- tabel melingkar (mis. d.regRect.d == d) bikin stack overflow tanpa ini
+        seen[o] = true
+        for k, v in pairs(o) do if k ~= "regRect" then X.killDraw(v, seen) end end
     else pcall(function() o:Remove() end) end
 end
 local function destroyObj(d)
+    d.shown = false d.regRect = nil
     for k, v in pairs(d) do
         if k == "Cham" then v:Destroy()
         elseif type(v) == "table" or type(v) == "userdata" then X.killDraw(v) end
@@ -3552,6 +3564,7 @@ local function frame(dt)
     X.frameDrawn = 0
     X.frameId = (X.frameId or 0) + 1
     X.buildN = 0
+    X.refN = 0
     X.prevRects, X.frameRects = X.frameRects, {}
 
     local cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
@@ -3656,8 +3669,9 @@ local function frame(dt)
                 if pr and now > pr.t then e.spd = (e.spd or 0) * 0.8 + ((root.Position - pr.p).Magnitude / (now - pr.t)) * 0.2 end
                 e.lp = {p = root.Position, t = now}
             end
-            if not e.nextArm or now > e.nextArm then
-                e.nextArm = now + 0.4
+            if (not e.nextArm or now > e.nextArm) and X.refN < 6 then -- maks 6 NPC di-refresh per frame + waktu acak: tidak serentak lagi
+                X.refN = X.refN + 1
+                e.nextArm = now + 0.4 + math.random() * 0.2
                 e.inCar = X.carAtPos(root.Position)
                 pcall(X.readAnim, e, m)
                 pcall(refreshArmed, m, e)
@@ -3741,7 +3755,7 @@ local function frame(dt)
             local dist = (camPos - cf.Position).Magnitude
             if dist > G.MaxDistance then hide(d) return end
             if e.sub == "Police" and not cfg.ShowPolice then hide(d) return end
-            if not e.nextArm or now > e.nextArm then e.nextArm = now + 0.8 pcall(refreshTags, m, e, nil) end
+            if (not e.nextArm or now > e.nextArm) and X.refN < 6 then X.refN = X.refN + 1 e.nextArm = now + 0.8 + math.random() * 0.3 pcall(refreshTags, m, e, nil) end
             local police = e.sub == "Police"
             local title = (m.Name == "CivCar" and "Mobil sipil") or m.Name
             for k, v in pairs(m:GetAttributes()) do
@@ -4091,7 +4105,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.0", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.2", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -7181,11 +7195,17 @@ function X.gameAvatar(parent, w, h, pos, who)
     task.spawn(function()
         local ok = false
         while base.Parent and running do
-            local wait = 2
+            local wait = 2 + math.random()
             if shown() then
-                local okc, r = pcall(refresh)
-                ok = okc and r
-                if ok then wait = 25 end
+                -- clone karakter itu berat: satu clone per 0.5 dtk untuk SELURUH daftar (dulu semua baris clone serentak -> macet di server ramai)
+                if os.clock() - (X.avaT or -9) > 0.5 then
+                    X.avaT = os.clock()
+                    local okc, r = pcall(refresh)
+                    ok = okc and r
+                    if ok then wait = 25 + math.random() * 15 end
+                else
+                    wait = 0.3 + math.random() * 0.4
+                end
             end
             task.wait(wait)
         end
@@ -7324,7 +7344,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v10.0  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v10.2  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -7860,7 +7880,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "10.0",
+        version = "10.2",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -7993,7 +8013,7 @@ task.spawn(function()
     task.wait(0.25)
     X.loadDone()
     if X.prevErr then notify("Ada log error sesi sebelumnya: Setelan > SALIN LOG SESI SEBELUMNYA") end
-    notify("DRAXX v10.0 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v10.2 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
