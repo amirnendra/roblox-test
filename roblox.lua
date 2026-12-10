@@ -1,4 +1,4 @@
---// DRAXX v10.9.2 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System | Patrol Sim / Miami Beach (game sama)
+--// DRAXX v10.10 — HD MAP INTELLIGENCE EDITION | Multi-Game Hub + Patrol Helper (Delta) | HD Interactive Map & One-Tap Call Teleport
 --// Profil: Patrol Sim / Miami Beach (99890824883215 + 10768372261, game yang sama), Lifeguard (10776249452), Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -456,6 +456,7 @@ function X.tabIcon(box, name)
     elseif name == "ESP" then sh(9, 5, 14, 11, 0.3, 2) sh(14.5, 8.5, 3, 4, 1)
     elseif name == "Hack" then sh(9, 4, 14, 2, 0.5) sh(9, 9, 9, 2, 0.5) sh(9, 14, 12, 2, 0.5)
     elseif name == "Akun" then sh(12.5, 3, 7, 7, 1) sh(9, 12, 14, 5, 0.5)
+    elseif name == "MAP INTELLIGENCE" then sh(9, 4, 14, 13, 0.2, 1.5) sh(14, 7, 4, 4, 1) sh(11, 13, 10, 2, 0.5)
     elseif name == "Setelan" then sh(9, 6, 14, 2, 0.5) sh(9, 13, 14, 2, 0.5) sh(11, 4, 5, 6, 1) sh(17, 11, 5, 6, 1)
     else local d = sh(12, 6, 8, 8, 0) d.Rotation = 45 end
 end
@@ -503,7 +504,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.9.2", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.10", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -999,7 +1000,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 10.9.2    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 10.10    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -4258,7 +4259,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.9.2", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), SWAT = flat(X.SWAT or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.10", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), SWAT = flat(X.SWAT or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -4511,7 +4512,7 @@ function X.teamOf(plr)
     X.tcache[plr] = {t = now, v = v}
     return v
 end
---// filter tampil per team (G.Tf_<KEY>): SWAT_POLICE, SWAT_SHERIFF, K9_POLICE, K9_SHERIFF, K9_HWY, HWY, SHERIFF, POLICE, OTHER
+--// filter tampil per team (G.Tf_&lt;KEY&gt;): SWAT_POLICE, SWAT_SHERIFF, K9_POLICE, K9_SHERIFF, K9_HWY, HWY, SHERIFF, POLICE, OTHER
 function X.teamShown(tm)
     return G["Tf_" .. tm.fk] ~= false
 end
@@ -4925,12 +4926,22 @@ function X.scanIncidents()
     I.busy = true
     pcall(function()
         local out, keys = {}, {}
-        local function add(label, tag, pos, inst, place, exact)
+        local function add(label, tag, pos, inst, place, exact, meta)
             if not (pos or inst or place) then return end
             local key = tag .. ":" .. label
             if keys[key] then return end
             keys[key] = true
-            out[#out + 1] = {label = label, tag = tag, pos = pos, inst = inst, place = place, exact = exact}
+            meta = meta or {}
+            out[#out + 1] = {
+                label = label, tag = tag, pos = pos, inst = inst, place = place, exact = exact,
+                uid = meta.uid or key,
+                callId = meta.callId,
+                title = meta.title,
+                location = meta.location,
+                status = meta.status,
+                unitCount = meta.unitCount,
+                category = meta.category or tag,
+            }
         end
         local now = tick()
         -- unit yang lagi di call (atribut CallId milik pemain) -> jumlah unit per call
@@ -4939,28 +4950,47 @@ function X.scanIncidents()
             local cid = pl:GetAttribute("CallId")
             if type(cid) == "number" and cid > 0 then units[cid] = (units[cid] or 0) + 1 end
         end
-        -- SCENE: posisi PASTI dari ReplicatedStorage.Calls (atribut Scene_<id> = "x, y, z") -> sumber utama
-        local scenePos = {}
+        -- SCENE: posisi PASTI dari ReplicatedStorage.Calls (atribut Scene_&lt;id&gt; = "x, y, z") -> sumber utama
+        local scenePos, sceneEntries = {}, {}
         local cf = X.RS:FindFirstChild("Calls")
         if cf then
             for k, v in pairs(cf:GetAttributes()) do
                 if tostring(k):sub(1, 6) == "Scene_" then
                     local p = X.posFrom(v)
                     if p then
-                        local id = tonumber(tostring(k):sub(7))
+                        local sid = tostring(k):sub(7)
+                        local id = tonumber(sid)
                         local lm = X.nearLandmark(p)
                         local u = id and units[id]
+                        local rawTitle = cf:GetAttribute("Title_" .. sid) or cf:GetAttribute("Type_" .. sid) or cf:GetAttribute("Name_" .. sid)
+                        local rawLoc = cf:GetAttribute("Location_" .. sid) or cf:GetAttribute("Place_" .. sid)
+                        local rawStat = cf:GetAttribute("Status_" .. sid) or cf:GetAttribute("State_" .. sid)
+                        local chNode = cf:FindFirstChild(sid)
+                        if chNode then
+                            rawTitle = rawTitle or chNode:GetAttribute("Title") or chNode:GetAttribute("Type") or chNode:GetAttribute("Call")
+                            rawLoc = rawLoc or chNode:GetAttribute("Location") or chNode:GetAttribute("Place") or chNode:GetAttribute("Where")
+                            rawStat = rawStat or chNode:GetAttribute("Status") or chNode:GetAttribute("State")
+                        end
                         scenePos[#scenePos + 1] = p
-                        add("Call #" .. tostring(k):sub(7) .. (lm and (" - " .. lm) or "") .. (u and (" [" .. u .. " unit]") or ""), "SCENE", p, nil, nil, true)
+                        add("Call #" .. sid .. (lm and (" - " .. lm) or "") .. (u and (" [" .. u .. " unit]") or ""), "SCENE", p, nil, rawLoc, true, {
+                            uid = "SCENE:" .. sid,
+                            callId = sid,
+                            title = rawTitle and tostring(rawTitle) or nil,
+                            location = (rawLoc and tostring(rawLoc) ~= "" and X.cleanPlace(tostring(rawLoc))) or lm or nil,
+                            status = rawStat and tostring(rawStat) or "Active",
+                            unitCount = u,
+                            category = "SCENE",
+                        })
+                        sceneEntries[#sceneEntries + 1] = out[#out]
                     end
                 end
             end
         end
         local function nearScene(p, r)
-            for _, sp in ipairs(scenePos) do if (sp - p).Magnitude < r then return true end end
-            return false
+            for i, sp in ipairs(scenePos) do if (sp - p).Magnitude < r then return sceneEntries[i] end end
+            return nil
         end
-        -- CALL (MDT) + cache; kalau sudah ada scene di dekat tempat itu -> lewati (scene lebih akurat)
+        -- CALL (MDT) + cache; kalau sudah ada scene di dekat tempat itu -> gabungkan info MDT ke SCENE (scene koordinat lebih akurat)
         local mcalls, mread = X.mdtCalls()
         if mread then I.seen = {} if #mcalls == 0 then I.feed = {} end end -- MDT kebaca: call yg sudah hilang dari MDT ikut dihapus
         for _, c in ipairs(mcalls) do
@@ -4975,8 +5005,21 @@ function X.scanIncidents()
             else
                 local c = s.c
                 local pos = X.resolvePlace(c.place)
-                if not (pos and nearScene(pos, 200)) then
-                    add((c.title ~= "" and c.title or "Call") .. " - " .. X.cleanPlace(c.place) .. (c.state ~= "" and (" [" .. c.state .. "]") or ""), "CALL", pos, nil, c.place)
+                local matchedScene = pos and nearScene(pos, 200)
+                if matchedScene then
+                    if c.title ~= "" and not matchedScene.title then matchedScene.title = c.title end
+                    if c.place ~= "" and (not matchedScene.location or matchedScene.location == "DATA NOT AVAILABLE") then matchedScene.location = X.cleanPlace(c.place) end
+                    if c.state ~= "" then matchedScene.status = c.state end
+                else
+                    local cid = c.title:match("#(%d+)")
+                    add((c.title ~= "" and c.title or "Call") .. " - " .. X.cleanPlace(c.place) .. (c.state ~= "" and (" [" .. c.state .. "]") or ""), "CALL", pos, nil, c.place, false, {
+                        uid = "CALL:" .. key,
+                        callId = cid or "DATA NOT AVAILABLE",
+                        title = c.title ~= "" and c.title or "Call",
+                        location = c.place ~= "" and X.cleanPlace(c.place) or "DATA NOT AVAILABLE",
+                        status = c.state ~= "" and c.state or "Active",
+                        category = "CALL",
+                    })
                 end
             end
         end
@@ -5084,6 +5127,7 @@ function X.scanIncidents()
         if sig ~= I.sig then
             I.sig = sig
             if I.onChange then pcall(I.onChange) end
+            if X.mapOnIncidentsChanged then pcall(X.mapOnIncidentsChanged) end
         end
     end)
     I.busy = false
@@ -6575,7 +6619,7 @@ function X.miamiBolo()
     return out
 end
 
---// Call aktif: folder "Calls" punya atribut Scene_<id> = "x,y,z" (posisi scene).
+--// Call aktif: folder "Calls" punya atribut Scene_&lt;id&gt; = "x,y,z" (posisi scene).
 function X.miamiCalls()
     local out = {}
     local f = X.miamiRS("Calls")
@@ -6692,7 +6736,7 @@ function X.miamiBookings()
     return out
 end
 
---// Scene hidup: ReplicatedStorage.Duty.State.<id> = Configuration dengan atribut
+--// Scene hidup: ReplicatedStorage.Duty.State.&lt;id&gt; = Configuration dengan atribut
 --// Kind / State / PX / PY / PZ. Ambil cuma state yang "lagi kejadian", bukan parked/booked.
 --// Posisi dibaca ulang saat tombol TP diklik (bukan disimpan), jadi tetap akurat walau NPC jalan.
 X.MIAMI_SCENE_STATE = {fleeing = true, flee = true, cuffed = true, dead = true, tased = true,
@@ -8184,7 +8228,7 @@ function X.unitMap()
     end
     return map
 end
---// Pet K9: World.K9Units, atribut K9Owner = UserId (fallback nama K9_<player>).
+--// Pet K9: World.K9Units, atribut K9Owner = UserId (fallback nama K9_&lt;player&gt;).
 function X.petMap()
     local map = {}
     local f = Workspace:FindFirstChild("K9Units")
@@ -8789,7 +8833,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v10.9.2  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v10.10  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -8825,6 +8869,1287 @@ end
 
 X.loadUI(0.4, "Membangun tab") task.wait()
 --// ================= TAB UMUM =================
+
+--// ================= DRAXX v10.10: HD MAP INTELLIGENCE & ASSET GALLERY =================
+X.MAP = {
+    zoom = 0.18,
+    minZoom = 0.04,
+    maxZoom = 1.8,
+    camX = 0,
+    camZ = 0,
+    followMe = true,
+    showNativeImg = true,
+    showRoads = true,
+    showBuildings = true,
+    showWater = true,
+    showLandmarks = true,
+    filter = "ALL", -- ALL | SCENE | CALL | BACKUP | PURS | EVENT | LANDMARK
+    selectedUid = nil,
+    selectedCall = nil,
+    waypoint = nil, -- {pos = Vector3, label = string, uid = string}
+    inspectPos = nil,
+    geo = nil, -- cached world geometry: {roads = {}, buildings = {}, water = {}, bounds = {minX, maxX, minZ, maxZ}}
+    geoScanning = false,
+    geoTime = 0,
+    nativeMap = nil, -- {image = string, minX, maxX, minZ, maxZ} if calibrated from game Minimap
+    tiles = nil, -- HD ImageMap tiles from PlayerGui.Minimap.Holder.View.ImageMap
+    conns = {},
+    tilePool = {},
+    markerPool = {},
+    roadPool = {},
+    bldgPool = {},
+    waterPool = {},
+    lmPool = {},
+    ui = nil,
+}
+
+X.GAL = {
+    cat = "Avatar Roblox",
+    query = "",
+    cache = {},
+    cards = {},
+}
+
+function X.mapAddConn(sig, fn)
+    local c = sig:Connect(fn)
+    table.insert(X.MAP.conns, c)
+    return c
+end
+
+function X.mapCleanup()
+    for _, c in ipairs(X.MAP.conns) do pcall(function() c:Disconnect() end) end
+    X.MAP.conns = {}
+    X.MAP.ui = nil
+end
+
+--// Read native Roblox Minimap image + calibrated bounds if available in PlayerGui.Minimap / MapPlusLive
+function X.mapDetectNative()
+    local res = nil
+    pcall(function()
+        local pg = LP:FindFirstChild("PlayerGui")
+        local mm = pg and pg:FindFirstChild("Minimap")
+        local mpl = X.RS:FindFirstChild("MapPlusLive")
+        local imgId, minX, maxX, minZ, maxZ
+
+        if mpl then
+            minX = tonumber(mpl:GetAttribute("MinX")) or tonumber(mpl:GetAttribute("WorldMinX"))
+            maxX = tonumber(mpl:GetAttribute("MaxX")) or tonumber(mpl:GetAttribute("WorldMaxX"))
+            minZ = tonumber(mpl:GetAttribute("MinZ")) or tonumber(mpl:GetAttribute("WorldMinZ"))
+            maxZ = tonumber(mpl:GetAttribute("MaxZ")) or tonumber(mpl:GetAttribute("WorldMaxZ"))
+            local imgAttr = mpl:GetAttribute("Image") or mpl:GetAttribute("MapImage") or mpl:GetAttribute("Texture")
+            if type(imgAttr) == "string" and imgAttr ~= "" then imgId = imgAttr end
+        end
+
+        if mm then
+            minX = minX or tonumber(mm:GetAttribute("MinX"))
+            maxX = maxX or tonumber(mm:GetAttribute("MaxX"))
+            minZ = minZ or tonumber(mm:GetAttribute("MinZ"))
+            maxZ = maxZ or tonumber(mm:GetAttribute("MaxZ"))
+            local bestArea = 0
+            for _, o in ipairs(mm:GetDescendants()) do
+                if o:IsA("ImageLabel") and type(o.Image) == "string" and o.Image ~= "" then
+                    local sz = o.AbsoluteSize
+                    local area = sz.X * sz.Y
+                    local nl = o.Name:lower()
+                    if (nl:find("map", 1, true) or area > bestArea) and not nl:find("arrow", 1, true) and not nl:find("player", 1, true) and not nl:find("icon", 1, true) then
+                        if area >= bestArea then
+                            bestArea = area
+                            imgId = o.Image
+                            minX = minX or tonumber(o:GetAttribute("MinX"))
+                            maxX = maxX or tonumber(o:GetAttribute("MaxX"))
+                            minZ = minZ or tonumber(o:GetAttribute("MinZ"))
+                            maxZ = maxZ or tonumber(o:GetAttribute("MaxZ"))
+                        end
+                    end
+                end
+            end
+        end
+
+        if imgId and minX and maxX and minZ and maxZ and maxX > minX and maxZ > minZ then
+            res = {image = imgId, minX = minX, maxX = maxX, minZ = minZ, maxZ = maxZ}
+        end
+
+        -- Read real HD tiled map from PlayerGui.Minimap.Holder.View.ImageMap
+        local tilesMap = {}
+        local foundLive = false
+        local view = mm and mm:FindFirstChild("Holder") and mm.Holder:FindFirstChild("View")
+        local imap = view and view:FindFirstChild("ImageMap")
+        if imap then
+            for _, part in ipairs(imap:GetChildren()) do
+                if part:IsA("BasePart") then
+                    local day = part:FindFirstChild("Day") or part:FindFirstChildOfClass("Decal")
+                    local tex = day and day.Texture
+                    if type(tex) == "string" and tex ~= "" then
+                        local k = tostring(part:GetAttribute("Key") or part.Name)
+                        tilesMap[k] = {x = part.Position.X, z = part.Position.Z, s = math.max(part.Size.X, part.Size.Z, 1024), img = tex}
+                        foundLive = true
+                    end
+                end
+            end
+        end
+        if foundLive or mpl or game.PlaceId == 10768372261 then
+            for k, t in pairs(X.MAP.PAROL_TILES) do
+                if not tilesMap[k] then tilesMap[k] = t end
+            end
+        end
+        local tileArr = {}
+        for _, t in pairs(tilesMap) do tileArr[#tileArr + 1] = t end
+        if #tileArr > 0 then X.MAP.tiles = tileArr end
+    end)
+    X.MAP.nativeMap = res
+    return res
+end
+
+X.MAP.PAROL_TILES = {
+    ["3_6"] = {x = -3072, z = 0, s = 1024, img = "rbxassetid://86490018713453"},
+    ["3_7"] = {x = -3072, z = 1024, s = 1024, img = "rbxassetid://124946902937177"},
+    ["4_4"] = {x = -2048, z = -2048, s = 1024, img = "rbxassetid://82775559109534"},
+    ["4_5"] = {x = -2048, z = -1024, s = 1024, img = "rbxassetid://103473097653436"},
+    ["4_6"] = {x = -2048, z = 0, s = 1024, img = "rbxassetid://94800454104250"},
+    ["4_7"] = {x = -2048, z = 1024, s = 1024, img = "rbxassetid://131794125600627"},
+    ["4_8"] = {x = -2048, z = 2048, s = 1024, img = "rbxassetid://98541772425861"},
+    ["5_4"] = {x = -1024, z = -2048, s = 1024, img = "rbxassetid://75126643788149"},
+    ["5_5"] = {x = -1024, z = -1024, s = 1024, img = "rbxassetid://110436842298063"},
+    ["5_6"] = {x = -1024, z = 0, s = 1024, img = "rbxassetid://82907000535747"},
+    ["5_7"] = {x = -1024, z = 1024, s = 1024, img = "rbxassetid://111930812482194"},
+    ["5_8"] = {x = -1024, z = 2048, s = 1024, img = "rbxassetid://137983021008176"},
+    ["5_9"] = {x = -1024, z = 3072, s = 1024, img = "rbxassetid://77998876759999"},
+    ["6_4"] = {x = 0, z = -2048, s = 1024, img = "rbxassetid://132686596183998"},
+    ["6_5"] = {x = 0, z = -1024, s = 1024, img = "rbxassetid://96167699950073"},
+    ["6_6"] = {x = 0, z = 0, s = 1024, img = "rbxassetid://83627657970300"},
+    ["6_7"] = {x = 0, z = 1024, s = 1024, img = "rbxassetid://130394314254799"},
+    ["6_8"] = {x = 0, z = 2048, s = 1024, img = "rbxassetid://93915605835771"},
+    ["6_9"] = {x = 0, z = 3072, s = 1024, img = "rbxassetid://112278572811994"},
+    ["7_4"] = {x = 1024, z = -2048, s = 1024, img = "rbxassetid://114285536999866"},
+    ["7_5"] = {x = 1024, z = -1024, s = 1024, img = "rbxassetid://103426455718117"},
+    ["7_6"] = {x = 1024, z = 0, s = 1024, img = "rbxassetid://111575699099713"},
+    ["7_7"] = {x = 1024, z = 1024, s = 1024, img = "rbxassetid://115968112604953"},
+    ["7_8"] = {x = 1024, z = 2048, s = 1024, img = "rbxassetid://77963762894822"},
+    ["7_9"] = {x = 1024, z = 3072, s = 1024, img = "rbxassetid://75376058532645"},
+    ["8_4"] = {x = 2048, z = -2048, s = 1024, img = "rbxassetid://103133007885612"},
+    ["8_5"] = {x = 2048, z = -1024, s = 1024, img = "rbxassetid://130519542793430"},
+    ["8_6"] = {x = 2048, z = 0, s = 1024, img = "rbxassetid://132582636310443"},
+    ["8_7"] = {x = 2048, z = 1024, s = 1024, img = "rbxassetid://72191140329049"},
+    ["8_8"] = {x = 2048, z = 2048, s = 1024, img = "rbxassetid://132822769047518"},
+    ["9_7"] = {x = 3072, z = 1024, s = 1024, img = "rbxassetid://129483003048543"},
+}
+
+--// Async one-time world geometry scan (roads, buildings, water/beach) using X.walk time-budgeting -> 0 FPS drop
+function X.mapScanWorld(force)
+    local MP = X.MAP
+    if MP.geoScanning then return end
+    if MP.geo and not force and (tick() - MP.geoTime) < 90 then return end
+    MP.geoScanning = true
+    task.spawn(function()
+        X.mapDetectNative()
+        local roads, bldgs, waters = {}, {}, {}
+        local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+        local function expand(x, z)
+            if x < minX then minX = x end
+            if x > maxX then maxX = x end
+            if z < minZ then minZ = z end
+            if z > maxZ then maxZ = z end
+        end
+
+        for _, l in ipairs(X.landmarks()) do expand(l.x, l.z) end
+        for _, p in ipairs(X.poiList()) do expand(p[2], p[4]) end
+
+        pcall(X.walk, Workspace, function(o)
+            if not o:IsA("BasePart") then return end
+            if o.Transparency >= 0.98 then return end
+            local sz = o.Size
+            if sz.X < 4 and sz.Z < 4 then return end
+            if o:IsDescendantOf(Players) or (LP.Character and o:IsDescendantOf(LP.Character)) then return end
+            if Ents[o] or (o.Parent and Ents[o.Parent]) then return end
+
+            local pos = o.Position
+            local nl = o.Name:lower()
+            local mat = o.Material
+
+            -- Water / Beach / Coastline
+            if mat == Enum.Material.Water or mat == Enum.Material.Sand
+                or nl:find("ocean", 1, true) or nl:find("water", 1, true) or nl:find("beach", 1, true)
+                or nl:find("coast", 1, true) or nl:find("bay", 1, true) or nl:find("sand", 1, true) then
+                if sz.X >= 12 or sz.Z >= 12 then
+                    if #waters < 220 then
+                        local isSand = (mat == Enum.Material.Sand or nl:find("beach", 1, true) or nl:find("sand", 1, true))
+                        waters[#waters + 1] = {
+                            x = pos.X, z = pos.Z, w = math.max(sz.X, 4), h = math.max(sz.Z, 4),
+                            rot = select(2, o.CFrame:ToEulerAnglesYXZ()),
+                            sand = isSand,
+                        }
+                        expand(pos.X, pos.Z)
+                    end
+                end
+                return
+            end
+
+            -- Roads / Streets / Highways / Parking
+            if o.Anchored and sz.Y <= 4 and (sz.X >= 12 or sz.Z >= 12) then
+                if mat == Enum.Material.Asphalt or nl:find("road", 1, true) or nl:find("street", 1, true)
+                    or nl:find("highway", 1, true) or nl:find("avenue", 1, true) or nl:find("blvd", 1, true)
+                    or nl:find("asphalt", 1, true) or nl:find("bridge", 1, true) or nl:find("runway", 1, true) then
+                    if #roads < 320 then
+                        local _, ry, _ = o.CFrame:ToEulerAnglesYXZ()
+                        roads[#roads + 1] = {x = pos.X, z = pos.Z, w = sz.X, h = sz.Z, rot = -math.deg(ry)}
+                        expand(pos.X, pos.Z)
+                    end
+                    return
+                end
+            end
+
+            -- Buildings / Structures
+            if o.Anchored and (sz.Y >= 8 or (sz.X >= 18 and sz.Z >= 18)) and sz.X < 600 and sz.Z < 600 then
+                if mat ~= Enum.Material.Grass and mat ~= Enum.Material.LeafyGrass and mat ~= Enum.Material.Ground then
+                    if #bldgs < 260 then
+                        local _, ry, _ = o.CFrame:ToEulerAnglesYXZ()
+                        bldgs[#bldgs + 1] = {x = pos.X, z = pos.Z, w = sz.X, h = sz.Z, rot = -math.deg(ry)}
+                        expand(pos.X, pos.Z)
+                    end
+                end
+            end
+        end, 0.002)
+
+        -- Sample Roblox Terrain coastline/water/sand on coarse grid if Terrain exists and bounds are valid
+        if minX < maxX and minZ < maxZ and Workspace:FindFirstChildOfClass("Terrain") then
+            pcall(function()
+                local tr = Workspace.Terrain
+                local pad = 300
+                local x0, x1 = minX - pad, maxX + pad
+                local z0, z1 = minZ - pad, maxZ + pad
+                local step = math.max(120, math.floor(math.max(x1 - x0, z1 - z0) / 28))
+                for gx = x0, x1, step do
+                    for gz = z0, z1, step do
+                        if #waters >= 380 then break end
+                        local reg3 = Region3.new(Vector3.new(gx - 8, -16, gz - 8), Vector3.new(gx + 8, 24, gz + 8)):ExpandToGrid(4)
+                        local okm, mats = pcall(tr.ReadVoxels, tr, reg3, 4)
+                        if okm and mats and mats.Size then
+                            local foundW, foundS = false, false
+                            for ix = 1, mats.Size.X do
+                                for iy = 1, mats.Size.Y do
+                                    for iz = 1, mats.Size.Z do
+                                        local m = mats[ix][iy][iz]
+                                        if m == Enum.Material.Water then foundW = true break
+                                        elseif m == Enum.Material.Sand then foundS = true end
+                                    end
+                                    if foundW then break end
+                                end
+                                if foundW then break end
+                            end
+                            if foundW or foundS then
+                                waters[#waters + 1] = {x = gx, z = gz, w = step * 1.05, h = step * 1.05, rot = 0, sand = not foundW}
+                            end
+                        end
+                    end
+                    task.wait()
+                end
+            end)
+        end
+
+        if minX == math.huge then minX, maxX, minZ, maxZ = -2500, 2500, -2500, 2500 end
+        MP.geo = {
+            roads = roads,
+            buildings = bldgs,
+            waters = waters,
+            bounds = {minX = minX - 250, maxX = maxX + 250, minZ = minZ - 250, maxZ = maxZ + 250},
+        }
+        MP.geoTime = tick()
+        MP.geoScanning = false
+        if MP.ui and MP.ui.redrawGeo then pcall(MP.ui.redrawGeo) end
+    end)
+end
+
+--// Collect all active Calls from DRAXX systems (ReplicatedStorage.Calls Scene_, MDT, Backup, Pursuit, IncidentState, Lifeguard)
+function X.mapCollectCalls()
+    local list = {}
+    local seen = {}
+    local function push(item)
+        if not item or not item.pos then return end
+        local uid = item.uid or (tostring(item.tag) .. ":" .. tostring(item.label))
+        if seen[uid] then return end
+        seen[uid] = true
+        list[#list + 1] = item
+    end
+
+    for _, e in ipairs(X.Inc.list or {}) do
+        local pos = X.incPosFast(e)
+        if pos then
+            local cid = e.callId
+            if not cid then
+                cid = tostring(e.label or ""):match("#(%w+)")
+            end
+            local title = e.title
+            if not title or title == "" then
+                if e.tag == "SCENE" then title = "Active Scene Call"
+                elseif e.tag == "BACKUP" then title = e.label
+                elseif e.tag == "PURS" then title = "Pursuit Suspect"
+                elseif e.tag == "EVENT" then
+                    local kind = e.obj and e.obj.GetAttribute and e.obj:GetAttribute("Kind")
+                    local sev = e.obj and e.obj.GetAttribute and e.obj:GetAttribute("Severity")
+                    if kind and tostring(kind) ~= "" then
+                        title = string.upper(tostring(kind)) .. (sev and (" (Sev " .. tostring(sev) .. ")") or "")
+                    else
+                        title = e.label
+                    end
+                else title = e.label or "DATA NOT AVAILABLE" end
+            end
+            local loc = e.location
+            if not loc or loc == "" then
+                loc = (e.place and X.cleanPlace(e.place)) or X.nearLandmark(pos) or "DATA NOT AVAILABLE"
+            end
+            push({
+                uid = e.uid or (e.tag .. ":" .. tostring(e.label)),
+                tag = e.tag or "CALL",
+                category = e.category or e.tag or "CALL",
+                callId = cid or "DATA NOT AVAILABLE",
+                title = title,
+                location = loc,
+                status = e.status or "Active",
+                pos = pos,
+                exact = e.exact,
+                raw = e,
+            })
+        end
+    end
+
+    -- Lifeguard profile calls if active
+    if currentProfile == PROFILES.lifeguard and X.LG and X.LG.calls then
+        for _, c in ipairs(X.LG.calls()) do
+            push({
+                uid = "LG:" .. tostring(c.id),
+                tag = "SCENE",
+                category = "SCENE",
+                callId = tostring(c.id),
+                title = c.title or "Lifeguard Call",
+                location = (c.where ~= "" and c.where) or "DATA NOT AVAILABLE",
+                status = (c.id == LP:GetAttribute("OnCall")) and "MY ACTIVE CALL" or "Active",
+                pos = c.pos,
+                exact = c.sea,
+                raw = c,
+            })
+        end
+    end
+
+    return list
+end
+
+--// Find player's own active call from CallId / OnCall / CallDoorPulse
+function X.mapMyActiveCall(calls)
+    local cid = LP:GetAttribute("CallId") or LP:GetAttribute("OnCall")
+    if cid ~= nil and tostring(cid) ~= "" and tostring(cid) ~= "0" then
+        local sid = tostring(cid)
+        for _, c in ipairs(calls) do
+            if tostring(c.callId) == sid or c.uid == ("SCENE:" .. sid) or c.uid == ("LG:" .. sid) then
+                return c
+            end
+        end
+        -- Direct fallback to ReplicatedStorage.Calls Scene_&lt;CallId&gt;
+        local cf = X.RS:FindFirstChild("Calls")
+        local sv = cf and cf:GetAttribute("Scene_" .. sid)
+        local p = sv and X.posFrom(sv)
+        if p then
+            return {
+                uid = "SCENE:" .. sid,
+                tag = "SCENE",
+                category = "SCENE",
+                callId = sid,
+                title = "My Active Call #" .. sid,
+                location = X.nearLandmark(p) or "DATA NOT AVAILABLE",
+                status = "MY ACTIVE CALL",
+                pos = p,
+                exact = true,
+            }
+        end
+    end
+    -- Fallback to CallDoorPulse (active call marker in Camera)
+    for _, c in ipairs(calls) do
+        if c.tag == "MARK" and tostring(c.title):lower():find("call aktif", 1, true) then
+            return c
+        end
+    end
+    return nil
+end
+
+function X.mapCallStyle(cat)
+    if cat == "BACKUP" then return "!", Color3.fromRGB(255, 65, 65)
+    elseif cat == "SCENE" then return "C", Color3.fromRGB(255, 130, 50)
+    elseif cat == "CALL" then return "D", Color3.fromRGB(40, 205, 230)
+    elseif cat == "PURS" then return "P", Color3.fromRGB(190, 95, 255)
+    elseif cat == "EVENT" then return "E", Color3.fromRGB(255, 210, 60)
+    else return "M", Color3.fromRGB(80, 225, 150) end
+end
+
+function X.mapTeleport(pos, exact, label, statusLabel)
+    if typeof(pos) ~= "Vector3" then
+        local msg = "Gagal TP: koordinat tidak tersedia (DATA NOT AVAILABLE)"
+        if statusLabel then statusLabel.Text = msg statusLabel.TextColor3 = Color3.fromRGB(255, 95, 95) end
+        notify(msg)
+        return false
+    end
+    if not myRoot() then
+        local msg = "Gagal TP: karakter belum siap. Waypoint tetap tersedia."
+        if statusLabel then statusLabel.Text = msg statusLabel.TextColor3 = Color3.fromRGB(255, 180, 70) end
+        notify(msg)
+        return false
+    end
+    local before = myRoot().Position
+    local ok = X.tpTo(pos, exact)
+    if ok then
+        local msg = "TP berhasil ke " .. X.cut(label or "lokasi", 28)
+        if statusLabel then statusLabel.Text = msg statusLabel.TextColor3 = Color3.fromRGB(80, 240, 140) end
+        notify(msg)
+        -- Verify after short delay in case server rubber-bands player back
+        task.delay(0.8, function()
+            local r = myRoot()
+            if r and (r.Position - before).Magnitude < 3 and (before - pos).Magnitude > 25 then
+                local warnMsg = "Server menahan teleport. Gunakan Set Waypoint untuk navigasi manual."
+                if statusLabel and statusLabel.Parent then
+                    statusLabel.Text = warnMsg
+                    statusLabel.TextColor3 = Color3.fromRGB(255, 185, 70)
+                end
+                notify(warnMsg)
+            end
+        end)
+        return true
+    else
+        local msg = "TP gagal / ditolak. Gunakan Waypoint untuk navigasi."
+        if statusLabel then statusLabel.Text = msg statusLabel.TextColor3 = Color3.fromRGB(255, 95, 95) end
+        notify(msg)
+        return false
+    end
+end
+
+--// ================= BUILD TAB: MAP INTELLIGENCE =================
+function X.buildMapTab()
+    local MP = X.MAP
+    X.mapCleanup()
+    local T = Win.AddTab("MAP INTELLIGENCE", "map", 3)
+
+    ---------------------------------------------------------------- CATEGORY 1: HD MAP
+    T:Cat("HD Map")
+    T:Section("HD INTERACTIVE MAP — REAL-TIME CALL & TELEPORT")
+    T:Wide()
+
+    local root = T:Raw(456)
+    root.ClipsDescendants = true
+
+    -- Top toolbar: Filters + Map Actions
+    local topBar = make("Frame", {Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ZIndex = 4}, root)
+    corner(topBar, 5)
+    make("UIStroke", {Color = C.Border, Thickness = 1}, topBar)
+
+    local filterCats = {"ALL", "SCENE", "CALL", "BACKUP", "PURS", "EVENT", "LANDMARK"}
+    local filterBtns = {}
+    local function paintFilters()
+        for cat, info in pairs(filterBtns) do
+            local on = MP.filter == cat
+            info.b.BackgroundColor3 = on and C.Accent or C.Item2
+            info.b.TextColor3 = on and C.BG or C.Dim
+        end
+    end
+    do
+        local fx = 4
+        for _, cat in ipairs(filterCats) do
+            local bw = math.max(36, #cat * 6 + 10)
+            local b = make("TextButton", {Size = UDim2.fromOffset(bw, 20), Position = UDim2.fromOffset(fx, 3), BackgroundColor3 = C.Item2,
+                Text = cat, Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 5}, topBar)
+            corner(b, 4)
+            filterBtns[cat] = {b = b}
+            b.MouseButton1Click:Connect(function()
+                MP.filter = cat
+                paintFilters()
+                if MP.ui and MP.ui.refreshMarkers then MP.ui.refreshMarkers() end
+            end)
+            fx = fx + bw + 3
+        end
+    end
+    paintFilters()
+
+    -- Main Map Viewport
+    local mapFrame = make("Frame", {Size = UDim2.new(1, 0, 0, 286), Position = UDim2.fromOffset(0, 30), BackgroundColor3 = C.BG,
+        BorderSizePixel = 0, ClipsDescendants = true, Active = true, ZIndex = 2}, root)
+    corner(mapFrame, 6)
+    local mapStroke = make("UIStroke", {Color = C.Border, Thickness = 1}, mapFrame)
+    reg(function(c) mapStroke.Color = C.Border:Lerp(c, 0.3) end)
+
+    -- Map Layers
+    local geoLayer = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2}, mapFrame)
+    local tileLayer = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2}, geoLayer)
+    local nativeImg = make("ImageLabel", {Size = UDim2.fromOffset(100, 100), BackgroundTransparency = 1, Image = "",
+        ResampleMode = Enum.ResamplerMode.Default, ScaleType = Enum.ScaleType.Stretch, Visible = false, ZIndex = 3}, geoLayer)
+    local waterLayer = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3}, geoLayer)
+    local roadLayer = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4}, geoLayer)
+    local bldgLayer = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5}, geoLayer)
+    local lmLayer = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 6}, geoLayer)
+    local lineLayer = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 7}, mapFrame)
+    local markerLayer = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 8}, mapFrame)
+
+    -- Direction Line (Player -> Selected Call / Waypoint)
+    local dirLine = make("Frame", {Size = UDim2.fromOffset(0, 2), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.Accent,
+        BorderSizePixel = 0, Visible = false, ZIndex = 7}, lineLayer)
+    reg(function(c) dirLine.BackgroundColor3 = c end)
+    local wpLine = make("Frame", {Size = UDim2.fromOffset(0, 2), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(255, 220, 60),
+        BorderSizePixel = 0, Visible = false, ZIndex = 7}, lineLayer)
+
+    -- Waypoint Pin
+    local wpPin = make("Frame", {Size = UDim2.fromOffset(18, 18), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(255, 215, 50),
+        BorderSizePixel = 0, Visible = false, ZIndex = 9}, markerLayer)
+    make("UICorner", {CornerRadius = UDim.new(1, 0)}, wpPin)
+    make("UIStroke", {Color = Color3.new(0, 0, 0), Thickness = 1.5}, wpPin)
+    local wpLbl = make("TextLabel", {Size = UDim2.fromOffset(110, 14), Position = UDim2.fromOffset(-46, -16), BackgroundColor3 = C.BG,
+        BackgroundTransparency = 0.2, Text = "WP", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.fromRGB(255, 225, 80),
+        BorderSizePixel = 0, ZIndex = 9}, wpPin)
+    corner(wpLbl, 3)
+
+    -- Player Real-Time Marker + Heading Arrow
+    local meDot = make("Frame", {Size = UDim2.fromOffset(16, 16), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.Accent,
+        BorderSizePixel = 0, ZIndex = 12}, markerLayer)
+    make("UICorner", {CornerRadius = UDim.new(1, 0)}, meDot)
+    make("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 2}, meDot)
+    reg(function(c) meDot.BackgroundColor3 = c end)
+    local meArrow = make("Frame", {Size = UDim2.fromOffset(4, 14), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.5),
+        BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 13}, meDot)
+    corner(meArrow, 2)
+
+    -- HUD Overlay inside Map (top-left info + top-right zoom/center controls)
+    local mapHud = make("TextLabel", {Size = UDim2.fromOffset(230, 20), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.Panel,
+        BackgroundTransparency = 0.18, Text = "Memuat peta...", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Text,
+        TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 15}, mapFrame)
+    corner(mapHud, 4)
+    make("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, mapHud)
+
+    local function mapMiniBtn(txt, xOff, yOff, w, cb)
+        local b = make("TextButton", {Size = UDim2.fromOffset(w or 28, 26), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, xOff, 0, yOff),
+            BackgroundColor3 = C.Panel, BackgroundTransparency = 0.12, Text = txt, Font = Enum.Font.GothamBold, TextSize = 11,
+            TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 15}, mapFrame)
+        corner(b, 5)
+        make("UIStroke", {Color = C.Border, Thickness = 1}, b)
+        b.MouseButton1Click:Connect(cb)
+        return b
+    end
+
+    local btnMe
+    local function updateMeBtn()
+        if btnMe then
+            btnMe.BackgroundColor3 = MP.followMe and C.Accent or C.Panel
+            btnMe.TextColor3 = MP.followMe and C.BG or C.Text
+        end
+    end
+
+    mapMiniBtn("+", -6, 6, 28, function()
+        MP.zoom = math.clamp(MP.zoom * 1.32, MP.minZoom, MP.maxZoom)
+        if MP.ui and MP.ui.redrawAll then MP.ui.redrawAll() end
+    end)
+    mapMiniBtn("-", -38, 6, 28, function()
+        MP.zoom = math.clamp(MP.zoom / 1.32, MP.minZoom, MP.maxZoom)
+        if MP.ui and MP.ui.redrawAll then MP.ui.redrawAll() end
+    end)
+    btnMe = mapMiniBtn("ME", -70, 6, 32, function()
+        MP.followMe = true
+        local r = myRoot()
+        if r then MP.camX, MP.camZ = r.Position.X, r.Position.Z end
+        updateMeBtn()
+        if MP.ui and MP.ui.redrawAll then MP.ui.redrawAll() end
+    end)
+    mapMiniBtn("SCAN", -106, 6, 40, function()
+        X.mapScanWorld(true)
+        notify("Memindai ulang geometri peta...")
+    end)
+    updateMeBtn()
+
+    -- Inspect Location Pill (bottom-left of map when tapping empty map area)
+    local inspBar = make("Frame", {Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 6, 1, -32), BackgroundColor3 = C.Panel,
+        BackgroundTransparency = 0.1, BorderSizePixel = 0, Visible = false, ZIndex = 16}, mapFrame)
+    corner(inspBar, 5)
+    make("UIStroke", {Color = C.Accent, Thickness = 1}, inspBar)
+    local inspTxt = make("TextLabel", {Size = UDim2.new(1, -138, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1,
+        Text = "", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 17}, inspBar)
+    local inspWpBtn = make("TextButton", {Size = UDim2.fromOffset(60, 20), Position = UDim2.new(1, -128, 0, 3), BackgroundColor3 = C.Item2,
+        Text = "WAYPOINT", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 17}, inspBar)
+    corner(inspWpBtn, 4)
+    local inspTpBtn = make("TextButton", {Size = UDim2.fromOffset(42, 20), Position = UDim2.new(1, -64, 0, 3), BackgroundColor3 = C.Accent,
+        Text = "TP", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.BG, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 17}, inspBar)
+    corner(inspTpBtn, 4)
+    local inspClose = make("TextButton", {Size = UDim2.fromOffset(18, 20), Position = UDim2.new(1, -20, 0, 3), BackgroundTransparency = 1,
+        Text = "x", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Dim, AutoButtonColor = false, ZIndex = 17}, inspBar)
+
+    -- Quick Teleport & Waypoint Bar below map
+    local quickBar = make("Frame", {Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 320), BackgroundTransparency = 1, ZIndex = 4}, root)
+    local function qBtn(txt, colIdx, totalCols, primary, cb)
+        local b = make("TextButton", {
+            Size = UDim2.new(1 / totalCols, -4, 1, 0),
+            Position = UDim2.new((colIdx - 1) / totalCols, 2, 0, 0),
+            BackgroundColor3 = primary and C.Accent or C.Item2,
+            Text = txt, Font = Enum.Font.GothamBold, TextSize = 9,
+            TextColor3 = primary and C.BG or C.Text, AutoButtonColor = false, BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5,
+        }, quickBar)
+        corner(b, 5)
+        make("UIStroke", {Color = primary and C.Accent or C.Border, Thickness = 1}, b)
+        if primary then reg(function(c) b.BackgroundColor3 = c end) end
+        b.MouseButton1Click:Connect(cb)
+        return b
+    end
+
+    -- Call Detail Panel (modern card below quickBar, always visible with status or selected call details)
+    local detail = make("Frame", {Size = UDim2.new(1, 0, 0, 98), Position = UDim2.fromOffset(0, 356), BackgroundColor3 = C.Panel,
+        BorderSizePixel = 0, ZIndex = 4}, root)
+    corner(detail, 6)
+    local dStroke = make("UIStroke", {Color = C.Border, Thickness = 1}, detail)
+    reg(function(c) if MP.selectedCall then dStroke.Color = c end end)
+    local dAccent = make("Frame", {Size = UDim2.new(0, 3, 1, -10), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 5}, detail)
+    corner(dAccent, 2)
+    reg(function(c) dAccent.BackgroundColor3 = c end)
+
+    local dTitle = make("TextLabel", {Size = UDim2.new(1, -180, 0, 18), Position = UDim2.fromOffset(14, 6), BackgroundTransparency = 1,
+        Text = "Pilih marker Call di peta untuk detail & teleport", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Text,
+        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5}, detail)
+    local dMeta = make("TextLabel", {Size = UDim2.new(1, -180, 0, 48), Position = UDim2.fromOffset(14, 24), BackgroundTransparency = 1,
+        Text = "Tap marker Call pada peta atau gunakan tombol aksi cepat di atas.", TextWrapped = true, Font = Enum.Font.Code, TextSize = 9,
+        TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 5}, detail)
+    local dStatus = make("TextLabel", {Size = UDim2.new(1, -180, 0, 16), Position = UDim2.fromOffset(14, 76), BackgroundTransparency = 1,
+        Text = "Siap", Font = Enum.Font.GothamMedium, TextSize = 9, TextColor3 = C.Accent,
+        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5}, detail)
+
+    local tpCallBtn = make("TextButton", {Size = UDim2.fromOffset(156, 40), Position = UDim2.new(1, -164, 0, 8), BackgroundColor3 = C.Accent,
+        Text = "TP TO THIS CALL", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.BG, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 6}, detail)
+    corner(tpCallBtn, 6)
+    reg(function(c) tpCallBtn.BackgroundColor3 = c end)
+
+    local setWpBtn = make("TextButton", {Size = UDim2.fromOffset(76, 28), Position = UDim2.new(1, -164, 0, 56), BackgroundColor3 = C.Item2,
+        Text = "SET WP", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 6}, detail)
+    corner(setWpBtn, 5)
+    make("UIStroke", {Color = C.Border, Thickness = 1}, setWpBtn)
+
+    local clrWpBtn = make("TextButton", {Size = UDim2.fromOffset(76, 28), Position = UDim2.new(1, -84, 0, 56), BackgroundColor3 = C.Item2,
+        Text = "CLEAR WP", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 6}, detail)
+    corner(clrWpBtn, 5)
+    make("UIStroke", {Color = C.Border, Thickness = 1}, clrWpBtn)
+
+    -- World <-> Screen Coordinate Projection
+    local function w2s(wx, wz)
+        local sz = mapFrame.AbsoluteSize
+        local mw = sz.X > 10 and sz.X or 480
+        local mh = sz.Y > 10 and sz.Y or 286
+        return mw * 0.5 + (wx - MP.camX) * MP.zoom, mh * 0.5 + (wz - MP.camZ) * MP.zoom, mw, mh
+    end
+    local function s2w(sx, sy)
+        local sz = mapFrame.AbsoluteSize
+        local mw = sz.X > 10 and sz.X or 480
+        local mh = sz.Y > 10 and sz.Y or 286
+        return MP.camX + (sx - mw * 0.5) / MP.zoom, MP.camZ + (sy - mh * 0.5) / MP.zoom
+    end
+
+    local function updateDetailPanel()
+        local c = MP.selectedCall
+        if not c then
+            dStroke.Color = C.Border
+            dTitle.Text = "Pilih marker Call di peta untuk detail & teleport"
+            dMeta.Text = "Nama Kejadian: DATA NOT AVAILABLE\nNomor Call: -  |  Lokasi: -  |  Status: -"
+            return
+        end
+        dStroke.Color = C.Accent
+        local r = myRoot()
+        local distTxt = (r and c.pos) and (math.floor((c.pos - r.Position).Magnitude) .. " m") or "DATA NOT AVAILABLE"
+        local coordTxt = c.pos and string.format("%.1f, %.1f, %.1f", c.pos.X, c.pos.Y, c.pos.Z) or "DATA NOT AVAILABLE"
+        dTitle.Text = string.format("#%s  %s", tostring(c.callId or "DATA NOT AVAILABLE"), tostring(c.title or "DATA NOT AVAILABLE"))
+        dMeta.Text = string.format(
+            "Lokasi: %s  |  Jarak: %s\nKoordinat: %s\nStatus: %s",
+            tostring(c.location or "DATA NOT AVAILABLE"),
+            distTxt,
+            coordTxt,
+            tostring(c.status or "Active")
+        )
+    end
+
+    -- Draw vector geometry (roads, buildings, water, landmarks) using pooled frames
+    local function ensurePool(pool, parent, z, isLbl)
+        local idx = #pool + 1
+        local o
+        if isLbl then
+            o = make("TextLabel", {BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = C.Dim,
+                TextStrokeTransparency = 0.4, BorderSizePixel = 0, Visible = false, ZIndex = z}, parent)
+        else
+            o = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, Visible = false, ZIndex = z}, parent)
+        end
+        pool[idx] = o
+        return o
+    end
+
+    local function redrawGeo()
+        local mw = mapFrame.AbsoluteSize.X
+        local mh = mapFrame.AbsoluteSize.Y
+        if mw < 10 or mh < 10 then return end
+        local geo = MP.geo
+
+        -- Render HD ImageMap tiles (PlayerGui.Minimap.Holder.View.ImageMap)
+        local ti = 0
+        if MP.showNativeImg and MP.tiles then
+            for _, t in ipairs(MP.tiles) do
+                local hs = t.s * 0.5
+                local x1, y1 = w2s(t.x - hs, t.z - hs)
+                local x2, y2 = w2s(t.x + hs, t.z + hs)
+                if x2 >= -10 and x1 <= mw + 10 and y2 >= -10 and y1 <= mh + 10 then
+                    ti = ti + 1
+                    local img = MP.tilePool[ti]
+                    if not img then
+                        img = make("ImageLabel", {BackgroundTransparency = 1, BorderSizePixel = 0,
+                            ScaleType = Enum.ScaleType.Stretch, ResampleMode = Enum.ResamplerMode.Default, ZIndex = 2}, tileLayer)
+                        MP.tilePool[ti] = img
+                    end
+                    img.Image = t.img
+                    img.Position = UDim2.fromOffset(math.floor(x1), math.floor(y1))
+                    img.Size = UDim2.fromOffset(math.ceil(x2 - x1) + 1, math.ceil(y2 - y1) + 1)
+                    img.Visible = true
+                end
+            end
+        end
+        for i = ti + 1, #MP.tilePool do MP.tilePool[i].Visible = false end
+
+        -- Native Roblox Minimap texture if calibrated bounds exist
+        local nm = MP.nativeMap
+        if MP.showNativeImg and nm and nm.image then
+            local x1, y1 = w2s(nm.minX, nm.minZ)
+            local x2, y2 = w2s(nm.maxX, nm.maxZ)
+            nativeImg.Image = nm.image
+            nativeImg.Position = UDim2.fromOffset(x1, y1)
+            nativeImg.Size = UDim2.fromOffset(math.max(1, x2 - x1), math.max(1, y2 - y1))
+            nativeImg.Visible = true
+        else
+            nativeImg.Visible = false
+        end
+
+        local wi, ri, bi, li = 0, 0, 0, 0
+        if geo then
+            if MP.showWater then
+                for _, w in ipairs(geo.waters) do
+                    local sx, sy = w2s(w.x, w.z)
+                    local pw, ph = math.max(2, w.w * MP.zoom), math.max(2, w.h * MP.zoom)
+                    if sx + pw >= -20 and sx - pw <= mw + 20 and sy + ph >= -20 and sy - ph <= mh + 20 then
+                        wi = wi + 1
+                        local f = MP.waterPool[wi] or ensurePool(MP.waterPool, waterLayer, 3, false)
+                        f.Position = UDim2.fromOffset(sx, sy)
+                        f.Size = UDim2.fromOffset(pw, ph)
+                        f.Rotation = w.rot or 0
+                        f.BackgroundColor3 = w.sand and Color3.fromRGB(58, 52, 38) or Color3.fromRGB(16, 44, 72)
+                        f.BackgroundTransparency = w.sand and 0.45 or 0.35
+                        f.Visible = true
+                    end
+                end
+            end
+            if MP.showRoads then
+                for _, r in ipairs(geo.roads) do
+                    local sx, sy = w2s(r.x, r.z)
+                    local pw, ph = math.max(2, r.w * MP.zoom), math.max(2, r.h * MP.zoom)
+                    if sx + pw >= -20 and sx - pw <= mw + 20 and sy + ph >= -20 and sy - ph <= mh + 20 then
+                        ri = ri + 1
+                        local f = MP.roadPool[ri] or ensurePool(MP.roadPool, roadLayer, 4, false)
+                        f.Position = UDim2.fromOffset(sx, sy)
+                        f.Size = UDim2.fromOffset(pw, ph)
+                        f.Rotation = r.rot or 0
+                        f.BackgroundColor3 = Color3.fromRGB(48, 58, 76)
+                        f.BackgroundTransparency = 0.15
+                        f.Visible = true
+                    end
+                end
+            end
+            if MP.showBuildings then
+                for _, b in ipairs(geo.buildings) do
+                    local sx, sy = w2s(b.x, b.z)
+                    local pw, ph = math.max(2, b.w * MP.zoom), math.max(2, b.h * MP.zoom)
+                    if sx + pw >= -20 and sx - pw <= mw + 20 and sy + ph >= -20 and sy - ph <= mh + 20 then
+                        bi = bi + 1
+                        local f = MP.bldgPool[bi] or ensurePool(MP.bldgPool, bldgLayer, 5, false)
+                        f.Position = UDim2.fromOffset(sx, sy)
+                        f.Size = UDim2.fromOffset(pw, ph)
+                        f.Rotation = b.rot or 0
+                        f.BackgroundColor3 = Color3.fromRGB(28, 38, 56)
+                        f.BackgroundTransparency = 0.2
+                        f.Visible = true
+                    end
+                end
+            end
+        end
+
+        if MP.showLandmarks and (MP.filter == "ALL" or MP.filter == "LANDMARK") then
+            local showLms = MP.zoom >= 0.08 or MP.filter == "LANDMARK"
+            if showLms then
+                for _, l in ipairs(X.landmarks()) do
+                    local sx, sy = w2s(l.x, l.z)
+                    if sx >= 0 and sx <= mw and sy >= 0 and sy <= mh then
+                        li = li + 1
+                        local lb = MP.lmPool[li] or ensurePool(MP.lmPool, lmLayer, 6, true)
+                        lb.Position = UDim2.fromOffset(sx - 45, sy - 7)
+                        lb.Size = UDim2.fromOffset(90, 14)
+                        lb.Text = "• " .. X.cut(l.n, 16)
+                        lb.TextColor3 = MP.filter == "LANDMARK" and C.Accent or C.Dim
+                        lb.Visible = true
+                    end
+                end
+            end
+        end
+
+        for i = wi + 1, #MP.waterPool do MP.waterPool[i].Visible = false end
+        for i = ri + 1, #MP.roadPool do MP.roadPool[i].Visible = false end
+        for i = bi + 1, #MP.bldgPool do MP.bldgPool[i].Visible = false end
+        for i = li + 1, #MP.lmPool do MP.lmPool[i].Visible = false end
+    end
+
+    local currentCalls = {}
+    local function getMarkerBtn(idx)
+        if MP.markerPool[idx] then return MP.markerPool[idx] end
+        local btn = make("TextButton", {Size = UDim2.fromOffset(30, 30), AnchorPoint = Vector2.new(0.5, 0.5),
+            BackgroundColor3 = C.Panel, Text = "", AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 10}, markerLayer)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, btn)
+        local st = make("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 1.5}, btn)
+        local ic = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "C",
+            Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), ZIndex = 11}, btn)
+        local tag = make("TextLabel", {Size = UDim2.fromOffset(96, 14), Position = UDim2.fromOffset(-33, 30),
+            BackgroundColor3 = C.BG, BackgroundTransparency = 0.2, Text = "", Font = Enum.Font.Code, TextSize = 8,
+            TextColor3 = C.Text, BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 11}, btn)
+        corner(tag, 3)
+        local slot = {btn = btn, st = st, ic = ic, tag = tag, call = nil}
+        btn.MouseButton1Click:Connect(function()
+            if not slot.call then return end
+            MP.selectedUid = slot.call.uid
+            MP.selectedCall = slot.call
+            updateDetailPanel()
+            if MP.ui and MP.ui.refreshMarkers then MP.ui.refreshMarkers() end
+        end)
+        MP.markerPool[idx] = slot
+        return slot
+    end
+
+    local function drawLine(lineFrame, x1, y1, x2, y2)
+        local dx, dy = x2 - x1, y2 - y1
+        local len = math.sqrt(dx * dx + dy * dy)
+        if len < 4 then lineFrame.Visible = false return end
+        lineFrame.Position = UDim2.fromOffset((x1 + x2) * 0.5, (y1 + y2) * 0.5)
+        lineFrame.Size = UDim2.fromOffset(len, 2)
+        lineFrame.Rotation = math.deg(math.atan2(dy, dx))
+        lineFrame.Visible = true
+    end
+
+    local function refreshMarkers()
+        local calls = X.mapCollectCalls()
+        currentCalls = calls
+        local mw = mapFrame.AbsoluteSize.X
+        local mh = mapFrame.AbsoluteSize.Y
+        if mw < 10 or mh < 10 then return end
+
+        local r = myRoot()
+        local myPos = r and r.Position
+        if MP.followMe and myPos then
+            MP.camX, MP.camZ = myPos.X, myPos.Z
+            redrawGeo()
+        end
+
+        -- Update player marker & heading
+        if myPos then
+            local px, py = w2s(myPos.X, myPos.Z)
+            meDot.Position = UDim2.fromOffset(px, py)
+            meDot.Visible = (px >= -20 and px <= mw + 20 and py >= -20 and py <= mh + 20)
+            local lv = r.CFrame.LookVector
+            meDot.Rotation = math.deg(math.atan2(lv.X, -lv.Z))
+        else
+            meDot.Visible = false
+        end
+
+        -- Re-validate selected call (keep exact reference; clear if call ended)
+        if MP.selectedUid then
+            local found
+            for _, c in ipairs(calls) do
+                if c.uid == MP.selectedUid then found = c break end
+            end
+            MP.selectedCall = found
+            if not found then MP.selectedUid = nil end
+        end
+
+        -- Render Call markers
+        local used = 0
+        for _, c in ipairs(calls) do
+            local matchFilter = (MP.filter == "ALL") or (c.category == MP.filter) or (c.tag == MP.filter)
+            if matchFilter and c.pos then
+                local sx, sy = w2s(c.pos.X, c.pos.Z)
+                if sx >= -30 and sx <= mw + 30 and sy >= -30 and sy <= mh + 30 then
+                    used = used + 1
+                    local slot = getMarkerBtn(used)
+                    slot.call = c
+                    local iconTxt, iconCol = X.mapCallStyle(c.category)
+                    local isSel = (MP.selectedUid == c.uid)
+                    slot.btn.Position = UDim2.fromOffset(sx, sy)
+                    slot.btn.Size = isSel and UDim2.fromOffset(34, 34) or UDim2.fromOffset(28, 28)
+                    slot.btn.BackgroundColor3 = isSel and C.Accent or iconCol
+                    slot.st.Color = isSel and Color3.new(1, 1, 1) or C.BG
+                    slot.st.Thickness = isSel and 2.5 or 1.5
+                    slot.ic.Text = iconTxt
+                    slot.ic.TextColor3 = isSel and C.BG or Color3.new(1, 1, 1)
+                    local distStr = myPos and (math.floor((c.pos - myPos).Magnitude) .. "m") or "?"
+                    local idShort = (c.callId and c.callId ~= "DATA NOT AVAILABLE") and ("#" .. tostring(c.callId)) or c.tag
+                    slot.tag.Text = idShort .. " · " .. distStr
+                    slot.tag.TextColor3 = isSel and C.Accent or C.Text
+                    slot.btn.Visible = true
+                end
+            end
+        end
+        for i = used + 1, #MP.markerPool do
+            MP.markerPool[i].call = nil
+            MP.markerPool[i].btn.Visible = false
+        end
+
+        -- Direction line to selected call
+        if myPos and MP.selectedCall and MP.selectedCall.pos then
+            local x1, y1 = w2s(myPos.X, myPos.Z)
+            local x2, y2 = w2s(MP.selectedCall.pos.X, MP.selectedCall.pos.Z)
+            drawLine(dirLine, x1, y1, x2, y2)
+        else
+            dirLine.Visible = false
+        end
+
+        -- Waypoint pin & line
+        if MP.waypoint and MP.waypoint.pos then
+            local wx, wy = w2s(MP.waypoint.pos.X, MP.waypoint.pos.Z)
+            wpPin.Position = UDim2.fromOffset(wx, wy)
+            local dWp = myPos and (math.floor((MP.waypoint.pos - myPos).Magnitude) .. "m") or ""
+            wpLbl.Text = X.cut(MP.waypoint.label or "WP", 12) .. (dWp ~= "" and (" " .. dWp) or "")
+            wpPin.Visible = (wx >= -20 and wx <= mw + 20 and wy >= -20 and wy <= mh + 20)
+            if myPos then
+                local x1, y1 = w2s(myPos.X, myPos.Z)
+                drawLine(wpLine, x1, y1, wx, wy)
+            else
+                wpLine.Visible = false
+            end
+        else
+            wpPin.Visible = false
+            wpLine.Visible = false
+        end
+
+        local srcLabel = (MP.tiles and #MP.tiles > 0 and MP.showNativeImg) and ("ROBLOX HD TILES(" .. #MP.tiles .. ")+VEC") or ((MP.nativeMap and MP.showNativeImg) and "ROBLOX MAP+VECTOR" or "HD WORLD VECTOR")
+        mapHud.Text = string.format("%s  |  %d CALLS  |  ZOOM %.2f", srcLabel, #calls, MP.zoom)
+        updateDetailPanel()
+    end
+
+    local function redrawAll()
+        redrawGeo()
+        refreshMarkers()
+    end
+    MP.ui = {redrawGeo = redrawGeo, refreshMarkers = refreshMarkers, redrawAll = redrawAll}
+
+    -- Wire quick bar buttons
+    qBtn("TP TO NEAREST CALL", 1, 3, true, function()
+        task.spawn(function()
+            local r = myRoot()
+            if not r then X.mapTeleport(nil, false, "", dStatus) return end
+            local calls = X.mapCollectCalls()
+            local best, bd
+            for _, c in ipairs(calls) do
+                if c.pos then
+                    local d = (c.pos - r.Position).Magnitude
+                    if not bd or d < bd then best, bd = c, d end
+                end
+            end
+            if not best then
+                dStatus.Text = "Tidak ada Call aktif (DATA NOT AVAILABLE)"
+                dStatus.TextColor3 = Color3.fromRGB(255, 180, 70)
+                notify("Belum ada Call aktif")
+                return
+            end
+            MP.selectedUid, MP.selectedCall = best.uid, best
+            updateDetailPanel()
+            X.mapTeleport(best.pos, best.exact, best.title, dStatus)
+            refreshMarkers()
+        end)
+    end)
+    qBtn("TP TO MY ACTIVE CALL", 2, 3, false, function()
+        task.spawn(function()
+            local calls = X.mapCollectCalls()
+            local mine = X.mapMyActiveCall(calls)
+            if not mine then
+                dStatus.Text = "Kamu belum memiliki Call aktif (DATA NOT AVAILABLE)"
+                dStatus.TextColor3 = Color3.fromRGB(255, 180, 70)
+                notify("Tidak ada Call aktif milik kamu")
+                return
+            end
+            MP.selectedUid, MP.selectedCall = mine.uid, mine
+            updateDetailPanel()
+            X.mapTeleport(mine.pos, mine.exact, mine.title, dStatus)
+            refreshMarkers()
+        end)
+    end)
+    qBtn("CLEAR WAYPOINT", 3, 3, false, function()
+        MP.waypoint = nil
+        dStatus.Text = "Waypoint dihapus"
+        dStatus.TextColor3 = C.Dim
+        refreshMarkers()
+        notify("Waypoint dibersihkan")
+    end)
+
+    -- Wire Detail Panel buttons
+    tpCallBtn.MouseButton1Click:Connect(function()
+        local sel = MP.selectedCall
+        if not sel then
+            dStatus.Text = "Pilih marker Call terlebih dahulu"
+            dStatus.TextColor3 = Color3.fromRGB(255, 180, 70)
+            notify("Pilih marker Call di peta")
+            return
+        end
+        task.spawn(function()
+            local pos = sel.pos
+            if not pos and sel.raw then pos = X.incPos(sel.raw) end
+            X.mapTeleport(pos, sel.exact, "#" .. tostring(sel.callId or "?") .. " " .. tostring(sel.title or ""), dStatus)
+        end)
+    end)
+    setWpBtn.MouseButton1Click:Connect(function()
+        local sel = MP.selectedCall
+        if not sel or not sel.pos then
+            dStatus.Text = "Pilih Call dengan koordinat valid untuk Waypoint"
+            dStatus.TextColor3 = Color3.fromRGB(255, 180, 70)
+            return
+        end
+        MP.waypoint = {pos = sel.pos, label = "#" .. tostring(sel.callId or sel.tag), uid = sel.uid}
+        table.insert(X.waypoints, {name = "Call #" .. tostring(sel.callId or sel.tag), pos = sel.pos})
+        dStatus.Text = "Waypoint diset ke Call #" .. tostring(sel.callId or "?")
+        dStatus.TextColor3 = Color3.fromRGB(255, 220, 60)
+        refreshMarkers()
+        notify("Waypoint diset")
+    end)
+    clrWpBtn.MouseButton1Click:Connect(function()
+        MP.waypoint = nil
+        dStatus.Text = "Waypoint dihapus"
+        dStatus.TextColor3 = C.Dim
+        refreshMarkers()
+    end)
+
+    -- Map Pan, Wheel Zoom, & Tap-to-Inspect Empty Map Area
+    local dragStart, dragCamX, dragCamZ, dragging, moved
+    mapFrame.InputBegan:Connect(function(i)
+        if isPress(i) then
+            dragging, moved = true, false
+            dragStart = i.Position
+            dragCamX, dragCamZ = MP.camX, MP.camZ
+            startDrag(function(p)
+                if not dragging then return end
+                local d = p - dragStart
+                if d.Magnitude > 6 then
+                    moved = true
+                    MP.followMe = false
+                    updateMeBtn()
+                    MP.camX = dragCamX - d.X / MP.zoom
+                    MP.camZ = dragCamZ - d.Y / MP.zoom
+                    redrawAll()
+                end
+            end, function()
+                if dragging and not moved then
+                    -- Tap on empty map area -> inspect location
+                    local relX = dragStart.X - mapFrame.AbsolutePosition.X
+                    local relY = dragStart.Y - mapFrame.AbsolutePosition.Y
+                    local wx, wz = s2w(relX, relY)
+                    local gy = X.rayGround(wx, wz)
+                    local pos = gy or Vector3.new(wx, 3, wz)
+                    local lm = X.nearLandmark(pos, 400) or "Area terbuka"
+                    MP.inspectPos = pos
+                    inspTxt.Text = string.format("%s  |  %.0f, %.0f, %.0f", lm, pos.X, pos.Y, pos.Z)
+                    inspBar.Visible = true
+                end
+                dragging = false
+            end)
+        end
+    end)
+    mapFrame.InputChanged:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseWheel then
+            local factor = i.Position.Z > 0 and 1.2 or (1 / 1.2)
+            MP.zoom = math.clamp(MP.zoom * factor, MP.minZoom, MP.maxZoom)
+            redrawAll()
+        end
+    end)
+    inspWpBtn.MouseButton1Click:Connect(function()
+        if MP.inspectPos then
+            MP.waypoint = {pos = MP.inspectPos, label = "PIN"}
+            table.insert(X.waypoints, {name = "Map Pin", pos = MP.inspectPos})
+            refreshMarkers()
+            notify("Waypoint dipasang di pin peta")
+        end
+    end)
+    inspTpBtn.MouseButton1Click:Connect(function()
+        if MP.inspectPos then
+            task.spawn(function() X.mapTeleport(MP.inspectPos, false, "Lokasi Peta", dStatus) end)
+        end
+    end)
+    inspClose.MouseButton1Click:Connect(function() inspBar.Visible = false end)
+
+    -- Initial scan & efficient update loop (only runs when tab is visible)
+    X.mapScanWorld(false)
+    task.spawn(function()
+        while running and root.Parent do
+            if X.isShown(mapFrame) then
+                pcall(refreshMarkers)
+            end
+            task.wait(0.4)
+        end
+    end)
+
+    ---------------------------------------------------------------- CATEGORY 2: HD ROBLOX ASSET GALLERY
+    T:Cat("Asset Gallery")
+    T:Section("HD ROBLOX ASSET GALLERY")
+    T:Wide()
+    T:Note("Katalog aset HD: Avatar Roblox, Mobil, Senjata, Tools, dan Perlengkapan. Menggunakan resolusi terbaik yang tersedia dengan cache & placeholder otomatis.", 34)
+
+    local galCats = {"Avatar Roblox", "Mobil", "Senjata", "Tools", "Perlengkapan"}
+    local galBar = T:Raw(28)
+    local galBtns = {}
+    local rebuildGallery
+    local function paintGal()
+        for k, b in pairs(galBtns) do
+            local on = X.GAL.cat == k
+            b.BackgroundColor3 = on and C.Accent or C.Item2
+            b.TextColor3 = on and C.BG or C.Dim
+        end
+    end
+    for i, cat in ipairs(galCats) do
+        local b = make("TextButton", {Size = UDim2.new(1 / #galCats, -4, 1, -2), Position = UDim2.new((i - 1) / #galCats, 2, 0, 1),
+            BackgroundColor3 = C.Item2, Text = cat, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Dim,
+            AutoButtonColor = false, BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd}, galBar)
+        corner(b, 5)
+        galBtns[cat] = b
+        b.MouseButton1Click:Connect(function()
+            X.GAL.cat = cat
+            paintGal()
+            if rebuildGallery then rebuildGallery() end
+        end)
+    end
+    paintGal()
+
+    T:Input("Cari aset", X.GAL, "query", function() if rebuildGallery then rebuildGallery() end end)
+    local galList = T:List()
+
+    local WEAPON_IDS = {
+        Glock17 = true, BPD022 = true, BPD045 = true, BX110 = true, BX16Mod = true, BX9SD = true,
+        LE6920 = true, LL12 = true, LL40 = true, CEW26 = true, CEW10 = true, Taser = true,
+        STCTO0211 = true, Baton = true, OCSpray = true,
+    }
+
+    local function makeGalleryCard(parent, order, title, sub, kind, keyOrId, thumbUrl)
+        local card = make("Frame", {Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = order}, parent)
+        corner(card, 6)
+        make("UIStroke", {Color = C.Border, Thickness = 1}, card)
+
+        if thumbUrl then
+            local box = make("Frame", {Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = C.Item, BorderSizePixel = 0, ClipsDescendants = true}, card)
+            corner(box, 5)
+            local ph = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "NO IMG",
+                Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Dim, ZIndex = 1}, box)
+            local img = make("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = thumbUrl,
+                ScaleType = Enum.ScaleType.Fit, ResampleMode = Enum.ResamplerMode.Default, ZIndex = 2}, box)
+            task.delay(8, function()
+                if img.Parent and not img.IsLoaded then img.Visible = false ph.Text = "PLACEHOLDER" end
+            end)
+        else
+            X.previewBox(card, kind, keyOrId, 64, 64, 5, 5, title)
+        end
+
+        make("TextLabel", {Size = UDim2.new(1, -82, 0, 18), Position = UDim2.fromOffset(76, 10), BackgroundTransparency = 1,
+            Text = title, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd}, card)
+        make("TextLabel", {Size = UDim2.new(1, -82, 0, 34), Position = UDim2.fromOffset(76, 30), BackgroundTransparency = 1,
+            Text = sub, Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true}, card)
+    end
+
+    rebuildGallery = function()
+        for _, c in ipairs(galList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        local q = tostring(X.GAL.query or ""):lower()
+        local cat = X.GAL.cat
+        local n = 0
+
+        if cat == "Avatar Roblox" then
+            for _, pl in ipairs(Players:GetPlayers()) do
+                local nm = pl.DisplayName .. " (@" .. pl.Name .. ")"
+                if q == "" or nm:lower():find(q, 1, true) then
+                    n = n + 1
+                    local url = X.GAL.cache["av:" .. pl.UserId]
+                    if not url then
+                        url = "rbxthumb://type=Avatar&id=" .. tostring(pl.UserId) .. "&w=420&h=420"
+                        X.GAL.cache["av:" .. pl.UserId] = url
+                    end
+                    local ag = pl:GetAttribute("Agency") or "-"
+                    makeGalleryCard(galList, n, nm, "UserId: " .. pl.UserId .. "  |  Agency: " .. tostring(ag) .. "\nHD Avatar 420x420", nil, nil, url)
+                end
+            end
+        elseif cat == "Mobil" then
+            local cars = X.miamiCars()
+            if #cars == 0 then
+                for i, v in ipairs(X.MIAMI_VEHICLES) do
+                    cars[#cars + 1] = {name = v[1], model = X.CAR_NAME_ID[v[1]] or v[1], seats = v[2], order = i}
+                end
+            end
+            for _, c in ipairs(cars) do
+                if q == "" or c.name:lower():find(q, 1, true) then
+                    n = n + 1
+                    makeGalleryCard(galList, n, c.name, "Model: " .. tostring(c.model or c.name) .. "  |  Kursi: " .. tostring(c.seats or "-"), "car", c.model or c.name, nil)
+                end
+            end
+        elseif cat == "Senjata" or cat == "Tools" then
+            local pv = X.RS:FindFirstChild("ToolPicker")
+            pv = pv and pv:FindFirstChild("Previews")
+            local items = {}
+            if pv then
+                for _, m in ipairs(pv:GetChildren()) do
+                    local isWpn = WEAPON_IDS[m.Name] == true
+                    if (cat == "Senjata" and isWpn) or (cat == "Tools" and not isWpn) then
+                        items[#items + 1] = {id = m.Name, label = X.GEAR_LABEL[m.Name] or m.Name}
+                    end
+                end
+            end
+            if #items == 0 then
+                for _, name in ipairs(X.MIAMI_TOOLS) do
+                    local isWpn = WEAPON_IDS[name] == true
+                    if (cat == "Senjata" and isWpn) or (cat == "Tools" and not isWpn) then
+                        items[#items + 1] = {id = name, label = X.GEAR_LABEL[name] or name}
+                    end
+                end
+            end
+            table.sort(items, function(a, b) return a.label < b.label end)
+            for _, it in ipairs(items) do
+                if q == "" or it.label:lower():find(q, 1, true) or it.id:lower():find(q, 1, true) then
+                    n = n + 1
+                    makeGalleryCard(galList, n, it.label, "ID: " .. it.id .. "  |  Kategori: " .. cat, "tool", it.id, nil)
+                end
+            end
+        elseif cat == "Perlengkapan" then
+            local pets = {"Shepherd", "Doberman", "Labrador", "Rottweiler"}
+            for _, pv in ipairs(pets) do
+                if q == "" or pv:lower():find(q, 1, true) or ("k9"):find(q, 1, true) then
+                    n = n + 1
+                    makeGalleryCard(galList, n, "K9 " .. pv, "Unit K9  |  Animals.Models", "pet", pv, nil)
+                end
+            end
+            local _, myGear = X.gearInfo(LP)
+            for _, g in ipairs(myGear) do
+                local lbl = X.GEAR_LABEL[g.id] or g.name
+                if q == "" or lbl:lower():find(q, 1, true) then
+                    n = n + 1
+                    makeGalleryCard(galList, n, lbl .. (g.held and " [DIPAKAI]" or ""), "Grup: " .. (g.group ~= "" and g.group or "GEAR") .. "  |  ID: " .. g.id, "tool", g.id, nil)
+                end
+            end
+        end
+
+        if n == 0 then
+            local empty = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1}, galList)
+            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "DATA NOT AVAILABLE",
+                Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, empty)
+        end
+    end
+    rebuildGallery()
+end
+
+function X.mapOnIncidentsChanged()
+    if X.MAP and X.MAP.ui and X.MAP.ui.refreshMarkers then
+        task.defer(function()
+            if X.MAP.ui and X.MAP.ui.refreshMarkers then pcall(X.MAP.ui.refreshMarkers) end
+        end)
+    end
+end
+
 do local function drxMain()
     local LEFT = Enum.TextXAlignment.Left
     local function userCard(T, size)
@@ -8843,6 +10168,7 @@ do local function drxMain()
 
     ---------------------------------------------------------------- HOME
     local pHome = Win.AddTab("HOME", "home", 0)
+    if X.buildMapTab then pcall(X.buildMapTab) end
     pHome:Section("HOME")
     X.homeCard(pHome)
     pHome:Section("Ringkasan")
@@ -9214,6 +10540,7 @@ unload = function()
     if X.loadedOK then pcall(saveCfg, true) end -- simpan terakhir sebelum semua dibersihkan
     running = false
     if X.actionsOff then pcall(X.actionsOff) end
+    if X.mapCleanup then pcall(X.mapCleanup) end
     if X.teleSend then pcall(X.teleSend, "leave") end
     for _, c in ipairs(Conn) do pcall(function() c:Disconnect() end) end
     for _, c in ipairs(modConns) do pcall(function() c:Disconnect() end) end
@@ -9326,7 +10653,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "10.9.2",
+        version = "10.10",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -9459,7 +10786,7 @@ task.spawn(function()
     task.wait(0.25)
     X.loadDone()
     if X.prevErr then notify("Ada log error sesi sebelumnya: Setelan > SALIN LOG SESI SEBELUMNYA") end
-    notify("DRAXX v10.9.2 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v10.10 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
