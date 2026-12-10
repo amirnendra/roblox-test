@@ -1,4 +1,4 @@
---// DRAXX v10.6 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System | Patrol Sim / Miami Beach (game sama)
+--// DRAXX v10.8 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System | Patrol Sim / Miami Beach (game sama)
 --// Profil: Patrol Sim / Miami Beach (99890824883215 + 10768372261, game yang sama), Lifeguard (10776249452), Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -180,9 +180,13 @@ local S = {
     Car = {Enabled = true, Box3D = false, Box2D = false, Fill = false, Name = true, Distance = true,
         Tracer = false, Chams = false, Color = Color3.fromRGB(70, 170, 255),
         ShowPolice = true, PoliceColor = Color3.fromRGB(80, 255, 140),
+        FHPOver = true, FHPShowLimit = true, FHPLimit = 35,
         Corner = true, Card = true, Arrow = true, Pulse = true, ThreatChams = true, Speed = true, Flags = true, Grappler = true, Outline = true,
         Style = "Modern", CardStyle = "Modern"},
 }
+--// SWAT / FHP overlay: semua nilai asli dari game (atribut SpeedLimit, ProximityPrompt PatrolPrompt/OutsideOnly, Unit SWAT).
+X.SWAT = {Breach = true, Search = false, SquadHud = true, Range = 120, Max = 8}
+X.BreachSet = {}
 S.Player.Tool = true
 S.Player.Skeleton = true
 S.Player.Look = true
@@ -499,7 +503,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.6", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.8", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -995,7 +999,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 10.6    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 10.8    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -1105,7 +1109,19 @@ do
             if rr then
                 local v = rr.AssemblyLinearVelocity
                 local sp = Vector3.new(v.X, 0, v.Z).Magnitude
-                a1.Text = string.format("%d MPH", math.floor(sp * 0.626))
+                local mph = math.floor(sp * 0.626)
+                if X.fhpDuty() then
+                    local lim = X.speedLimitNow()
+                    if lim then
+                        local over = mph > lim
+                        a1.Text = string.format("%d/%d MPH", mph, lim)
+                        a1.TextColor3 = over and Color3.fromRGB(255, 80, 80) or Color3.fromRGB(255, 235, 150)
+                    else
+                        a1.Text = string.format("%d MPH", mph) a1.TextColor3 = Color3.new(1, 1, 1)
+                    end
+                else
+                    a1.Text = string.format("%d MPH", mph) a1.TextColor3 = Color3.new(1, 1, 1)
+                end
                 local lv = Camera.CFrame.LookVector
                 local hd = math.deg(math.atan2(lv.X, -lv.Z)) % 360
                 local dirs = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}
@@ -2117,7 +2133,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         if cfg.Distance and newLayout then
             local dtxt = math.floor(dist) .. "m"
             if cfg.Speed ~= false and densLvl >= 2 and ex.speedText then dtxt = dtxt .. " | " .. ex.speedText end
-            rows[#rows + 1] = {dtxt, Color3.fromRGB(170, 185, 205), math.max(8, baseTs - 2)}
+            rows[#rows + 1] = {dtxt, ex.speedOver and Color3.fromRGB(255, 80, 80) or Color3.fromRGB(170, 185, 205), math.max(8, baseTs - 2)}
             x.cardHasDistance = true
         end
         for li, ln in ipairs(ex.lines or {}) do
@@ -2469,7 +2485,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     if showDist then
         local txt = math.floor(dist) .. "m"
         if cfg.Speed ~= false and densLvl >= 2 and ex.speedText then txt = txt .. "  |  " .. ex.speedText end
-        pill(x.InfoBg, d.Info, txt, ts - 1, Color3.fromRGB(215, 215, 225))
+        pill(x.InfoBg, d.Info, txt, ts - 1, ex.speedOver and Color3.fromRGB(255, 80, 80) or Color3.fromRGB(215, 215, 225))
     end
     local wt = ex.weapon
     if not wt and cfg.Tool and isChar then
@@ -3214,6 +3230,68 @@ local function drawEvidence(camPos)
     end
 end
 
+--// ===== SWAT BREACH: baca ProximityPrompt asli game (Kick door / Break window / search spot) =====
+--// Tidak mengirim remote apa pun. Cuma menandai pintu/titik yang memang punya prompt interaksi.
+X.BREACH_WORDS = {"kick", "breach", "break window", "force entry", "pry", "ram"}
+X.SEARCH_WORDS = {"look under", "search", "open vent", "lift rug", "check on top", "open box", "lift lid", "open closet", "open drawer", "look inside"}
+function X.trackBreach(pp)
+    if not (X.SWAT and (X.SWAT.Breach or X.SWAT.Search)) then return end
+    local act = tostring(pp.ActionText or "")
+    local al = act:lower()
+    local attr = pp:GetAttributes()
+    if attr.RowHidden then X.BreachSet[pp] = nil return end -- prompt baris tersembunyi (water row mobil) bukan titik breach SWAT
+    local kind
+    for _, w in ipairs(X.BREACH_WORDS) do if al:find(w, 1, true) then kind = "breach" break end end
+    if not kind then for _, w in ipairs(X.SEARCH_WORDS) do if al:find(w, 1, true) then kind = "search" break end end end
+    if not kind then X.BreachSet[pp] = nil return end
+    local part = pp.Parent
+    if not (part and part:IsA("BasePart")) then part = pp:FindFirstAncestorWhichIsA("BasePart") end
+    if not part then X.BreachSet[pp] = nil return end
+    local b = X.BreachSet[pp]
+    if not b then b = {} X.BreachSet[pp] = b end
+    b.kind, b.label, b.part, b.t = kind, act, part, tick()
+end
+local brText, brLine = {}, draw("Line", {Thickness = 1, Color = Color3.fromRGB(255, 95, 95), Transparency = 0.55, Visible = false})
+for i = 1, 16 do brText[i] = draw("Text", {Center = true, Outline = true, Size = 12, Color = Color3.fromRGB(255, 95, 95), Visible = false}) end
+local function drawBreach(camPos)
+    local used, best, bd = 0, nil, nil
+    local sw = X.SWAT
+    if sw and (sw.Breach or sw.Search) then
+        local arr = {}
+        for pp, b in pairs(X.BreachSet) do
+            if not pp:IsDescendantOf(Workspace) or not b.part or not b.part.Parent then X.BreachSet[pp] = nil
+            elseif (b.kind == "breach" and sw.Breach) or (b.kind == "search" and sw.Search) then
+                local d = (camPos - b.part.Position).Magnitude
+                if d <= (sw.Range or 120) then arr[#arr + 1] = {b = b, d = d, pos = b.part.Position} end
+            end
+        end
+        table.sort(arr, function(a, b) return a.d < b.d end)
+        local maxn = math.min(#brText, math.floor(sw.Max or 8))
+        local vp = Camera.ViewportSize
+        for i = 1, math.min(#arr, maxn) do
+            local it = arr[i]
+            local p, on = Camera:WorldToViewportPoint(it.pos)
+            if on then
+                used = used + 1
+                local t = brText[used]
+                local tag = it.b.kind == "breach" and "[BREACH]" or "[SEARCH]"
+                t.Text = tag .. " " .. X.cut(it.b.label, 18) .. "  [" .. math.floor(it.d) .. "m]"
+                t.Color = it.b.kind == "breach" and Color3.fromRGB(255, 90, 90) or Color3.fromRGB(255, 220, 90)
+                t.Position = Vector2.new(math.clamp(p.X, 64, vp.X - 64), math.clamp(p.Y, 24, vp.Y - 20))
+                t.Visible = true
+                if not bd or it.d < bd then bd, best = it.d, t.Position end
+            end
+        end
+    end
+    for i = used + 1, #brText do brText[i].Visible = false end
+    brLine.Visible = best ~= nil
+    if best then
+        local vp = Camera.ViewportSize
+        brLine.From = Vector2.new(vp.X / 2, vp.Y - 40)
+        brLine.To = best
+    end
+end
+
 local function checkStr(s, tags, raw)
     for cat, list in pairs(TAGKW) do
         if kwMatch(s, list) then tags[cat] = true if #raw < 3 then raw[#raw + 1] = s end end
@@ -3250,12 +3328,12 @@ local function refreshTags(m, e, hum)
         if plate then ids[#ids + 1] = plate:lower() end
         -- tanpa plat terbaca: JANGAN tebak dari teks/nama model (bikin mobil tak bersalah kena BOLO)
         local seat = m:FindFirstChild("DriveSeat") or m:FindFirstChildWhichIsA("VehicleSeat", true) or m:FindFirstChildWhichIsA("Seat", true)
-        e.driver = nil
+        e.driver, e.driverPl = nil, nil
         if seat then
             local occ = seat.Occupant
             if occ then
                 local pl = Players:GetPlayerFromCharacter(occ.Parent)
-                if pl then e.driver = pl.DisplayName else tags.NpcDriver = true end
+                if pl then e.driver, e.driverPl = pl.DisplayName, pl else tags.NpcDriver = true end
             elseif X.STRICT then
                 -- NPC Townsperson gak punya Humanoid -> Seat.Occupant selalu nil, jadi cek posisi: NPC duduk di DriveSeat
                 for nm, ne in pairs(Ents) do
@@ -3355,6 +3433,7 @@ end
 
 local function consider(v)
     if HLP.Evidence then pcall(trackEvidence, v) end
+    if v:IsA("ProximityPrompt") then pcall(X.trackBreach, v) end
     if v.Name == "NpcMuzzle" then markShoot(v) end
     if v:IsA("Humanoid") then
         -- anjing/serigala/hewan lain di ParkLife dll punya Humanoid -> bukan NPC orang
@@ -3525,6 +3604,9 @@ local cross = {}
 for i = 1, 4 do cross[i] = draw("Line", {Thickness = 1, Color = Color3.new(1, 1, 1), Visible = false}) end
 local wm = draw("Text", {Outline = true, Size = 14, Color = C.Accent, Visible = false})
 reg(function(c) wm.Color = c end)
+--// HUD ringkas SWAT (squad + pintu breach terdekat), di bawah watermark, hanya saat dinas SWAT.
+local swatHud = {}
+for i = 1, 5 do swatHud[i] = draw("Text", {Center = true, Outline = true, Size = 12, Visible = false}) end
 local fps = 60
 local orig = {Brightness = Lighting.Brightness, ClockTime = Lighting.ClockTime, GlobalShadows = Lighting.GlobalShadows,
     Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, FogEnd = Lighting.FogEnd}
@@ -3834,9 +3916,21 @@ local function frame(dt)
             elseif e.driver then table.insert(lines, 1, {"Sopir: " .. e.driver, CL.grey}) end
             while #lines > 4 do table.remove(lines) end
             local ref = e.ref
+            local sp = 0
             if ref and ref.Parent then
-                local sp = ref.AssemblyLinearVelocity.Magnitude * 0.626
+                sp = ref.AssemblyLinearVelocity.Magnitude * 0.626
                 if sp > 1 then ex.speedText = math.floor(sp) .. "mph" end
+            end
+            --// FHP: display kecepatan mobil + tandai kalau melewati SpeedLimit asli jalan
+            local lim = X.carLimit(e)
+            if lim then
+                local fhp = X.fhpDuty()
+                if fhp and S.Car.FHPShowLimit and sp > 1 then ex.speedText = string.format("%d/%d MPH", math.floor(sp), lim) end
+                if fhp and S.Car.FHPOver ~= false and sp > lim + 1 then
+                    ex.speedOver, ex.limit = true, lim
+                    ex.speedText = string.format("> %d/%d MPH", math.floor(sp), lim)
+                    table.insert(lines, 1, {string.format("NGETOT +%d MPH (batas %d)", math.max(1, math.ceil(sp - lim)), lim), CL.red})
+                end
             end
             if cfg.ThreatChams ~= false and threat >= 2 then ex.cham = tcol end
             if threat >= 2 then noteThreat(dist) end
@@ -3854,6 +3948,7 @@ local function frame(dt)
     X.drawHud(cnt)
     updateRadar()
     drawEvidence(camPos)
+    drawBreach(camPos)
 
     local vp = Camera.ViewportSize
     local cx, cy = vp.X / 2, vp.Y / 2
@@ -3864,8 +3959,40 @@ local function frame(dt)
     end
     wm.Visible = M.Watermark
     if M.Watermark then
-        wm.Text = "DRAXX | " .. math.floor(fps) .. " FPS | " .. #Players:GetPlayers() .. " players"
+        local wtxt = "DRAXX | " .. math.floor(fps) .. " FPS | " .. #Players:GetPlayers() .. " players"
+        if X.fhpDuty() then local lim = X.speedLimitNow() if lim then wtxt = wtxt .. " | LIMIT " .. lim end end
+        wm.Text = wtxt
         wm.Position = Vector2.new(vp.X - 240, 40)
+    end
+    --// HUD SWAT: squad + status, hanya muncul saat Unit SWAT
+    local swatOn = X.SWAT.SquadHud and X.swatDuty()
+    for i = 1, #swatHud do swatHud[i].Visible = false end
+    if swatOn then
+        local sq = X.swatSquad()
+        local rows = {{"SWAT SQUAD " .. (#sq + 1), Color3.fromRGB(255, 170, 60)}}
+        for i = 1, math.min(#sq, 3) do
+            local m = sq[i]
+            local hp = m.hp >= 0 and (m.hp .. "%") or "--"
+            local mcol = m.unknown and Color3.fromRGB(185, 185, 200) or (m.alive and Color3.fromRGB(120, 255, 150) or Color3.fromRGB(255, 90, 90))
+            rows[#rows + 1] = {string.format("%s  %dm  %s", X.cut(m.pl.DisplayName, 13), math.floor(m.d), hp), mcol}
+        end
+        if #sq == 0 then rows[#rows + 1] = {"(sendiri)", Color3.fromRGB(190, 190, 190)} end
+        if X.SWAT.Breach or X.SWAT.Search then
+            local bb, bd = X.nearestBreach()
+            if bb and bd and bd <= (X.SWAT.Range or 120) then
+                local tag = bb.kind == "breach" and "BREACH" or "SEARCH"
+                rows[#rows + 1] = {string.format("%s %dm  %s", tag, math.floor(bd), X.cut(bb.label, 12)), bb.kind == "breach" and Color3.fromRGB(255, 120, 120) or Color3.fromRGB(255, 225, 120)}
+            end
+        end
+        local bx, by = vp.X - 128, 58
+        for i, l in ipairs(rows) do
+            local t = swatHud[i]
+            if t then
+                t.Text = l[1] t.Color = l[2]
+                t.Position = Vector2.new(bx, by + (i - 1) * 14)
+                t.Visible = true
+            end
+        end
     end
     if M.FOV then Camera.FieldOfView = M.FOVValue end
     if M.Fullbright then
@@ -4125,7 +4252,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.6", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.8", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), SWAT = flat(X.SWAT or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -4185,6 +4312,7 @@ local function loadCfg(silent)
     part(X.AIM, data.AIM)
     part(X.AK, data.AK)
     part(X.LGS, data.LG) part(X.AP, data.AP)
+    part(X.SWAT, data.SWAT)
     if X.AIM then X.AIM.On = false end -- auto aim jangan nyala sendiri
     if X.AP then X.AP.On = false end
     if X.OBJ and type(data.OBJ) == "table" then X.OBJ.pick = data.OBJ.pick == true end
@@ -4380,6 +4508,70 @@ end
 --// filter tampil per team (G.Tf_<KEY>): SWAT_POLICE, SWAT_SHERIFF, K9_POLICE, K9_SHERIFF, K9_HWY, HWY, SHERIFF, POLICE, OTHER
 function X.teamShown(tm)
     return G["Tf_" .. tm.fk] ~= false
+end
+--// ===== FHP SPEED RADAR (atribut asli Player.SpeedLimit + MapStreet) =====
+--// Game menaruh batas kecepatan jalan saat ini di atribut Player "SpeedLimit" (angka MPH).
+--// Mobil target dicocokkan ke pengemudinya; kalau pengemudi tidak terbaca, pakai batas kita / batas cadangan.
+function X.fhpDuty()
+    local tm = X.teamOf(LP)
+    if tm.key == "HWY" or tm.base == "HWY" then return true end
+    return tostring(LP:GetAttribute("Agency") or ""):upper() == "FHP"
+end
+function X.swatDuty()
+    if X.teamOf(LP).key == "SWAT" then return true end
+    return tostring(LP:GetAttribute("Unit") or ""):upper():find("SWAT", 1, true) ~= nil
+end
+function X.limitOfPlayer(pl)
+    if not pl then return nil end
+    local v = pl:GetAttribute("SpeedLimit")
+    local n = tonumber(v)
+    if not n and type(v) == "string" then n = tonumber(v:match("%d+")) end
+    if n and n >= 5 and n <= 120 then return math.floor(n + 0.5) end
+    return nil
+end
+function X.speedLimitNow()
+    local n = X.limitOfPlayer(LP)
+    if n then return n, "SpeedLimit" end
+    n = math.floor(tonumber(S.Car.FHPLimit) or 35)
+    return n, "cadangan"
+end
+function X.carLimit(e)
+    local n = X.limitOfPlayer(e and e.driverPl)
+    if n then return n, "pengemudi" end
+    n = X.limitOfPlayer(LP)
+    if n then return n, "kita" end
+    return math.floor(tonumber(S.Car.FHPLimit) or 35), "cadangan"
+end
+--// squad SWAT: pemain lain yang Unit-nya SWAT, urut jarak
+function X.swatSquad()
+    local me = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+    local out = {}
+    for _, pl in ipairs(Players:GetPlayers()) do
+        if pl ~= LP and X.teamOf(pl).key == "SWAT" then
+            local ch = pl.Character
+            local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+            local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+            local d = (hrp and me) and (hrp.Position - me.Position).Magnitude or 1e9
+            local hp = hum and math.floor(math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1) * 100) or -1
+            out[#out + 1] = {pl = pl, d = d, hp = hp, alive = hum ~= nil and hum.Health > 0, unknown = hum == nil}
+        end
+    end
+    table.sort(out, function(a, b) return a.d < b.d end)
+    return out
+end
+--// pintu/titik breach terdekat dari set yang sudah discan (ProximityPrompt asli game)
+function X.nearestBreach()
+    local me = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+    if not me then return nil end
+    local best, bd
+    for pp, b in pairs(X.BreachSet) do
+        local shown = (b.kind == "breach" and X.SWAT.Breach) or (b.kind == "search" and X.SWAT.Search)
+        if shown and pp:IsDescendantOf(Workspace) and b.part and b.part.Parent then
+            local d = (b.part.Position - me.Position).Magnitude
+            if not bd or d < bd then best, bd = b, d end
+        end
+    end
+    return best, bd
 end
 --// unit polisi terdekat (bukan sipil, bukan diri sendiri)
 function X.nearUnit()
@@ -6170,6 +6362,122 @@ function X.buildUnits(T)
     end)
 end
 
+--// ===== FHP SPEED RADAR + SWAT BREACH/SQUAD (panel Patrol) =====
+function X.buildFhpSwat(T)
+    local token = modToken
+    T:Section("FHP • Speed Radar (ESP mobil)")
+    local iLim, iStreet, iMode = T:Info("Batas sekarang"), T:Info("Jalan"), T:Info("Status dinas")
+    T:Toggle("Tandai mobil ngebut", S.Car, "FHPOver")
+    T:Toggle("Tampilkan batas di kartu mobil", S.Car, "FHPShowLimit")
+    T:Slider("Batas cadangan (MPH)", S.Car, "FHPLimit", 15, 85, 5)
+    T:Note("Batas dibaca dari atribut asli game Player.SpeedLimit (milik kita atau pengemudi mobil). Kalau tidak ada, dipakai batas cadangan. Marker NGETOT muncul saat kecepatan mobil melebihi batas; hanya aktif saat kamu dinas FHP (team Highway / Agency FHP).", 64)
+    T:Button("SALIN DATA RADAR", function()
+        local out = {"== FHP RADAR ==", "Duty FHP: " .. tostring(X.fhpDuty()),
+            "SpeedLimit kita: " .. tostring(LP:GetAttribute("SpeedLimit")),
+            "MapStreet: " .. tostring(LP:GetAttribute("MapStreet")),
+            "Batas sekarang: " .. tostring((X.speedLimitNow())),
+            "Batas cadangan: " .. tostring(S.Car.FHPLimit)}
+        local me = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if me then
+            local n = 0
+            for m, e in pairs(Ents) do
+                if e.kind == "Car" and m.Parent and n < 8 then
+                    local ref = e.ref
+                    if ref and ref.Parent then
+                        local sp = ref.AssemblyLinearVelocity.Magnitude * 0.626
+                        local lim = X.carLimit(e)
+                        out[#out + 1] = string.format("%s | %d MPH | limit %s | driver %s", m.Name, math.floor(sp), tostring(lim), tostring(e.driver or "-"))
+                        n = n + 1
+                    end
+                end
+            end
+        end
+        if setclipboard then setclipboard(table.concat(out, "\n")) notify("Data radar disalin") else notify("setclipboard tidak ada") end
+    end)
+
+    T:Section("SWAT • Breach & Squad")
+    T:Toggle("Marker pintu breach", X.SWAT, "Breach")
+    T:Toggle("Marker titik search", X.SWAT, "Search")
+    T:Toggle("HUD squad SWAT", X.SWAT, "SquadHud")
+    T:Slider("Jarak marker (stud)", X.SWAT, "Range", 30, 320, 10)
+    T:Slider("Maksimal marker", X.SWAT, "Max", 2, 16, 1)
+    local iSq, iNear, iBr = T:Info("Rekan SWAT"), T:Info("Terdekat"), T:Info("Breach terdekat")
+    local list = T:List()
+    local function rebuild()
+        if token ~= modToken then return end
+        for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        local arr = X.swatSquad()
+        local carMap = X.unitMap()
+        for i, e in ipairs(arr) do
+            local pl = e.pl
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = i}, list)
+            local ui = X.unitInfoOf(pl, carMap, nil)
+            local tag = ui.callsign ~= "" and ("Unit " .. ui.callsign) or tostring(pl:GetAttribute("Unit") or "SWAT")
+            local l1 = pl.DisplayName .. "  [" .. tag .. "]"
+            local stat = e.hp < 0 and "?" or (e.alive and "siap" or "DOWN")
+            local l2 = string.format("%s  |  %s  |  %s", e.hp >= 0 and (e.hp .. "% HP") or "HP ?", math.floor(e.d) .. " m", stat)
+            local lb = T:Lbl(r, l1 .. "\n" .. l2, UDim2.new(1, -44, 1, 0), UDim2.fromOffset(8, 0))
+            lb.TextSize = 9
+            T:Small(r, "TP", -36, function()
+                task.spawn(function()
+                    local p = X.psPos(pl)
+                    if p and X.tpTo(p) then notify("TP ke " .. pl.DisplayName) else notify("Posisi belum diketahui") end
+                end)
+            end)
+        end
+        if #arr == 0 then
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1}, list)
+            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "(tidak ada rekan SWAT lain yang dinas)", Font = Enum.Font.Gotham, TextSize = 10,
+                TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, r)
+        end
+    end
+    rebuild()
+    T:Button("SALIN DATA SWAT", function()
+        local out = {"== SWAT ==", "Duty SWAT: " .. tostring(X.swatDuty())}
+        local nb = 0
+        for pp, b in pairs(X.BreachSet) do
+            if b.part and b.part.Parent then
+                nb = nb + 1
+                out[#out + 1] = b.kind .. " | " .. tostring(b.label) .. " | " .. b.part:GetFullName()
+            end
+        end
+        out[#out + 1] = "Breach terdeteksi: " .. nb
+        local arr = X.swatSquad()
+        out[#out + 1] = "Squad: " .. (#arr + 1)
+        for _, e in ipairs(arr) do out[#out + 1] = string.format("  %s | %dm | %s HP", e.pl.DisplayName, math.floor(e.d), tostring(e.hp)) end
+        if setclipboard then setclipboard(table.concat(out, "\n")) notify("Data SWAT disalin") else notify("setclipboard tidak ada") end
+    end)
+    T:Button("TP KE TITIK TERDEKAT", function()
+        local b, d = X.nearestBreach()
+        if not b then notify("Belum ada pintu/titik breach terdeteksi (dekatkan diri ke pintu)") return end
+        task.spawn(function()
+            if X.tpTo(b.part.Position + Vector3.new(0, 3, 0)) then
+                notify("TP ke " .. tostring(b.kind) .. ": " .. tostring(b.label) .. " (" .. math.floor(d or 0) .. "m)")
+            end
+        end)
+    end)
+    T:Note("Marker breach hanya memakai ProximityPrompt asli game (Kick door / Breach / Break window / search spot). Tidak ada remote yang dikirim. HUD squad muncul saat Unit kamu SWAT.", 56)
+    task.spawn(function()
+        local n = 0
+        while token == modToken and running do
+            task.wait(1)
+            n = n + 1
+            pcall(function()
+                local lim = X.speedLimitNow()
+                iLim.Text = tostring(lim) .. " MPH"
+                iStreet.Text = tostring(LP:GetAttribute("MapStreet") or "-")
+                iMode.Text = (X.fhpDuty() and "FHP" or "-") .. " / " .. (X.swatDuty() and "SWAT" or "-")
+                local arr = X.swatSquad()
+                iSq.Text = tostring(#arr) .. " rekan"
+                iNear.Text = arr[1] and (arr[1].pl.DisplayName .. " " .. math.floor(arr[1].d) .. "m") or "-"
+                local bb, bd = X.nearestBreach()
+                iBr.Text = bb and (tostring(bb.label) .. " " .. math.floor(bd) .. "m") or "-"
+                if n % 2 == 0 then rebuild() end
+            end)
+        end
+    end)
+end
+
 --// ================= MIAMI BEACH (PlaceId 10768372261) =================
 --// Data dari scan database map 2026-12-10 (1,6 juta instance). Framework sama dengan Patrol Sim:
 --// NPC "Townsperson" (AnimationController + Body/Head, tanpa Humanoid), mobil VC_*, BOLO,
@@ -6737,6 +7045,8 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol", "miami"}, ids = {9989
     buildHelper()
     tp:Cat("Unit & Info")
     X.buildUnits(tp)
+    tp:Cat("FHP / SWAT")
+    X.buildFhpSwat(tp)
     tp:Cat("Info Server")
     tp:Section("Player di Server (full body + isi tas)")
     X.buildPlayerList(tp, true)
@@ -7766,92 +8076,487 @@ function X.gameAvatar(parent, w, h, pos, who)
     end)
     return base
 end
-function X.playerTools(p)
-    local held, list, seen = nil, {}, {}
-    local function add(n) n = tostring(n) if n ~= "" and not seen[n] then seen[n] = true list[#list + 1] = n end end
+--// ---- GEAR / UNIT / PET (Info Server) ----
+--// Semua gambar dari aset 3D asli game (bukan gambar karangan):
+--//   mobil -> ReplicatedStorage.VehicleSpawner.Previews[CarId]
+--//   pet   -> ReplicatedStorage.Animals.Models.K9R / K9 [Variant]
+--//   item  -> ReplicatedStorage.ToolPicker.Previews[ToolId]
+X.GEAR_LABEL = {
+    CEW26 = "Taser", CEW10 = "Taser X2", Baton = "Baton", OCSpray = "OC Spray", Flashlight = "Senter",
+    Radio = "Radio", MDT = "MDT", TrafficKit = "Traffic Kit", SpikeStrip = "Spike Strip", ProLaser3 = "ProLaser",
+    GPSDart = "GPS Dart", Flare = "Flare", IDCard = "ID Card", Glock17 = "Glock 17", BPD022 = "BPD-022",
+    BPD045 = "BPD-045", LE6920 = "BX-16", BX16Mod = "BX-16 Mod", BX110 = "BX-110", BX9SD = "BX-9SD",
+    LL12 = "LL-12", LL40 = "LL-40", STCTO0211 = "STCTO-0211"}
+X.GEAR_COLOR = {
+    SIDEARM = Color3.fromRGB(255, 160, 60), RIFLE = Color3.fromRGB(255, 95, 70), TASER = Color3.fromRGB(255, 220, 70),
+    BELT = Color3.fromRGB(120, 200, 255), RADIO = Color3.fromRGB(80, 230, 140), MDT = Color3.fromRGB(90, 170, 255),
+    TRAFFIC = Color3.fromRGB(255, 190, 80), ROADSIDE = Color3.fromRGB(255, 150, 80), DUTY = Color3.fromRGB(170, 180, 200),
+    SWAT = Color3.fromRGB(200, 150, 255)}
+X.PET_VARIANT = {GERMAN_SHEPHERD = "Shepherd", SHEPHERD = "Shepherd", DOBERMAN = "Doberman",
+    LABRADOR = "Labrador", ROTTWEILER = "Rottweiler"}
+--// nama mobil (atribut DisplayName / MotorPoolCar) -> nama model di VehicleSpawner.Previews (data asli dump)
+X.CAR_NAME_ID = {
+    ["Explorer PIU (2016)"] = "Explorer16", ["Interceptor Sedan"] = "FPIS", ["Caprice PPV"] = "Caprice",
+    ["Tahoe PPV (2015)"] = "Tahoe15", ["Charger PPV"] = "Charger_PPV", ["Transit Van"] = "Transit",
+    ["SWAT Explorer"] = "ExplorerSWAT"}
+
+function X.gearInfo(p)
     local ch = p.Character
-    local tool = ch and ch:FindFirstChildOfClass("Tool")
-    if tool then held = tool.Name add(tool.Name) end
+    local held = ch and ch:FindFirstChildOfClass("Tool")
+    local out, seen = {}, {}
+    local function add(t, isHeld)
+        if not t then return end
+        local nm = t.Name
+        local id = t:GetAttribute("ToolId") or nm
+        local grp = t:GetAttribute("ToolGroup") or ""
+        local key = tostring(id) .. "|" .. tostring(nm)
+        if seen[key] then return end
+        seen[key] = true
+        out[#out + 1] = {name = nm, id = tostring(id), group = tostring(grp), held = isHeld and true or false}
+    end
+    if held then add(held, true) end
     local bp = p:FindFirstChildOfClass("Backpack")
-    if bp then for _, t in ipairs(bp:GetChildren()) do if t:IsA("Tool") then add(t.Name) end end end
-    local raw = p:GetAttribute("ToolLoadout")
-    if type(raw) == "string" then
-        local ok, dec = pcall(function() return X.HttpService:JSONDecode(raw) end)
-        if ok and type(dec) == "table" then
-            for cat, v in pairs(dec) do
-                if cat ~= "ORDER" and type(v) == "table" then for _, n in ipairs(v) do add(n) end end
+    if bp then for _, t in ipairs(bp:GetChildren()) do if t:IsA("Tool") then add(t, false) end end end
+    if #out == 0 then
+        local raw = p:GetAttribute("ToolLoadout")
+        if type(raw) == "string" and raw ~= "" then
+            local ok, dec = pcall(function() return X.HttpService:JSONDecode(raw) end)
+            if ok and type(dec) == "table" then
+                for cat, v in pairs(dec) do
+                    if cat ~= "ORDER" and type(v) == "table" then
+                        for _, n in ipairs(v) do
+                            if type(n) == "string" and n ~= "" then
+                                local key = n .. "|" .. n
+                                if not seen[key] then
+                                    seen[key] = true
+                                    out[#out + 1] = {name = n, id = n, group = tostring(cat), held = false}
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        local sd = p:GetAttribute("Sidearm")
+        if type(sd) == "string" and sd ~= "" then
+            local key = sd .. "|" .. sd
+            if not seen[key] then seen[key] = true out[#out + 1] = {name = sd, id = sd, group = "SIDEARM", held = false} end
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.held ~= b.held then return a.held end
+        return tostring(a.id):lower() < tostring(b.id):lower()
+    end)
+    return held, out
+end
+function X.playerTools(p)
+    local _, gear = X.gearInfo(p)
+    local names = {}
+    for _, g in ipairs(gear) do names[#names + 1] = g.name end
+    return gear[1] and gear[1].name or nil, names
+end
+function X.toolText(p)
+    local _, gear = X.gearInfo(p)
+    if #gear == 0 then return "(tas tidak terlihat)" end
+    local out = {}
+    for _, g in ipairs(gear) do out[#out + 1] = (g.held and "> " or "- ") .. g.name end
+    return table.concat(out, "\n")
+end
+
+--// Mobil dinas pemain: model di Workspace root yang punya atribut DutyUnit / OwnerId / DriverId = UserId.
+function X.unitMap()
+    local map = {}
+    local function put(uid, m) uid = tonumber(uid) if uid and map[tostring(uid)] == nil then map[tostring(uid)] = m end end
+    --// Prioritas: mobil dinas (DutyUnit) dulu, baru OwnerId/DriverId (hanya kalau memang model kendaraan).
+    for _, m in ipairs(Workspace:GetChildren()) do
+        if m:IsA("Model") then put(m:GetAttribute("DutyUnit"), m) end
+    end
+    for _, m in ipairs(Workspace:GetChildren()) do
+        if m:IsA("Model") and (m:GetAttribute("CarId") ~= nil or m:GetAttribute("Callsign") ~= nil) then
+            put(m:GetAttribute("DriverId"), m)
+        end
+    end
+    return map
+end
+--// Pet K9: World.K9Units, atribut K9Owner = UserId (fallback nama K9_<player>).
+function X.petMap()
+    local map = {}
+    local f = Workspace:FindFirstChild("K9Units")
+    if f then
+        for _, m in ipairs(f:GetChildren()) do
+            if m:IsA("Model") then
+                local uid = tonumber(m:GetAttribute("K9Owner"))
+                if uid then map[tostring(uid)] = m end
+                local nm = m.Name:match("^K9_(.+)$")
+                if nm and not map["name:" .. nm:lower()] then map["name:" .. nm:lower()] = m end
             end
         end
     end
-    local sd = p:GetAttribute("Sidearm")
-    if type(sd) == "string" then add(sd) end
-    return held, list
+    return map
 end
-function X.toolText(p)
-    local held, list = X.playerTools(p)
-    if #list == 0 then return "(tas tidak terlihat)" end
-    local out = {}
-    for _, n in ipairs(list) do out[#out + 1] = (n == held and "> " or "- ") .. n end
-    return table.concat(out, "\n")
+function X.unitInfoOf(p, carMap, petMap)
+    local u = {carId = "", callsign = "", plate = "", agency = "", role = "", carName = ""}
+    local m = carMap and carMap[tostring(p.UserId)]
+    if m then
+        u.car = m
+        u.carId = tostring(m:GetAttribute("CarId") or "")
+        u.carName = tostring(m:GetAttribute("DisplayName") or m.Name)
+        u.callsign = tostring(m:GetAttribute("Callsign") or "")
+        u.plate = tostring(m:GetAttribute("Plate") or "")
+        u.agency = tostring(m:GetAttribute("Agency") or p:GetAttribute("Agency") or "")
+    end
+    if u.callsign == "" then
+        local un = p:GetAttribute("UnitNo")
+        if un ~= nil then u.callsign = tostring(un) end
+    end
+    if u.callsign == "" then
+        local cs = p:GetAttribute("Callsign")
+        if cs ~= nil then u.callsign = tostring(cs) end
+    end
+    local ch = p.Character
+    u.role = tostring((ch and ch:GetAttribute("Unit")) or p:GetAttribute("Unit") or "")
+    local pm = petMap and (petMap[tostring(p.UserId)] or petMap["name:" .. p.Name:lower()])
+    if pm then
+        u.pet = pm
+        u.petName = tostring(pm:GetAttribute("K9Name") or p:GetAttribute("K9Name") or "")
+        u.petBreed = tostring(pm:GetAttribute("K9Breed") or "")
+        u.petVariant = tostring(pm:GetAttribute("Variant") or "")
+        u.petSpecies = tostring(pm:GetAttribute("Species") or "K9")
+        if u.petName == "" then u.petName = (pm.Name:match("^K9_(.+)$") or pm.Name) end
+        local lk = p:GetAttribute("K9Look")
+        if type(lk) == "string" and lk ~= "" then
+            local ok, d = pcall(function() return X.HttpService:JSONDecode(lk) end)
+            if ok and type(d) == "table" then
+                if u.petName == "" and d.name then u.petName = tostring(d.name) end
+                if u.petBreed == "" and d.breed then u.petBreed = tostring(d.breed) end
+            end
+        end
+        if u.petBreed == "" then u.petBreed = u.petVariant end
+        if u.petVariant == "" then u.petVariant = X.PET_VARIANT[u.petBreed] or "" end
+    end
+    return u
 end
+
+--// Preview 3D: clone model asli game, taruh di ViewportFrame. Antrean global biar tidak freeze.
+X.previewCache = X.previewCache or {}
+X.shotQ = X.shotQ or {}
+function X.previewModel(kind, key)
+    if type(key) ~= "string" or key == "" then return nil end
+    local ck = kind .. "|" .. key
+    local found = X.previewCache[ck]
+    if found ~= nil then return (found ~= false) and found or nil end
+    pcall(function()
+        if kind == "car" then
+            local pv = X.RS:FindFirstChild("VehicleSpawner")
+            pv = pv and pv:FindFirstChild("Previews")
+            found = pv and pv:FindFirstChild(key)
+        elseif kind == "tool" then
+            local pv = X.RS:FindFirstChild("ToolPicker")
+            pv = pv and pv:FindFirstChild("Previews")
+            found = pv and pv:FindFirstChild(key)
+        elseif kind == "pet" then
+            local ms = X.RS:FindFirstChild("Animals")
+            ms = ms and ms:FindFirstChild("Models")
+            for _, f in ipairs({"K9R", "K9"}) do
+                local fd = ms and ms:FindFirstChild(f)
+                local m = fd and fd:FindFirstChild(key)
+                if m then found = m break end
+            end
+            if not found and ms then
+                for _, sp in ipairs(ms:GetChildren()) do
+                    local m = sp:FindFirstChild(key)
+                    if m then found = m break end
+                end
+            end
+        end
+    end)
+    if found then X.previewCache[ck] = found end
+    return found
+end
+function X.previewBox(parent, kind, key, w, h, x, y, fallback)
+    local holder = make("Frame", {Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x or 0, y or 0),
+        BackgroundColor3 = C.Item, BorderSizePixel = 0, ClipsDescendants = true}, parent)
+    make("UICorner", {CornerRadius = UDim.new(0, 4)}, holder)
+    local mdl = X.previewModel(kind, tostring(key or ""))
+    local function txt(s, col)
+        make("TextLabel", {Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2), BackgroundTransparency = 1,
+            Text = s, Font = Enum.Font.GothamBold, TextSize = math.clamp(math.floor(h * 0.4), 7, 12),
+            TextColor3 = col or C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center}, holder)
+    end
+    if not mdl then
+        txt(tostring(fallback or "?"):sub(1, 12))
+        return holder
+    end
+    local vf = make("ViewportFrame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0,
+        Ambient = Color3.fromRGB(210, 210, 215), LightColor = Color3.fromRGB(255, 255, 255),
+        LightDirection = Vector3.new(-0.5, -0.8, -0.6)}, holder)
+    local wm = Instance.new("WorldModel") wm.Parent = vf
+    local cam = Instance.new("Camera") cam.FieldOfView = 30 cam.Parent = vf vf.CurrentCamera = cam
+    table.insert(X.shotQ, function()
+        if not holder.Parent then return end
+        local ok, cl = pcall(function() return mdl:Clone() end)
+        if not ok or not cl then return end
+        for _, d in ipairs(cl:GetDescendants()) do
+            if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight")
+                or d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") or d:IsA("BillboardGui") or d:IsA("SurfaceGui")
+                or d:IsA("Highlight") or d:IsA("ForceField") or d:IsA("Constraint") then
+                pcall(function() d:Destroy() end)
+            elseif d:IsA("BasePart") then
+                d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery = true, false, false, false
+            end
+        end
+        if cl:IsA("Model") then pcall(function() cl:PivotTo(CFrame.new()) end) end
+        local okb, cf, sz = pcall(function() return cl:GetBoundingBox() end)
+        if not okb or not cf then pcall(function() cl:Destroy() end) return end
+        cl.Parent = wm
+        local rr = math.max(sz.Magnitude * 1.45, 0.55)
+        cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(rr * 0.8, rr * 0.45, rr * 0.85), cf.Position)
+    end)
+    if not X.shotRun then
+        X.shotRun = true
+        task.spawn(function()
+            while running do
+                local f = table.remove(X.shotQ, 1)
+                if f then pcall(f) task.wait(0.03) else task.wait(0.25) end
+            end
+        end)
+    end
+    return holder
+end
+
+--// Daftar pemain: avatar in-game, unit + nomor unit + gambar mobil, pet + gambar, inventory + ikon.
 function X.buildPlayerList(T, ingame)
     local list = T:List()
-    local lbls = {}
-    local sig = ""
+    --// satu loop refresh per list; rebuild eksternal (join/leave) mematikan loop lama biar tidak dobel
+    X.plState = X.plState or setmetatable({}, {__mode = "k"})
+    local prev = X.plState[list]
+    if prev then prev.dead = true end
+    local st = {dead = false}
+    X.plState[list] = st
+    local rows = {}
+    local sigAll = ""
+    local function width()
+        local w = list.AbsoluteSize.X
+        if not w or w < 200 then w = 430 end
+        return w
+    end
+    local function unitSig(p, u, gear)
+        local g = {}
+        for _, x in ipairs(gear) do g[#g + 1] = x.id end
+        return table.concat({tostring(u.carId or ""), u.callsign or "", u.plate or "", u.agency or "", u.role or "",
+            tostring(u.petVariant or ""), u.petName or "", table.concat(g, ","), tostring(#gear),
+            tostring(p:GetAttribute("DutyStatus") or ""), p.Team and p.Team.Name or "", p.DisplayName,
+            tostring(p:GetAttribute("MotorPoolCar") or "")}, "|")
+    end
+    local function makeSimple(p, idx)
+        local r = make("Frame", {Size = UDim2.new(1, 0, 0, 92), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = idx}, list)
+        make("ImageLabel", {Size = UDim2.fromOffset(62, 86), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = C.Item, BorderSizePixel = 0,
+            Image = "rbxthumb://type=Avatar&id=" .. p.UserId .. "&w=150&h=150", ScaleType = Enum.ScaleType.Fit}, r)
+        local okT, tinfo = pcall(X.teamOf, p)
+        if okT and tinfo then
+            make("TextLabel", {Size = UDim2.new(0.5, -40, 0, 12), Position = UDim2.fromOffset(72, 19), BackgroundTransparency = 1,
+                Text = tostring(tinfo.full or tinfo.label), Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = tinfo.col or C.Dim,
+                TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        end
+        make("TextLabel", {Size = UDim2.new(0.5, -40, 0, 15), Position = UDim2.fromOffset(72, 4), BackgroundTransparency = 1,
+            Text = p.DisplayName .. (p == LP and " (kamu)" or ""), Font = Enum.Font.Gotham, TextSize = 11,
+            TextColor3 = p == LP and C.Accent or C.Text, TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        local sub = "@" .. p.Name .. "\n" .. p.AccountAge .. " hari"
+        local ag = p:GetAttribute("Agency")
+        if ag then sub = sub .. "\n" .. tostring(ag) .. (p:GetAttribute("Unit") and (" " .. tostring(p:GetAttribute("Unit"))) or "") end
+        if p:GetAttribute("DutyStatus") then sub = sub .. "\n" .. tostring(p:GetAttribute("DutyStatus")) end
+        if p.Team then sub = sub .. "\n" .. p.Team.Name end
+        make("TextLabel", {Size = UDim2.new(0.5, -40, 1, -36), Position = UDim2.fromOffset(72, 33), BackgroundTransparency = 1,
+            Text = sub, TextWrapped = true, Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim,
+            TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+            TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        make("Frame", {Size = UDim2.new(0, 1, 1, -12), Position = UDim2.new(0.5, 30, 0, 6), BackgroundColor3 = C.Border, BorderSizePixel = 0}, r)
+        make("TextLabel", {Size = UDim2.new(0.5, -40, 0, 13), Position = UDim2.new(0.5, 36, 0, 3), BackgroundTransparency = 1, Text = "Isi tas",
+            Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Left}, r)
+        make("TextLabel", {Name = "invLbl", Size = UDim2.new(0.5, -40, 1, -20), Position = UDim2.new(0.5, 36, 0, 17), BackgroundTransparency = 1,
+            Text = X.toolText(p), TextWrapped = true, Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Text,
+            TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+            TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        return r
+    end
+    local function makeFull(p, idx, rw, u, gear)
+        local per = math.max(3, math.floor((rw - 12) / 88))
+        local invRows = math.max(1, math.ceil(#gear / per))
+        local H = 118 + invRows * 25
+        local r = make("Frame", {Size = UDim2.new(1, 0, 0, H), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
+            LayoutOrder = idx, ClipsDescendants = true}, list)
+        make("Frame", {Size = UDim2.new(0, 2, 1, -8), Position = UDim2.fromOffset(0, 4), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, r)
+        X.gameAvatar(r, 62, 86, UDim2.fromOffset(6, 3), p)
+        local okT, tinfo = pcall(X.teamOf, p)
+        if okT and tinfo then
+            make("TextLabel", {Size = UDim2.new(0.5, -46, 0, 12), Position = UDim2.fromOffset(74, 20), BackgroundTransparency = 1,
+                Text = tostring(tinfo.full or tinfo.label), Font = Enum.Font.Gotham, TextSize = 10,
+                TextColor3 = tinfo.col or C.Dim, TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        end
+        make("TextLabel", {Size = UDim2.new(0.5, -46, 0, 15), Position = UDim2.fromOffset(74, 4), BackgroundTransparency = 1,
+            Text = p.DisplayName .. (p == LP and " (kamu)" or ""), Font = Enum.Font.GothamBold, TextSize = 11,
+            TextColor3 = p == LP and C.Accent or C.Text, TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        local sub = {"@" .. p.Name, p.AccountAge .. " hari"}
+        if p:GetAttribute("Agency") then
+            sub[#sub + 1] = tostring(p:GetAttribute("Agency")) .. (p:GetAttribute("Unit") and (" " .. tostring(p:GetAttribute("Unit"))) or "")
+        end
+        if p:GetAttribute("DutyStatus") then sub[#sub + 1] = tostring(p:GetAttribute("DutyStatus")) end
+        if p.Team then sub[#sub + 1] = p.Team.Name end
+        make("TextLabel", {Size = UDim2.new(0.5, -46, 0, 46), Position = UDim2.fromOffset(74, 34), BackgroundTransparency = 1,
+            Text = table.concat(sub, "\n"), TextWrapped = true, Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim,
+            TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top}, r)
+        local px = math.floor(rw * 0.5 + 8)
+        local pw = math.max(140, rw - px - 8)
+        make("TextLabel", {Size = UDim2.fromOffset(pw, 10), Position = UDim2.fromOffset(px, 3), BackgroundTransparency = 1,
+            Text = "UNIT / KENDARAAN", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = C.Accent,
+            TextXAlignment = Enum.TextXAlignment.Left}, r)
+        local vw = math.clamp(math.floor(pw * 0.42), 54, 88)
+        if u.car then
+            X.previewBox(r, "car", u.carId, vw, 54, px, 16, u.carName)
+            local tx = px + vw + 6
+            local tw = math.max(60, pw - vw - 6)
+            make("TextLabel", {Size = UDim2.fromOffset(tw, 16), Position = UDim2.fromOffset(tx, 16), BackgroundTransparency = 1,
+                Text = (u.callsign ~= "" and ("Unit " .. u.callsign) or "Unit -"), Font = Enum.Font.GothamBold, TextSize = 12,
+                TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+            make("TextLabel", {Size = UDim2.fromOffset(tw, 12), Position = UDim2.fromOffset(tx, 32), BackgroundTransparency = 1,
+                Text = u.carName, Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.Dim,
+                TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+            local meta = {}
+            if u.agency ~= "" then meta[#meta + 1] = u.agency end
+            if u.plate ~= "" then meta[#meta + 1] = "plat " .. u.plate end
+            if u.role ~= "" then meta[#meta + 1] = u.role end
+            make("TextLabel", {Size = UDim2.fromOffset(tw, 12), Position = UDim2.fromOffset(tx, 44), BackgroundTransparency = 1,
+                Text = #meta > 0 and table.concat(meta, " · ") or "-", Font = Enum.Font.Code, TextSize = 8,
+                TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        else
+            --// tidak sedang pakai unit: tampilkan gambar motor pool (nama mobil -> CarId asli game)
+            local mc = p:GetAttribute("MotorPoolCar")
+            local mcid = type(mc) == "string" and (X.CAR_NAME_ID[mc] or "") or ""
+            if mcid ~= "" then
+                X.previewBox(r, "car", mcid, vw, 54, px, 16, mc)
+                local tx = px + vw + 6
+                local tw = math.max(60, pw - vw - 6)
+                make("TextLabel", {Size = UDim2.fromOffset(tw, 16), Position = UDim2.fromOffset(tx, 16), BackgroundTransparency = 1,
+                    Text = (u.callsign ~= "" and ("Unit " .. u.callsign) or "Unit -"), Font = Enum.Font.GothamBold, TextSize = 12,
+                    TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+                make("TextLabel", {Size = UDim2.fromOffset(tw, 12), Position = UDim2.fromOffset(tx, 32), BackgroundTransparency = 1,
+                    Text = tostring(mc), Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.Dim,
+                    TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+                make("TextLabel", {Size = UDim2.fromOffset(tw, 12), Position = UDim2.fromOffset(tx, 44), BackgroundTransparency = 1,
+                    Text = "tidak di unit · motor pool", Font = Enum.Font.Code, TextSize = 8,
+                    TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+            else
+                make("TextLabel", {Size = UDim2.fromOffset(pw, 20), Position = UDim2.fromOffset(px, 18), BackgroundTransparency = 1,
+                    Text = "Tidak sedang pakai unit", Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = C.Dim,
+                    TextXAlignment = Enum.TextXAlignment.Left}, r)
+                if type(mc) == "string" and mc ~= "" then
+                    make("TextLabel", {Size = UDim2.fromOffset(pw, 12), Position = UDim2.fromOffset(px, 36), BackgroundTransparency = 1,
+                        Text = "Motor pool: " .. mc, Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Dim,
+                        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+                end
+            end
+        end
+        if u.pet then
+            local pv = u.petVariant ~= "" and u.petVariant or (X.PET_VARIANT[u.petBreed] or "Shepherd")
+            local pn = u.petName ~= "" and u.petName or "Pet"
+            X.previewBox(r, "pet", pv, 32, 32, px, 76, pn)
+            make("TextLabel", {Size = UDim2.fromOffset(math.max(50, pw - 38), 12), Position = UDim2.fromOffset(px + 38, 78),
+                BackgroundTransparency = 1, Text = "PET · " .. pn, Font = Enum.Font.GothamBold, TextSize = 9,
+                TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
+            make("TextLabel", {Size = UDim2.fromOffset(math.max(50, pw - 38), 12), Position = UDim2.fromOffset(px + 38, 90),
+                BackgroundTransparency = 1, Text = tostring(u.petBreed ~= "" and u.petBreed or pv):gsub("_", " "),
+                Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd}, r)
+        end
+        make("TextLabel", {Size = UDim2.fromOffset(140, 10), Position = UDim2.fromOffset(6, 102), BackgroundTransparency = 1,
+            Text = "INVENTORY (" .. #gear .. ")", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = C.Accent,
+            TextXAlignment = Enum.TextXAlignment.Left}, r)
+        if #gear == 0 then
+            make("TextLabel", {Size = UDim2.fromOffset(280, 14), Position = UDim2.fromOffset(6, 116), BackgroundTransparency = 1,
+                Text = "(tas tidak terlihat)", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim,
+                TextXAlignment = Enum.TextXAlignment.Left}, r)
+        else
+            for i, g in ipairs(gear) do
+                local col, cx, cy = i - 1, 0, 0
+                cx = 6 + (col % per) * 88
+                cy = 116 + math.floor(col / per) * 25
+                local chip = make("Frame", {Size = UDim2.fromOffset(84, 22), Position = UDim2.fromOffset(cx, cy),
+                    BackgroundColor3 = C.Item, BorderSizePixel = 0}, r)
+                make("UICorner", {CornerRadius = UDim.new(0, 4)}, chip)
+                make("UIStroke", {Color = g.held and C.Accent or C.Border, Thickness = 1, Transparency = g.held and 0 or 0.4}, chip)
+                make("Frame", {Size = UDim2.fromOffset(2, 14), Position = UDim2.fromOffset(2, 4),
+                    BackgroundColor3 = X.GEAR_COLOR[g.group] or C.Dim, BorderSizePixel = 0}, chip)
+                local lbl = X.GEAR_LABEL[g.id] or g.name
+                X.previewBox(chip, "tool", g.id, 16, 16, 6, 3, string.upper(lbl:sub(1, 3)))
+                make("TextLabel", {Size = UDim2.new(1, -28, 1, 0), Position = UDim2.fromOffset(25, 0), BackgroundTransparency = 1,
+                    Text = lbl, Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = g.held and C.Text or C.Dim,
+                    TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, chip)
+            end
+        end
+        return r
+    end
     local function rebuild()
         for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
-        lbls = {}
+        rows = {}
         local arr = Players:GetPlayers()
         table.sort(arr, function(a, b) return a.Name:lower() < b.Name:lower() end)
+        local rw = width()
+        local carMap, petMap = X.unitMap(), X.petMap()
         for idx, p in ipairs(arr) do
-            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 92), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = idx}, list)
-            local chr = p.Character
             if ingame then
-                X.gameAvatar(r, 62, 86, UDim2.fromOffset(4, 3), p)
+                local u = X.unitInfoOf(p, carMap, petMap)
+                local _, gear = X.gearInfo(p)
+                rows[p] = {frame = makeFull(p, idx, rw, u, gear), sig = unitSig(p, u, gear)}
             else
-                make("ImageLabel", {Size = UDim2.fromOffset(62, 86), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = C.Item, BorderSizePixel = 0,
-                    Image = "rbxthumb://type=Avatar&id=" .. p.UserId .. "&w=150&h=150", ScaleType = Enum.ScaleType.Fit}, r)
+                rows[p] = {frame = makeSimple(p, idx), sig = ""}
             end
-            local okT, tinfo = pcall(X.teamOf, p)
-            if okT and tinfo then
-                make("TextLabel", {Size = UDim2.new(0.5, -40, 0, 12), Position = UDim2.fromOffset(72, 19), BackgroundTransparency = 1, Text = tostring(tinfo.full or tinfo.label),
-                    Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = tinfo.col or C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
-            end
-            make("TextLabel", {Size = UDim2.new(0.5, -40, 0, 15), Position = UDim2.fromOffset(72, 4), BackgroundTransparency = 1,
-                Text = p.DisplayName .. (p == LP and " (kamu)" or ""), Font = Enum.Font.Gotham, TextSize = 11,
-                TextColor3 = p == LP and C.Accent or C.Text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, r)
-            local sub = "@" .. p.Name .. "\n" .. p.AccountAge .. " hari"
-            local ag = p:GetAttribute("Agency")
-            if ag then sub = sub .. "\n" .. tostring(ag) .. (p:GetAttribute("Unit") and (" " .. tostring(p:GetAttribute("Unit"))) or "") end
-            if p:GetAttribute("DutyStatus") then sub = sub .. "\n" .. tostring(p:GetAttribute("DutyStatus")) end
-            if p.Team then sub = sub .. "\n" .. p.Team.Name end
-            make("TextLabel", {Size = UDim2.new(0.5, -40, 1, -36), Position = UDim2.fromOffset(72, 33), BackgroundTransparency = 1, Text = sub, TextWrapped = true,
-                Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
-                TextTruncate = Enum.TextTruncate.AtEnd}, r)
-            make("Frame", {Size = UDim2.new(0, 1, 1, -12), Position = UDim2.new(0.5, 30, 0, 6), BackgroundColor3 = C.Border, BorderSizePixel = 0}, r)
-            make("TextLabel", {Size = UDim2.new(0.5, -40, 0, 13), Position = UDim2.new(0.5, 36, 0, 3), BackgroundTransparency = 1, Text = "Isi tas",
-                Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Left}, r)
-            lbls[p] = make("TextLabel", {Size = UDim2.new(0.5, -40, 1, -20), Position = UDim2.new(0.5, 36, 0, 17), BackgroundTransparency = 1,
-                Text = X.toolText(p), TextWrapped = true, Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left,
-                TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd}, r)
         end
+        local ids = {}
+        for _, p in ipairs(arr) do ids[#ids + 1] = p.UserId end
+        table.sort(ids)
+        sigAll = table.concat(ids, ",") .. "|" .. math.floor(rw / 8)
     end
     rebuild()
     task.spawn(function()
-        local token = modToken
-        while list.Parent and running do
+        while not st.dead and list.Parent and running do
             task.wait(3)
             pcall(function()
-                local names = {}
-                for _, p in ipairs(Players:GetPlayers()) do names[#names + 1] = p.UserId end
-                table.sort(names)
-                local s = table.concat(names, ",")
-                if s ~= sig then sig = s rebuild() end
-                for p, l in pairs(lbls) do if p.Parent then l.Text = X.toolText(p) end end
+                if not ingame then
+                    for p, d in pairs(rows) do
+                        if p.Parent and d.frame and d.frame.Parent then
+                            local l = d.frame:FindFirstChild("invLbl")
+                            if l and l:IsA("TextLabel") then l.Text = X.toolText(p) end
+                        end
+                    end
+                    return
+                end
+                local arr = Players:GetPlayers()
+                table.sort(arr, function(a, b) return a.Name:lower() < b.Name:lower() end)
+                local ids = {}
+                for _, p in ipairs(arr) do ids[#ids + 1] = p.UserId end
+                table.sort(ids)
+                local rw = width()
+                local s = table.concat(ids, ",") .. "|" .. math.floor(rw / 8)
+                if s ~= sigAll then rebuild() return end
+                local carMap, petMap = X.unitMap(), X.petMap()
+                for _, p in ipairs(arr) do
+                    local u = X.unitInfoOf(p, carMap, petMap)
+                    local _, gear = X.gearInfo(p)
+                    local sg = unitSig(p, u, gear)
+                    local d = rows[p]
+                    if d and d.frame and d.frame.Parent and d.sig ~= sg then
+                        local ord = d.frame.LayoutOrder
+                        d.frame:Destroy()
+                        rows[p] = {frame = makeFull(p, ord, rw, u, gear), sig = sg}
+                    end
+                end
             end)
         end
     end)
-    sig = (function() local n = {} for _, p in ipairs(Players:GetPlayers()) do n[#n + 1] = p.UserId end table.sort(n) return table.concat(n, ",") end)()
     return rebuild
 end
 --// HOME dashboard: latar + thumbnail game, profil pemain, info game & DRAXX (dibuat sekali, teks diperbarui tiap 2 dtk hanya kalau terlihat)
@@ -7898,7 +8603,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v10.6  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v10.8  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -8435,7 +9140,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "10.6",
+        version = "10.8",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -8568,7 +9273,7 @@ task.spawn(function()
     task.wait(0.25)
     X.loadDone()
     if X.prevErr then notify("Ada log error sesi sebelumnya: Setelan > SALIN LOG SESI SEBELUMNYA") end
-    notify("DRAXX v10.6 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v10.8 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
