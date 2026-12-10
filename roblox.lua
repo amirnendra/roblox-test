@@ -1,4 +1,4 @@
---// DRAXX v10.3 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
+--// DRAXX v10.4 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -499,7 +499,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.3", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.4", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -4106,7 +4106,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.3", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.4", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -4186,6 +4186,7 @@ local function loadCfg(silent)
     do -- config dari versi sebelum 9.7: floating (Smart / tombol / AP) dikembalikan OFF sekali; setelah itu pilihan user tersimpan normal
         local sv = tonumber(tostring(data.Ver or "0"):match("^%d+%.%d+")) or 0
         if sv < 9.7 then M.Island, M.APFloat, M.FloatBtn = false, false, false end
+        if sv < 10.4 and X.AK then X.AK.TaserClick = false end
     end
     X.cfgStatus = "dimuat dari " .. tostring(X.cfgFrom)
     --// migrasi: file lama yang masih menyimpan Accent diabaikan total.
@@ -5241,7 +5242,7 @@ end
 --// ===== AKSI: God mode, Tembus dinding, Auto taser, Pindah objek, Spectator bebas =====
 --// Semua CLIENT-SIDE. God mode hanya efektif kalau damage dihitung di client; objek yang dipindah hanya terlihat di layar kamu
 --// (kecuali server memberi kamu network ownership atas part itu).
-X.AK = {God = false, Wall = false, Taser = false, TaserOnly = true, TaserClick = true, TaserRange = 120, TaserDelay = 0.6, GrabDist = 15, SpecDist = 14}
+X.AK = {God = false, Wall = false, Taser = false, TaserOnly = true, TaserClick = false, TaserRange = 120, TaserDelay = 0.6, GrabDist = 15, SpecDist = 14}
 X.wallOrig = setmetatable({}, {__mode = "k"})
 X.grab, X.SP = nil, {on = false, yaw = 0, pitch = 0.35}
 
@@ -5415,10 +5416,8 @@ function X.taserStep()
         local vp = Camera.ViewportSize
         local px, py = vp.X / 2, vp.Y / 2
         pcall(function() X.VIM:SendMouseButtonEvent(px, py, 0, true, game, 0) end)
-        pcall(function() X.VIM:SendTouchEvent(7731, 0, px, py) end) -- HP: tap layar di crosshair (Tool.Activated di mobile = tap)
         task.delay(0.12, function()
             pcall(function() X.VIM:SendMouseButtonEvent(px, py, 0, false, game, 0) end)
-            pcall(function() X.VIM:SendTouchEvent(7731, 2, px, py) end)
         end)
     end
 end
@@ -5732,7 +5731,7 @@ function X.buildActions(T)
     T:Section("Auto Taser")
     T:Toggle("Auto tembak saat crosshair di NPC", A, "Taser", function(on) notify(on and "Auto taser ON" or "Auto taser OFF") end)
     T:Toggle("Hanya kalau pegang taser", A, "TaserOnly")
-    T:Toggle("Tambah klik layar (cadangan)", A, "TaserClick")
+    T:Toggle("Klik mouse virtual (cadangan, bisa kunci analog HP)", A, "TaserClick")
     T:Slider("Jarak maksimal", A, "TaserRange", 20, 300, 5)
     T:Slider("Jeda antar tembakan (dtk)", A, "TaserDelay", 0.2, 2, 0.1)
     T:Note("Pegang taser, arahkan crosshair ke NPC (toleransi 48 px): otomatis menembak. NPC yang sudah diborgol / menyerah / roboh dilewati, dan target yang sama tidak ditembak berulang dalam 2,5 dtk.", 56)
@@ -7369,7 +7368,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v10.3  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v10.4  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -7905,7 +7904,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "10.3",
+        version = "10.4",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -8038,7 +8037,7 @@ task.spawn(function()
     task.wait(0.25)
     X.loadDone()
     if X.prevErr then notify("Ada log error sesi sebelumnya: Setelan > SALIN LOG SESI SEBELUMNYA") end
-    notify("DRAXX v10.3 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v10.4 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
