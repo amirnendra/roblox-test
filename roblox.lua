@@ -1,4 +1,4 @@
---// DRAXX v10.2 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
+--// DRAXX v10.3 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -499,7 +499,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.2", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.3", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -1979,6 +1979,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     local pulse = (cfg.Pulse ~= false and thr > 0) and (0.5 + 0.5 * math.sin(now * (thr >= 2 and 14 or 7))) or 0
     local pts, x1, y1, x2, y2 = project(cf, size)
     local vp = Camera.ViewportSize
+    if pts then d.bx1, d.by1, d.bx2, d.by2, d.boxFrame = x1, y1, x2, y2, X.frameId end -- kotak ESP terakhir (dipakai auto taser)
     -- kotak 2D asli: tegak, lebar tetap dari tinggi kepala-kaki (bukan bounding 3D yang melebar kalau badan berputar)
     if pts and cfg.Box2D and isChar then
         local hh = size.Y / 2
@@ -4105,7 +4106,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.2", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.3", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -5322,6 +5323,25 @@ function X.crossHit(range)
     return Workspace:Raycast(ray.Origin, ray.Direction * range, rp)
 end
 function X.taserFind(range)
+    -- 0) crosshair berada DI DALAM kotak ESP NPC (cukup masuk kotak, tidak perlu pas di badan)
+    do
+        local vp = Camera.ViewportSize
+        local cx, cy = vp.X / 2, vp.Y / 2
+        local cp = Camera.CFrame.Position
+        local bm, be, bd
+        for m, e in pairs(Ents) do
+            local d = e.d
+            if e.kind == "NPC" and d and d.shown and d.boxFrame and (X.frameId or 0) - d.boxFrame <= 2 and m.Parent then
+                local pad = 4
+                if cx >= d.bx1 - pad and cx <= d.bx2 + pad and cy >= d.by1 - pad and cy <= d.by2 + pad then
+                    local pos = X.aimPoint(m, e)
+                    local dist = pos and (pos - cp).Magnitude
+                    if dist and dist <= range and (not bd or dist < bd) then bm, be, bd = m, e, dist end
+                end
+            end
+        end
+        if bm then return bm, be end
+    end
     -- 1) ray tepat di crosshair; 2) cadangan: NPC terdekat dari crosshair (<= 48 px) dengan garis pandang bersih
     local res = X.crossHit(range)
     if res then
@@ -5393,8 +5413,13 @@ function X.taserStep()
     task.delay(0.12, function() pcall(function() tool:Deactivate() end) end)
     if A.TaserClick and X.VIM then
         local vp = Camera.ViewportSize
-        pcall(function() X.VIM:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, true, game, 0) end)
-        task.delay(0.08, function() pcall(function() X.VIM:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, false, game, 0) end) end)
+        local px, py = vp.X / 2, vp.Y / 2
+        pcall(function() X.VIM:SendMouseButtonEvent(px, py, 0, true, game, 0) end)
+        pcall(function() X.VIM:SendTouchEvent(7731, 0, px, py) end) -- HP: tap layar di crosshair (Tool.Activated di mobile = tap)
+        task.delay(0.12, function()
+            pcall(function() X.VIM:SendMouseButtonEvent(px, py, 0, false, game, 0) end)
+            pcall(function() X.VIM:SendTouchEvent(7731, 2, px, py) end)
+        end)
     end
 end
 
@@ -7344,7 +7369,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v10.2  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v10.3  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -7880,7 +7905,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "10.2",
+        version = "10.3",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -8013,7 +8038,7 @@ task.spawn(function()
     task.wait(0.25)
     X.loadDone()
     if X.prevErr then notify("Ada log error sesi sebelumnya: Setelan > SALIN LOG SESI SEBELUMNYA") end
-    notify("DRAXX v10.2 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v10.3 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
