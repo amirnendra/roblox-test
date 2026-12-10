@@ -1,4 +1,4 @@
---// DRAXX v10.9 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System | Patrol Sim / Miami Beach (game sama)
+--// DRAXX v10.9.2 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System | Patrol Sim / Miami Beach (game sama)
 --// Profil: Patrol Sim / Miami Beach (99890824883215 + 10768372261, game yang sama), Lifeguard (10776249452), Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -503,7 +503,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.9", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.9.2", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -999,7 +999,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 10.9    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 10.9.2    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -1279,6 +1279,9 @@ do
         local lastTwo, flowedN, pending = nil, 0, false
         local function flow(force)
             local two = (W - X.SW) >= 440
+            for _, c in ipairs(cards) do
+                if c.wide and (not t.activeCat or c.cat == t.activeCat) then two = false break end
+            end
             if not force and two == lastTwo and flowedN == #cards then return end
             lastTwo, flowedN = two, #cards
             cols[2].Visible = two
@@ -1381,6 +1384,9 @@ do
             b.MouseButton1Click:Connect(function() t.activeCat = name paintC() flow(true) page.CanvasPosition = Vector2.zero end)
             reg(function() paintC() end)
             paintC()
+        end
+        function T:Wide() -- kartu ini memakai lebar penuh (halaman jadi 1 kolom)
+            if cur then cur.wide = true schedule() end
         end
         function T:Section(text, collapsed)
             if collapsed == nil and t.defCollapsed then collapsed = t.secN > 0 end
@@ -4252,7 +4258,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.9", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), SWAT = flat(X.SWAT or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.9.2", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), SWAT = flat(X.SWAT or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -8326,8 +8332,117 @@ function X.previewBox(parent, kind, key, w, h, x, y, fallback)
 end
 
 --// Daftar pemain: avatar in-game, unit + nomor unit + gambar mobil, pet + gambar, inventory + ikon.
+function X.posInfo(p)
+    local ch = p.Character
+    local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+    if not hrp then return "POSISI belum terlihat (belum spawn / jauh)", nil end
+    local ps = hrp.Position
+    local me = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+    local d = me and math.floor((me.Position - ps).Magnitude) or nil
+    local st = p:GetAttribute("MapStreet")
+    local hum = ch:FindFirstChildOfClass("Humanoid")
+    local hp = hum and (math.floor(hum.Health) .. "/" .. math.floor(hum.MaxHealth) .. " HP") or nil
+    return "POS " .. math.floor(ps.X) .. ", " .. math.floor(ps.Y) .. ", " .. math.floor(ps.Z)
+        .. (st and ("  |  " .. tostring(st)) or "") .. (d and ("  |  " .. d .. " m") or "") .. (hp and ("  |  " .. hp) or ""), ps
+end
 function X.buildPlayerList(T, ingame)
+    if ingame and T.Wide then T:Wide() end
+    local mon = ingame and T:Raw(1) or nil
     local list = T:List()
+    --// ===== POV MONITOR: layar kecil di UI DRAXX, kamera dari kepala player target (tidak mengubah kamera asli kamu) =====
+    local povT, povGen, povConn = nil, 0, nil
+    local MH = 200
+    local vf, vcam, world, monTitle
+    local dyn = {}
+    local function povStop()
+        povT = nil povGen = povGen + 1
+        if povConn then povConn:Disconnect() povConn = nil end
+        dyn = {}
+        if mon then mon.Visible = false end
+        if world then pcall(function() world:ClearAllChildren() end) end
+    end
+    local function povSnapshot(gen)
+        local p = povT
+        local ch = p and p.Character
+        local head = ch and ch:FindFirstChild("Head")
+        if not head then return end
+        local center = head.Position
+        local parts = Workspace:GetPartBoundsInRadius(center, 150, OverlapParams.new())
+        local arr = {}
+        for _, pt in ipairs(parts) do
+            if pt.Transparency < 0.95 and not pt:IsA("Terrain") then arr[#arr + 1] = {p = pt, d = (pt.Position - center).Magnitude} end
+        end
+        table.sort(arr, function(a, b) return a.d < b.d end)
+        local nf = Instance.new("Folder")
+        local ndyn, n = {}, 0
+        for i = 1, math.min(#arr, 320) do
+            if gen ~= povGen then nf:Destroy() return end
+            local pt = arr[i].p
+            if pt.Parent and not pt:IsDescendantOf(ch) then
+                local ok, c = pcall(function() return pt:Clone() end)
+                if ok and c then
+                    for _, d in ipairs(c:GetChildren()) do
+                        if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ParticleEmitter") then d:Destroy() end
+                    end
+                    c.Anchored = true
+                    c.Parent = nf
+                    n = n + 1
+                    if not pt.Anchored and #ndyn < 160 then ndyn[#ndyn + 1] = {c = c, o = pt} end
+                    if n % 25 == 0 then task.wait() end
+                end
+            end
+        end
+        if gen ~= povGen then nf:Destroy() return end
+        local old = world
+        world = nf nf.Parent = vf
+        dyn = ndyn
+        if old then old:Destroy() end
+        X.povParts = n
+    end
+    local function povStart(p)
+        povT = p povGen = povGen + 1
+        local gen = povGen
+        mon.Visible = true
+        mon.Size = UDim2.new(1, 0, 0, MH + 26)
+        monTitle.Text = "POV MONITOR  |  " .. p.DisplayName
+        if povConn then povConn:Disconnect() end
+        povConn = RunService.RenderStepped:Connect(function()
+            if not running then return end
+            local pl = povT
+            local ch = pl and pl.Character
+            local head = ch and ch:FindFirstChild("Head")
+            if head then vcam.CFrame = head.CFrame * CFrame.new(0, 0, -0.7) end
+            for _, e in ipairs(dyn) do
+                if e.o.Parent and e.c.Parent then e.c.CFrame = e.o.CFrame end
+            end
+        end)
+        task.spawn(function()
+            while gen == povGen and running and list.Parent do
+                pcall(povSnapshot, gen)
+                task.wait(1.2)
+            end
+        end)
+    end
+    local function setPov(p)
+        if povT == p then povStop() notify("POV ditutup") return end
+        if not (p.Character and p.Character:FindFirstChild("Head")) then notify("Karakter " .. p.DisplayName .. " belum terlihat (terlalu jauh / belum spawn)") return end
+        povStart(p)
+    end
+    if mon then
+        mon.Visible = false
+        mon.ClipsDescendants = true
+        monTitle = make("TextLabel", {Size = UDim2.new(1, -64, 0, 20), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBold, TextSize = 10,
+            TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, mon)
+        local xb = make("TextButton", {Size = UDim2.fromOffset(58, 20), Position = UDim2.new(1, -58, 0, 0), BackgroundColor3 = C.Item, Text = "TUTUP",
+            Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0}, mon)
+        corner(xb, 3)
+        xb.MouseButton1Click:Connect(function() povStop() end)
+        vf = make("ViewportFrame", {Size = UDim2.new(1, 0, 0, MH), Position = UDim2.fromOffset(0, 24), BackgroundColor3 = Color3.fromRGB(125, 175, 225),
+            BorderSizePixel = 0, Ambient = Color3.fromRGB(190, 190, 190), LightColor = Color3.fromRGB(255, 250, 240), LightDirection = Vector3.new(-1, -2, -1)}, mon)
+        corner(vf, 5)
+        vcam = Instance.new("Camera") vcam.FieldOfView = 80 vcam.Parent = vf vf.CurrentCamera = vcam
+        world = Instance.new("Folder") world.Parent = vf
+    end
     --// satu loop refresh per list; rebuild eksternal (join/leave) mematikan loop lama biar tidak dobel
     X.plState = X.plState or setmetatable({}, {__mode = "k"})
     local prev = X.plState[list]
@@ -8384,7 +8499,7 @@ function X.buildPlayerList(T, ingame)
     local function makeFull(p, idx, rw, u, gear)
         local per = math.max(3, math.floor((rw - 12) / 88))
         local invRows = math.max(1, math.ceil(#gear / per))
-        local H = 118 + invRows * 25
+        local H = 118 + invRows * 25 + 40
         local r = make("Frame", {Size = UDim2.new(1, 0, 0, H), BackgroundColor3 = C.Item2, BorderSizePixel = 0,
             LayoutOrder = idx, ClipsDescendants = true}, list)
         make("Frame", {Size = UDim2.new(0, 2, 1, -8), Position = UDim2.fromOffset(0, 4), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, r)
@@ -8497,6 +8612,33 @@ function X.buildPlayerList(T, ingame)
                     TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, chip)
             end
         end
+        --// posisi + aksi (TP / POV / ikuti)
+        local sy = 118 + invRows * 25 + 2
+        make("Frame", {Size = UDim2.new(1, -12, 0, 1), Position = UDim2.fromOffset(6, sy - 3), BackgroundColor3 = C.Border, BorderSizePixel = 0}, r)
+        local bw = 54
+        local txt0 = X.posInfo(p)
+        make("TextLabel", {Name = "posLbl", Size = UDim2.fromOffset(math.max(100, rw - 12 - bw * 3 - 12), 32), Position = UDim2.fromOffset(6, sy), BackgroundTransparency = 1,
+            Text = txt0, TextWrapped = true, Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Text,
+            TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center}, r)
+        if p ~= LP then
+            local function btn(txt, i, cb)
+                local b = make("TextButton", {Size = UDim2.fromOffset(bw, 24), Position = UDim2.new(1, -(bw + 4) * (4 - i) - 2, 0, sy + 4), BackgroundColor3 = C.Item,
+                    Text = txt, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0}, r)
+                corner(b, 3)
+                local bs = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
+                b.MouseEnter:Connect(function() bs.Color = C.Accent end)
+                b.MouseLeave:Connect(function() bs.Color = C.Border end)
+                b.MouseButton1Click:Connect(function() pcall(cb) end)
+                return b
+            end
+            btn("TP", 1, function()
+                local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+                if hrp and tpPos(hrp.Position + Vector3.new(0, 3, 0)) then notify("TP ke " .. p.DisplayName) else notify("Posisi " .. p.DisplayName .. " tidak terlihat") end
+            end)
+            local pov = btn(povT == p and "STOP POV" or "POV", 2, function() setPov(p) end)
+            pov.Name = "povBtn"
+            btn(X.followTarget == p and "STOP" or "IKUTI", 3, function() follow(p) end).Name = "folBtn"
+        end
         return r
     end
     local function rebuild()
@@ -8521,6 +8663,50 @@ function X.buildPlayerList(T, ingame)
         sigAll = table.concat(ids, ",") .. "|" .. math.floor(rw / 8)
     end
     rebuild()
+    --// lebar list berubah (tab baru dibuka / layar diputar): susun ulang biar isi memenuhi lebar penuh
+    if ingame then
+        local pend = false
+        list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+            if pend or st.dead then return end
+            pend = true
+            task.delay(0.35, function()
+                pend = false
+                if st.dead or not list.Parent then return end
+                local ok = pcall(function()
+                    local ids = {}
+                    for _, p in ipairs(Players:GetPlayers()) do ids[#ids + 1] = p.UserId end
+                    table.sort(ids)
+                    if table.concat(ids, ",") .. "|" .. math.floor(width() / 8) ~= sigAll then rebuild() end
+                end)
+            end)
+        end)
+        task.spawn(function() -- posisi, jarak, status POV tiap 1 dtk (ringan: hanya ubah teks)
+            while not st.dead and list.Parent and running do
+                task.wait(1)
+                if list.AbsoluteSize.X > 0 then
+                    pcall(function()
+                        for p, d in pairs(rows) do
+                            local f = d.frame
+                            if p.Parent and f and f.Parent then
+                                local pl = f:FindFirstChild("posLbl")
+                                if pl then pl.Text = X.posInfo(p) end
+                                local pb = f:FindFirstChild("povBtn")
+                                if pb then pb.Text = povT == p and "STOP POV" or "POV" end
+                                local fb = f:FindFirstChild("folBtn")
+                                if fb then fb.Text = X.followTarget == p and "STOP" or "IKUTI" end
+                            end
+                        end
+                        if povT then
+                            if not povT.Parent then povStop() else
+                                monTitle.Text = "POV MONITOR  |  " .. povT.DisplayName .. "  |  " .. tostring(X.povParts or 0) .. " objek (radius 150, terrain tidak tampil)"
+                            end
+                        end
+                    end)
+                end
+            end
+            povStop()
+        end)
+    end
     task.spawn(function()
         while not st.dead and list.Parent and running do
             task.wait(3)
@@ -8603,7 +8789,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v10.9  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v10.9.2  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -9140,7 +9326,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "10.9",
+        version = "10.9.2",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -9273,7 +9459,7 @@ task.spawn(function()
     task.wait(0.25)
     X.loadDone()
     if X.prevErr then notify("Ada log error sesi sebelumnya: Setelan > SALIN LOG SESI SEBELUMNYA") end
-    notify("DRAXX v10.9 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v10.9.2 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
