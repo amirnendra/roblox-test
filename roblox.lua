@@ -560,7 +560,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.10", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.12", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -1643,6 +1643,7 @@ do
 end
 
 --// ================= ESP CORE =================
+X.loadUI(0.25, "Menyiapkan sistem ESP") task.wait()
 local R15 = {
     {"Head","UpperTorso"},{"UpperTorso","LowerTorso"},
     {"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},{"LeftLowerArm","LeftHand"},
@@ -2775,18 +2776,16 @@ function X.initCareerDB()
     if X.careerDB.init then return end
     X.careerDB.init = true
     pcall(function()
-        local cf = ReplicatedStorage:FindFirstChild("Career")
+        local cf = X.RS and X.RS:FindFirstChild("Career")
         if not cf then return end
-        local cfgM = cf:FindFirstChild("Config")
-        if cfgM and cfgM:IsA("ModuleScript") then
-            local ok, tbl = pcall(require, cfgM)
-            if ok and type(tbl) == "table" then X.careerDB.ranks = tbl end
+        -- Baca atribut/ValueBase jika ada (aman tanpa require() agar executor Android tidak crash)
+        local ranks = {}
+        for _, ch in ipairs(cf:GetDescendants()) do
+            if ch:IsA("ImageLabel") and ch.Image ~= "" then
+                ranks[ch.Name] = ch.Image
+            end
         end
-        local insM = cf:FindFirstChild("Insignia")
-        if insM and insM:IsA("ModuleScript") then
-            local ok, tbl = pcall(require, insM)
-            if ok and type(tbl) == "table" then X.careerDB.insignia = tbl end
-        end
+        if next(ranks) then X.careerDB.insignia = ranks end
     end)
 end
 
@@ -3621,6 +3620,7 @@ end
 --// EvKw = nama prop dari database: ReplicatedStorage.Civilians.Props (Handgun, FakeID, KitchenKnife, CashBag, BoltCutters),
 --// BankHeist.Props (Duffel, Briefcase1, Jewels, Gold1, Painting), PackageCall.Package (ShippingLabel).
 --// Keyword lama (casing/clue/evidence) dibuang: kena ratusan "Window Casing" + furniture "Evidence_*" di HQ.
+X.loadUI(0.30, "Menyiapkan radar & deteksi") task.wait()
 local HLP = {Evidence = true, EvKw = "handgun,fakeid,kitchenknife,cashbag,boltcutters,duffel,jewels,briefcase1,gold1,painting,shippinglabel", EvMax = 250,
     Tags = true, ShowRaw = false, Bolo = true, BoloKw = "bolo"}
 X.EV_SKIP = {["Sarasota PD Headquarters"] = true, ["HQFurniture (local)"] = true, Camera = true, Interiors = true}
@@ -7971,6 +7971,7 @@ end}
 --//   4. Speed Controller      (X.AP.SpeedCtrl): Kecepatan adaptif tikungan, kelas jalan & lampu lalu lintas
 --//   5. Obstacle Detection    (X.AP.Obstacle): Multi-corridor raycast + tracker kendaraan depan (CivCar/Traffic)
 --//   6. Recovery System       (X.AP.Recovery): Pemulihan aman jika keluar jalur / tersangkut
+X.loadUI(0.35, "Menyiapkan kontrol patroli") task.wait()
 X.AP = {
     On = false, Speed = 68, Safe = 14, Smooth = 5, Look = 24,
     Avoid = true, StayRoad = true, FollowRoad = true, Manual = true, Color = false,
