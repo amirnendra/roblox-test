@@ -1,4 +1,4 @@
---// DRAXX v9.7 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
+--// DRAXX v10.0 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
 --// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -177,7 +177,7 @@ end
 local S = {
     Player = charCfg(Color3.fromRGB(255, 70, 70)),
     NPC = charCfg(Color3.fromRGB(255, 170, 40)),
-    Car = {Enabled = false, Box3D = false, Box2D = false, Fill = false, Name = true, Distance = true,
+    Car = {Enabled = true, Box3D = false, Box2D = false, Fill = false, Name = true, Distance = true,
         Tracer = false, Chams = false, Color = Color3.fromRGB(70, 170, 255),
         ShowPolice = true, PoliceColor = Color3.fromRGB(80, 255, 140),
         Corner = true, Card = true, Arrow = true, Pulse = true, ThreatChams = true, Speed = true, Flags = true, Grappler = true, Outline = true,
@@ -296,6 +296,38 @@ function X.bigThumb(cb)
         for _, f in ipairs(list) do pcall(f, X.bigImg) end
     end)
 end
+--// LOG ERROR INTERNAL: pesan lengkap + traceback disimpan di sini (tidak dipotong), dilihat lewat Setelan > SALIN LOG ERROR.
+--// Pesan yang sama digabung (hitungan), jadi tidak membanjiri memori walau error terjadi tiap frame.
+X.ErrLog = {}
+function X.logErr(tag, err)
+    local msg = tostring(err)
+    local key = tag .. "|" .. msg:sub(1, 200)
+    local e = X.ErrIdx and X.ErrIdx[key]
+    if e then e.n = e.n + 1 e.last = os.date("%H:%M:%S") return false end
+    X.ErrIdx = X.ErrIdx or {}
+    e = {tag = tag, msg = msg, n = 1, first = os.date("%H:%M:%S"), last = os.date("%H:%M:%S"), t = os.clock()}
+    X.ErrIdx[key] = e
+    X.ErrLog[#X.ErrLog + 1] = e
+    if #X.ErrLog > 40 then local old = table.remove(X.ErrLog, 1) X.ErrIdx[old.tag .. "|" .. old.msg:sub(1, 200)] = nil end
+    pcall(warn, "[DRAXX:" .. tag .. "] " .. msg)
+    X.errDirty = true
+    if os.clock() - (X.errFlushT or -99) > 2 then X.flushErr() end -- error baru langsung ke file (game bisa macet kapan saja)
+    return true
+end
+X.ERR_FILE = "DRAXX_errlog.txt"
+function X.flushErr()
+    X.errFlushT = os.clock() X.errDirty = false
+    if writefile then pcall(writefile, X.ERR_FILE, X.errText()) end
+end
+function X.errText()
+    local out = {"== DRAXX log error (" .. #X.ErrLog .. " jenis) =="}
+    for i, e in ipairs(X.ErrLog) do
+        out[#out + 1] = string.format("#%d [%s] x%d  pertama %s  terakhir %s\n%s", i, e.tag, e.n, e.first, e.last, e.msg)
+    end
+    if #X.ErrLog == 0 then out[#out + 1] = "(kosong)" end
+    return table.concat(out, "\n\n")
+end
+X.tbH = function(e) return debug.traceback(tostring(e), 2) end
 --// pekerja latar belakang menunggu menu selesai dibangun (loadedOK) + jeda bertahap supaya tidak start serentak
 function X.waitReady(extra)
     local t = os.clock()
@@ -460,7 +492,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v9.7", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.0", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -1589,10 +1621,13 @@ local CHAR_SIZE = Vector3.new(4, 5.6, 2)
 local PEnts, Ents = {}, {}
 X.Ents = Ents
 
+--// ANTI-FREEZE: newObj hanya membuat cangkang kosong. Drawing dibuat bertahap (X.buildObj) saat target
+--// pertama kali dirender, maks 1 target per frame; kotak 3D / skeleton / kartu desain baru dibuat HANYA saat dipakai.
 local function newObj()
-    local d = {shown = false, skelOn = false, Edges = {}, Skel = {}}
-    for i = 1, 12 do d.Edges[i] = draw("Line", {Visible = false}) end
-    for i = 1, 14 do d.Skel[i] = draw("Line", {Visible = false}) end
+    return {shown = false, skelOn = false, built = false, Edges = {}, Skel = {}}
+end
+function X.buildObj(d)
+    d.built = true
     d.Box = draw("Square", {Filled = false, Visible = false})
     d.Fill = draw("Square", {Filled = true, Transparency = 0.25, Visible = false})
     d.Name = draw("Text", {Center = false, Outline = true, Visible = false})
@@ -1604,7 +1639,17 @@ local function newObj()
     d.Tracer = draw("Line", {Visible = false})
     d.Head = draw("Circle", {NumSides = 20, Filled = false, Visible = false})
     d.Cham = make("Highlight", {FillTransparency = 0.5, OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Enabled = false}, ChamFolder)
-    return d
+end
+function X.ensureEdges(d) if #d.Edges == 0 then for i = 1, 12 do d.Edges[i] = draw("Line", {Visible = false}) end end end
+function X.ensureSkel(d) if #d.Skel == 0 then for i = 1, 14 do d.Skel[i] = draw("Line", {Visible = false}) end end end
+function X.ensureCC(x)
+    if x.CCard then return end
+    x.CCard = {}
+    for i = 1, 8 do x.CCard[i] = draw("Line", {Thickness = 1, Visible = false}) end
+    x.CTick = {}
+    for i = 1, 4 do x.CTick[i] = draw("Line", {Thickness = 1, Visible = false}) end
+    x.CScan = draw("Line", {Thickness = 1, Visible = false})
+    x.CDot = draw("Circle", {Filled = true, NumSides = 10, Radius = 2, Visible = false})
 end
 local function hide(d)
     if not d.shown then return end
@@ -1667,12 +1712,6 @@ function X.ensureExt(d)
     x.Tick = {}
     for i = 1, 8 do x.Tick[i] = draw("Line", {Thickness = 1, Visible = false}) end
     --// objek tambahan untuk 10 desain kartu baru (dipakai ulang / pooling, tidak dibuat per frame)
-    x.CCard = {}
-    for i = 1, 8 do x.CCard[i] = draw("Line", {Thickness = 1, Visible = false}) end
-    x.CTick = {}
-    for i = 1, 4 do x.CTick[i] = draw("Line", {Thickness = 1, Visible = false}) end
-    x.CScan = draw("Line", {Thickness = 1, Visible = false})
-    x.CDot = draw("Circle", {Filled = true, NumSides = 10, Radius = 2, Visible = false})
     pcall(function()
         x.BoxOut.ZIndex = 1 d.Box.ZIndex = 2 x.CardBg.ZIndex = 2 x.CardBar.ZIndex = 3 x.CardBorder.ZIndex = 3
         x.NameBg.ZIndex = 2 x.InfoBg.ZIndex = 2 x.ToolBg.ZIndex = 2
@@ -1704,6 +1743,7 @@ end
 
 --// panah di tepi layar buat ancaman yang ada di luar layar
 function X.drawArrow(d, pos, col, dist, pulse)
+    if not d.built then return end
     local x = X.ensureExt(d)
     if not x.Arrow then return end
     local vp = Camera.ViewportSize
@@ -1916,6 +1956,11 @@ end
 
 --// render utama. ex (opsional): {name, sub, subCol, lines = {{teks, warna}}, weapon, weaponCol, threat 0-2, arrow, cham, head, look, speedText, vis}
 local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar, ex)
+    if not d.built then
+        if (X.buildN or 0) >= 1 then return end -- antre: 1 target baru per frame
+        X.buildN = (X.buildN or 0) + 1
+        X.buildObj(d)
+    end
     ex = ex or {}
     local now = tick()
     local thr = ex.threat or 0
@@ -1958,8 +2003,10 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     local cx = (x1 + x2) / 2
     local bcol = col:Lerp(Color3.new(1, 1, 1), pulse * 0.55)
 
+    if cfg.Box3D then X.ensureEdges(d) end
     for i, e in ipairs(EDGES) do
         local l = d.Edges[i]
+        if not l then break end
         local a, b = pts[e[1]], pts[e[2]]
         local vis = cfg.Box3D and a ~= nil and b ~= nil
         l.Visible = vis
@@ -1994,9 +2041,12 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     if x.Hdr then x.Hdr.Visible = false x.Dia.Visible = false end
     if x.Lead2 then x.Lead2.Visible = false end
     if x.Div then x.Div.Visible = false end
-    for _, l in ipairs(x.CCard) do l.Visible = false end
-    for _, l in ipairs(x.CTick) do l.Visible = false end
-    x.CScan.Visible = false x.CDot.Visible = false
+    if cardStyle ~= "Biasa" and cardStyle ~= "Modern" and cardStyle ~= "Holo" and cardStyle ~= "Neon" then X.ensureCC(x) end
+    if x.CCard then
+        for _, l in ipairs(x.CCard) do l.Visible = false end
+        for _, l in ipairs(x.CTick) do l.Visible = false end
+        x.CScan.Visible = false x.CDot.Visible = false
+    end
     x._placed = false x.cardHasDistance = false
 
     --// warna kartu SELALU dari tema (tidak ada accent/card color terpisah)
@@ -2491,6 +2541,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
         if va and vb then x.Look.From = Vector2.new(a.X, a.Y) x.Look.To = Vector2.new(b.X, b.Y) x.Look.Color = bcol x.Look.Thickness = 1.5 x.Look.Visible = true end
     end
     if cfg.Skeleton and isChar then
+        X.ensureSkel(d)
         d.skelOn = true
         local bones = model:FindFirstChild("UpperTorso") and R15 or R6
         for i, line in ipairs(d.Skel) do
@@ -3500,6 +3551,7 @@ local function frame(dt)
     --// density / overlap: reset tiap frame, hasil frame lalu dipakai sebagai acuan
     X.frameDrawn = 0
     X.frameId = (X.frameId or 0) + 1
+    X.buildN = 0
     X.prevRects, X.frameRects = X.frameRects, {}
 
     local cnt = {armed = 0, shooting = 0, stolen = 0, bolo = 0, near = nil}
@@ -3510,7 +3562,7 @@ local function frame(dt)
     local function noteThreat(dist) if not cnt.near or dist < cnt.near then cnt.near = dist end end
 
     for plr, d in pairs(PEnts) do
-        local okE, errE = pcall(function()
+        local okE, errE = xpcall(function()
         local ch = plr.Character
         local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
         local hum = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -3575,13 +3627,15 @@ local function frame(dt)
         end
         ex.lines = lines
         render(d, cfg, ch, hrp.CFrame * CFrame.new(0, -0.2, 0), CHAR_SIZE, hum, col, dist, plr.DisplayName, true, ex)
-        end)
-        if not okE and not X.warnE then X.warnE = true warn("[DRAXX] " .. tostring(errE)) notify("ESP error: " .. tostring(errE):sub(1, 60)) end
+        end, X.tbH)
+        if not okE and X.logErr("ESP", errE) and (os.clock() - (X.errToastT or -99)) > 20 then
+            X.errToastT = os.clock() notify("ESP error dicatat (Setelan > SALIN LOG ERROR)")
+        end
     end
 
     local myCh, myCarM = LP.Character, X.myCar()
     for m, e in pairs(Ents) do
-        local okE, errE = pcall(function()
+        local okE, errE = xpcall(function()
         if not m:IsDescendantOf(Workspace) then removeEnt(m) return end
         if Camera and m:IsDescendantOf(Camera) then removeEnt(m) return end -- viewmodel / FPArm (muncul pas pegang senjata)
         if m == myCh or m == myCarM or (myCh and m:IsDescendantOf(myCh)) then hide(e.d) return end -- jangan ESP diri sendiri / mobil sendiri
@@ -3754,8 +3808,10 @@ local function frame(dt)
             if threat >= 2 then noteThreat(dist) end
             render(d, cfg, m, cf, size, nil, col, dist, flat, false, ex)
         end
-        end)
-        if not okE and not X.warnE then X.warnE = true warn("[DRAXX] " .. tostring(errE)) notify("ESP error: " .. tostring(errE):sub(1, 60)) end
+        end, X.tbH)
+        if not okE and X.logErr("ESP", errE) and (os.clock() - (X.errToastT or -99)) > 20 then
+            X.errToastT = os.clock() notify("ESP error dicatat (Setelan > SALIN LOG ERROR)")
+        end
     end
     X.threatN = cnt.armed + cnt.shooting + cnt.stolen + cnt.bolo
     X.cnt, X.tcnt = cnt, tcnt
@@ -4035,7 +4091,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "9.7", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.0", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -7268,7 +7324,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v9.7  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v10.0  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -7540,6 +7596,15 @@ do
         if setclipboard then setclipboard(txt) end
         notify("Simpan: " .. tostring(X.lastSaveAt or "belum") .. " | muat: " .. tostring(X.cfgStatus):sub(1, 40) .. " (detail disalin)")
     end)
+    pSet:Button("SALIN LOG SESI SEBELUMNYA", function()
+        local raw = X.prevErr
+        if not raw and isfile and readfile and isfile("DRAXX_errlog_prev.txt") then local ok, r = pcall(readfile, "DRAXX_errlog_prev.txt") if ok then raw = r end end
+        if raw and setclipboard then setclipboard(raw) notify("Log sesi sebelumnya disalin") else notify("Tidak ada log sesi sebelumnya") end
+    end)
+    pSet:Button("SALIN LOG ERROR (lengkap)", function()
+        local txt = X.errText()
+        if setclipboard then setclipboard(txt) notify("Log error disalin (" .. #X.ErrLog .. " jenis)") else notify("setclipboard tidak ada") end
+    end)
     pSet:Button("RESET UKURAN WINDOW", function() userSized = false W, H = calcSize() layout(true) end)
     pSet:Button("RESET POSISI SMART FLOATING", function() X.islandReset() end)
     pSet:Section("Teks ESP")
@@ -7716,10 +7781,27 @@ conn(Players.PlayerRemoving, removePlayer)
 local warned = false
 conn(RunService.RenderStepped, function(dt)
     if M.Speed and M.SpeedMode == "WalkSpeed" then pcall(X.speedTick, dt, false) end
-    local ok, err = pcall(frame, dt)
-    if not ok and not warned then warned = true warn("[DRAXX] " .. tostring(err)) end
+    local t0 = os.clock()
+    local ok, err = xpcall(frame, X.tbH, dt)
+    if not ok then X.logErr("frame", err) end
+    local took = os.clock() - t0
+    if took > 0.12 then -- frame lambat: catat (bertahan di file walau game sempat macet) + rem darurat kalau parah
+        local np, nn, nc = 0, 0, 0
+        for _ in pairs(PEnts) do np = np + 1 end
+        for _, e in pairs(Ents) do if e.kind == "Car" then nc = nc + 1 else nn = nn + 1 end end
+        X.logErr("lambat", string.format("frame %d ms | pemain %d npc %d mobil %d | built/frame %d | consider %d ms", math.floor(took * 1000), np, nn, nc, X.buildN or 0, math.floor((X.considerT or 0) * 1000)))
+        X.considerT = 0
+        if took > 1.5 and G.Enabled then
+            G.Enabled = false X.espSafe = true
+            notify("ESP dimatikan otomatis: frame " .. math.floor(took * 1000) .. " ms (nyalakan lagi di tab ESP)")
+        end
+    end
 end)
-conn(Workspace.DescendantAdded, function(v) pcall(consider, v) end)
+conn(Workspace.DescendantAdded, function(v)
+    local c0 = os.clock()
+    pcall(consider, v)
+    X.considerT = (X.considerT or 0) + (os.clock() - c0)
+end)
 --// scan NPC + mobil OTOMATIS (interval di Settings, ringan: lompat kalau ESP-nya mati / auto scan dimatikan)
 task.spawn(function()
     if not X.waitReady(2) then return end
@@ -7778,7 +7860,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "9.7",
+        version = "10.0",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -7879,6 +7961,15 @@ end)
 task.spawn(function()
     X.loadUI(0.55, "Membaca setelan tersimpan")
     task.wait(0.05)
+    pcall(function() -- log error sesi sebelumnya (kalau game macet, log tetap ada di file)
+        if isfile and readfile and isfile(X.ERR_FILE) then
+            local raw = readfile(X.ERR_FILE)
+            if type(raw) == "string" and #raw > 40 and not raw:find("(kosong)", 1, true) then
+                X.prevErr = raw
+                if writefile then writefile("DRAXX_errlog_prev.txt", raw) end
+            end
+        end
+    end)
     local okL, loaded = pcall(loadCfg, true)
     loaded = okL and loaded
     local ok2, e2 = pcall(X.reapplyUI)
@@ -7888,7 +7979,7 @@ task.spawn(function()
     X.loadUI(0.88, "Membangun menu " .. p.name)
     task.wait(0.05)
     local okP, eP = pcall(loadProfile, p)
-    if not okP then notify("Profil error: " .. tostring(eP):sub(1, 70)) end
+    if not okP then X.logErr("profil", eP) notify("Profil error dicatat (Setelan > SALIN LOG ERROR)") end
     if M.Theme and M.Theme ~= "DRAXX" then pcall(X.applyTheme, M.Theme) end
     if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
     pcall(function() X.perfSet(M.PerfHud) end)
@@ -7901,7 +7992,8 @@ task.spawn(function()
     X.loadUI(1, "Siap")
     task.wait(0.25)
     X.loadDone()
-    notify("DRAXX v9.7 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    if X.prevErr then notify("Ada log error sesi sebelumnya: Setelan > SALIN LOG SESI SEBELUMNYA") end
+    notify("DRAXX v10.0 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
@@ -7911,6 +8003,7 @@ task.spawn(function()
             local okD, d = pcall(X.cfgData)
             local okE, json = okD and pcall(function() return X.HttpService:JSONEncode(d) end)
             if okE and json ~= X.lastSaved then pcall(saveCfg, true) end
+            if X.errDirty then X.flushErr() end
             if (X.saveFail or 0) == 3 then X.saveFail = 4 notify("Setelan gagal disimpan (writefile bermasalah)") end
         end
     end
