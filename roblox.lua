@@ -1,5 +1,5 @@
---// DRAXX v10.4 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System
---// Profil: Patrol Sim (disesuaikan dgn scan map 99890824883215), Lifeguard, Universal (auto detect)
+--// DRAXX v10.6 | Multi-Game Hub + Patrol Helper (Delta) | ESP Card Collection + Theme System | Patrol Sim / Miami Beach (game sama)
+--// Profil: Patrol Sim / Miami Beach (99890824883215 + 10768372261, game yang sama), Lifeguard (10776249452), Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
 local X = {STRICT = false, boloNorm = "", t0 = os.clock()} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
@@ -499,7 +499,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.4", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.6", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -995,7 +995,7 @@ do
         if main.Visible and Win.current and Win.tabs[Win.current] and Win.tabs[Win.current].sync then Win.tabs[Win.current].sync() end
         local fpsv = math.floor((X.fps or 0) + 0.5)
         local ping = X.getPing and X.getPing() or "-"
-        footL.Text = "Build: 9.0    Profil: " .. (X.profileName or "-")
+        footL.Text = "Build: 10.6    Profil: " .. (X.profileName or "-")
         footR.Text = "Ping: " .. ping .. "    FPS: " .. fpsv .. "    RShift = sembunyi"
         local n = X.threatN or 0
         local gi = X.GI
@@ -2615,9 +2615,19 @@ local npcKw = parseKw(G.NpcKeywords)
 --//  * State NPC dibaca dari animasi yg lagi jalan (nama = ReplicatedStorage.Civilians.SceneAnims)
 -- (X dideklarasi di atas, dekat tabel G/M)
 X.NPC_GROUP = {CivilianCrowd = "Civilian", ArmoryClerk = "Armory Clerk", Scenes = "Scene", K9Units = "K9 Unit"}
+--// Folder NPC game Miami (framework sama): dikelompokkan biar label kartu tidak cuma "NPC".
+for k, v in pairs({Civilians = "Civilian", StreetLife = "Street", ParkLife = "Park", HomeLife = "Home",
+    RiverLife = "River", BeachRiders = "Beach", Animals = "Animal", Wildlife = "Wildlife", K9Unit = "K9 Unit"}) do
+    if X.NPC_GROUP[k] == nil then X.NPC_GROUP[k] = v end
+end
 X.ANIMAL_AREA = {ParkLife = true, WildlifeGulls = true, RiverLife = true, Wildlife = true, Animals = true}
 X.POLICE_CARS = {["Interceptor Sedan"] = true, ["Explorer PIU (2016)"] = true,
     ["Charger PPV"] = true, ["Tahoe PPV (2015)"] = true, ["Caprice PPV"] = true, ["Charger15FHP"] = true}
+--// Miami Beach: unit SWAT / khusus yang tetap polisi walau belum ada DashCamUnit-nya.
+for _, n in ipairs({"Explorer FPIU", "Tahoe PPV", "Durango Pursuit", "SWAT ESU", "SWAT Tahoe", "SWAT Suburban",
+    "SWAT Explorer", "Bomb Squad Truck", "Armored Truck", "Bearcat", "Police Motorcycle", "Police E-Bike"}) do
+    X.POLICE_CARS[n] = true
+end
 --// Update FHP / K9 (scan 2026-12-06): mobil FHP = nama mengandung "FHP"; K9 = Workspace.K9Units (dog rig ber-AnimationController)
 function X.inK9(m)
     local p = m.Parent
@@ -3331,6 +3341,13 @@ local function updateBolo()
             X.BoloTVs[o] = nil
         end
     end
+    -- Miami: BOLO disimpan di ReplicatedStorage.Bolo (atribut List), selalu bisa dibaca tanpa buka MDT
+    if X.miamiBolo then
+        local ok, arr = pcall(X.miamiBolo)
+        if ok and arr then
+            for _, e in ipairs(arr) do out[#out + 1] = (tostring(e.name) .. " " .. tostring(e.plate) .. " " .. tostring(e.reason)):lower() end
+        end
+    end
     boloBlob = table.concat(out, "\n")
     X.boloNorm = X.normStr(boloBlob)
     boloCount = #out
@@ -3761,7 +3778,7 @@ local function frame(dt)
             local title = (m.Name == "CivCar" and "Mobil sipil") or m.Name
             for k, v in pairs(m:GetAttributes()) do
                 local kl = tostring(k):lower()
-                if type(v) == "string" and v ~= "" and (kl == "displayname" or kl == "carname" or kl == "vehiclename" or kl == "model" or kl == "make") then title = v break end
+                if type(v) == "string" and v ~= "" and (kl == "displayname" or kl == "carname" or kl == "vehiclename" or kl == "model" or kl == "make" or kl == "civmodel" or kl == "carmodel") then title = v break end
             end
             local nm, col = title, rainbow or cfg.Color
             if police then col = rainbow or cfg.PoliceColor nm = title .. (e.subName and (" [" .. e.subName .. "]") or " [POLISI]") end
@@ -3801,6 +3818,8 @@ local function frame(dt)
                 local vs = m:GetAttribute("VC_Started")
                 if vs == true then lines[#lines + 1] = {"MESIN HIDUP", CL.green} elseif vs == false then lines[#lines + 1] = {"MESIN MATI", CL.grey} end
                 if m:GetAttribute("VC_Horn") == true then lines[#lines + 1] = {"KLAKSON", CL.orange} end
+                local vcc = m:GetAttribute("CivColor")
+                if type(vcc) == "string" and vcc ~= "" then lines[#lines + 1] = {"WARNA " .. string.upper(vcc), CL.grey} end
             end
             local flat = nm
             if #parts > 0 then flat = nm .. " [" .. table.concat(parts, "|") .. "]" end
@@ -4106,7 +4125,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.4", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.6", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -4162,6 +4181,7 @@ local function loadCfg(silent)
     -- tiap bagian diterapkan sendiri-sendiri: bagian yang rusak/tidak lengkap cukup pakai default, bagian lain tetap dipulihkan
     local function part(dst, src) local ok = pcall(apply, dst, src) if not ok then X.cfgPartial = true end end
     part(G, data.G) part(M, data.M) part(S.Player, data.Player) part(S.NPC, data.NPC) part(S.Car, data.Car) part(HLP, data.H) part(HK, data.K)
+    if M.ProfilePick == "Miami Beach" then M.ProfilePick = "Patrol Sim" end -- Miami Beach = Patrol Sim (game sama)
     part(X.AIM, data.AIM)
     part(X.AK, data.AK)
     part(X.LGS, data.LG) part(X.AP, data.AP)
@@ -5036,14 +5056,18 @@ function X.buildIncidents(T)
                 TextSize = 10, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, r)
         end
         local order = 0
+        local have = {}
         for _, l in ipairs(X.landmarks()) do
+            have[l.n:lower()] = true
             if q == "" or l.n:lower():find(q, 1, true) then
                 order = order + 1
                 mkRow(lmList, order, l.n, nil, function() return X.groundAt(l.x, l.z) end)
             end
         end
+        --// X.PLACES = nama Workspace khusus map Patrol Sim/Miami. Tetap dipakai sebagai
+        --// cadangan kalau landmark live tidak menyebut tempat yang sama (Streaming / beda versi map).
         for _, pl in ipairs(X.PLACES) do
-            if q == "" or pl[1]:lower():find(q, 1, true) then
+            if not have[pl[1]:lower()] and (q == "" or pl[1]:lower():find(q, 1, true)) then
                 order = order + 1
                 mkRow(lmList, order, pl[1], nil, function()
                     local inst = Workspace:FindFirstChild(pl[2], true)
@@ -6122,11 +6146,13 @@ function X.buildUnits(T)
         rowsInfo[#rowsInfo + 1] = {d[2], T:Info(d[1])}
     end
     T:Section("Tempat Penting (dari peta)")
-    for _, s in ipairs(X.PSPOIS) do
+    local pois = X.poiList()
+    for _, s in ipairs(pois) do
         local r = T:Raw(26)
         local lb = T:Lbl(r, s[1], UDim2.new(1, -44, 1, 0), UDim2.fromOffset(6, 0))
         lb.TextSize = 10
-        T:Small(r, "TP", -36, function() task.spawn(function() if X.tpTo(Vector3.new(s[2], s[3], s[4])) then notify("TP: " .. s[1]) end end) end)
+        local pnm, ppos = s[1], Vector3.new(s[2], s[3], s[4])
+        T:Small(r, "TP", -36, function() task.spawn(function() if X.tpTo(ppos) then notify("TP: " .. pnm) end end) end)
     end
     task.spawn(function()
         local n = 0
@@ -6144,8 +6170,505 @@ function X.buildUnits(T)
     end)
 end
 
---// ---- PROFIL: Patrol Sim ----
-PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {99890824883215}, build = function()
+--// ================= MIAMI BEACH (PlaceId 10768372261) =================
+--// Data dari scan database map 2026-12-10 (1,6 juta instance). Framework sama dengan Patrol Sim:
+--// NPC "Townsperson" (AnimationController + Body/Head, tanpa Humanoid), mobil VC_*, BOLO,
+--// Calls, Duty, K9, MapPlusLive.Landmarks. Semua di bawah READ-ONLY: tidak ada remote yang dikirim.
+X.MIAMI_ID = 10768372261
+X.MIAMI_TEAMS = {"Highway Patrol", "Miami Beach Police", "Miami-Dade Sheriff"}
+X.MIAMI_TOOLS = {"BPD022", "BPD045", "BX110", "BX16Mod", "BX9SD", "Baton", "CEW10", "CEW26", "Flare", "Flashlight",
+    "GPSDart", "Glock17", "IDCard", "LE6920", "LL12", "LL40", "MDT", "OCSpray", "ProLaser3", "Radio", "STCTO0211",
+    "SpikeStrip", "Taser", "TrafficKit"}
+X.MIAMI_VEHICLES = {
+    {"Explorer FPIU", 4}, {"Tahoe PPV", 4}, {"Charger PPV", 4}, {"Super Duty", 4}, {"Charger 2018", 4},
+    {"Crown Victoria", 4}, {"Durango Pursuit", 4}, {"Transit Van", 6}, {"Interceptor Sedan", 4},
+    {"Expedition", 4}, {"F-150", 4}, {"Silverado", 4}, {"Tahoe PPV (2015)", 4}, {"Explorer PIU (2016)", 4},
+    {"Caprice PPV", 4}, {"Caprice (1989)", 4}, {"Camaro", 2}, {"SWAT ESU", 4}, {"SWAT Tahoe", 4},
+    {"SWAT Suburban", 4}, {"SWAT BearCat", 8}, {"Bomb Squad Truck", 4}, {"SWAT Explorer", 4},
+    {"Explorer FHP", 4}, {"Charger FHP", 4}, {"Police Motorcycle", 1}, {"Challenger", 2},
+    {"Police E-Bike", 1}, {"Mustang", 2}, {"Corvette", 2}, {"Armored Truck", 8},
+}
+--// Koordinat landmark nyata (x, y, z) dari scan map. Nama sengaja pendek biar muat di kartu.
+X.MIAMI_POIS = {
+    {"Miami Beach PD HQ", 1300, 8, 200}, {"PD Garage / Motor Pool", 1259, 9, 201},
+    {"PD Armory + Lockers", 1299, 6, 158}, {"PD Jail / Booking", 1344, 9, 136},
+    {"PD Mugshot / Fingerprint", 1290, 3, 135}, {"PD Patrol / Roll Call", 1322, 6, 169},
+    {"PD HQ Monument", 1455, 2, 554}, {"Miami-Dade Sheriff HQ", -2117, 6, 3078},
+    {"Sheriff Motor Pool", -1782, 4, 3105}, {"Sheriff Garage / Car Lift", -1830, 3, 3174},
+    {"Sheriff Booking + Jail", -1884, 10, 3200}, {"Sheriff Armory / Lockers", -1828, 6, 3267},
+    {"Sheriff Patrol / Roll Call", -1902, 8, 3296}, {"FHP HQ", -1734, 20, -1791},
+    {"FHP Highway", 2741, 2, -1598}, {"Airport Terminal", -881, 31, 109},
+    {"Airport Control Tower", -541, 108, 215}, {"Airport Police Substation", -240, 36, 256},
+    {"Airport Police Lot", -323, 26, 362}, {"Airport Parking Garage East", -818, 48, 650},
+    {"Airport Parking Garage West", -1128, 48, 650}, {"SkyPalm Airways HQ", -1358, 2, 1205},
+    {"County Line Terminal", -1608, 1, 1662}, {"Hospital", 1536, 69, 3336},
+    {"Fire Station 7", 1105, 1, 3188}, {"ARFF Station", -1700, 32, 97},
+    {"R Fire Station", -2360, 2, 2080}, {"Court", 1682, 1, -224},
+    {"City Hall", 2181, 4, 826}, {"Bank", 951, 15, 3050},
+    {"Biscayne Mall", 1288, 29, 2462}, {"Hotel Marisol", 1833, 115, -225},
+    {"Pier", 779, 7, 2087}, {"Fishing Pier", 2517, 2, -939},
+    {"Marina", 2306, 3, 1830}, {"Police Marine Unit", 2180, 2, 240},
+    {"Police Air Unit", -55, 1, -61}, {"Gas Station", 1003, 11, 1845},
+    {"Mangrove Gas", -1930, 27, 2627}, {"Church", 893, 43, 805},
+    {"Storefronts", 1139, 6, -1405}, {"Dealership Showroom", 1845, 22, -1335},
+    {"Service Shop", 1736, 13, -1335}, {"Restaurant Lot", 2168, 20, -1498},
+    {"Club Pier", 2434, 0, -345}, {"Overlook Plaza", 2381, 1, -1928},
+    {"Magic City Tow", -2776, 2, 3470}, {"Pond Bank", -1600, -1, 3135},
+    {"Flag Plaza", -2040, 3, 3234}, {"Animal Hospital", -2330, 2, 2480},
+}
+--// POI profil Patrol Sim/Miami: pakai katalog Miami terbaru; POI lama yang lokasinya
+--// tidak terwakili (radius 120 stud) tetap ditambahkan supaya tidak ada tempat yang hilang.
+function X.poiList()
+    if currentProfile ~= PROFILES.patrol then return X.PSPOIS end
+    local out = {}
+    for _, p in ipairs(X.MIAMI_POIS) do out[#out + 1] = p end
+    for _, p in ipairs(X.PSPOIS) do
+        local near = false
+        for _, q in ipairs(out) do
+            if math.abs(q[2] - p[2]) < 120 and math.abs(q[4] - p[4]) < 120 then near = true break end
+        end
+        if not near then out[#out + 1] = p end
+    end
+    return out
+end
+X.MIAMI_Q = X.MIAMI_Q or {q = ""}
+
+function X.miamiVec(s)
+    if typeof(s) == "Vector3" then return s end
+    if type(s) ~= "string" then return nil end
+    local a, b, c = s:match("([%-%d%.]+)%s*,%s*([%-%d%.]+)%s*,%s*([%-%d%.]+)")
+    if a then return Vector3.new(tonumber(a) or 0, tonumber(b) or 0, tonumber(c) or 0) end
+end
+
+function X.miamiRS(name)
+    local ok, v = pcall(function() return X.RS and X.RS:FindFirstChild(name) end)
+    return (ok and v) or nil
+end
+
+--// BOLO: ModuleScript "Bolo" punya atribut List = kind|id|nama|plat|alasan|ts;...
+function X.miamiBolo()
+    local out = {}
+    local m = X.miamiRS("Bolo")
+    local s = m and m:GetAttribute("List")
+    if type(s) ~= "string" or s == "" then return out end
+    for part in s:gmatch("[^;]+") do
+        local f = {}
+        for v in (part .. "|"):gmatch("([^|]*)|") do f[#f + 1] = v end
+        if #f >= 5 then
+            out[#out + 1] = {kind = f[1], id = f[2], name = f[3], plate = f[4], reason = f[5], ts = tonumber(f[6]) or 0}
+        end
+    end
+    return out
+end
+
+--// Call aktif: folder "Calls" punya atribut Scene_<id> = "x,y,z" (posisi scene).
+function X.miamiCalls()
+    local out = {}
+    local f = X.miamiRS("Calls")
+    if not f then return out end
+    for k, v in pairs(f:GetAttributes()) do
+        local id = tostring(k):match("^Scene_(.+)$")
+        local p = id and X.miamiVec(v)
+        if p then out[#out + 1] = {id = id, pos = p} end
+    end
+    table.sort(out, function(a, b) return tostring(a.id) < tostring(b.id) end)
+    return out
+end
+
+function X.miamiTeams()
+    local out = {}
+    local ok, ts = pcall(function() return game:GetService("Teams") end)
+    if not ok or not ts then return out end
+    for _, t in ipairs(ts:GetTeams()) do out[#out + 1] = {name = t.Name, players = #t:GetPlayers()} end
+    table.sort(out, function(a, b) return a.players > b.players or (a.players == b.players and a.name < b.name) end)
+    return out
+end
+
+--// Katalog mobil: VehicleSpawner.Previews (atribut DisplayName/Seats/Order dari game).
+function X.miamiCars()
+    local out = {}
+    local s = X.miamiRS("VehicleSpawner")
+    local f = s and s:FindFirstChild("Previews")
+    if not f then return out end
+    for _, m in ipairs(f:GetChildren()) do
+        local dn = m:GetAttribute("DisplayName")
+        if dn then
+            out[#out + 1] = {name = tostring(dn), model = m.Name, seats = tonumber(m:GetAttribute("Seats")) or 0,
+                order = tonumber(m:GetAttribute("Order")) or 999}
+        end
+    end
+    table.sort(out, function(a, b) return a.order < b.order or (a.order == b.order and a.name < b.name) end)
+    return out
+end
+
+--// FootChase: tiap Configuration di FootChase.Live punya Route (JSON) berisi titik awal lari.
+--// Nama pursuit dicek murah tiap 2 dtk; Route (JSON gede) baru di-parse kalau daftar pursuit berubah.
+function X.miamiPursuitNames()
+    local out = {}
+    local f = X.miamiRS("FootChase")
+    f = f and f:FindFirstChild("Live")
+    if f then for _, c in ipairs(f:GetChildren()) do out[#out + 1] = c.Name end end
+    table.sort(out)
+    return table.concat(out, ",")
+end
+function X.miamiPursuitPos(c, first)
+    if not c or not c.Parent then return nil end
+    local raw = c:GetAttribute("Route")
+    if type(raw) ~= "string" or raw == "" then return nil end
+    local ok, d = pcall(function() return X.HttpService:JSONDecode(raw) end)
+    if not ok or type(d) ~= "table" or type(d.s) ~= "table" then return nil end
+    local seg = first and d.s[1] or d.s[#d.s]
+    local p = type(seg) == "table" and seg.p
+    if type(p) ~= "table" or #p < 3 then return nil end
+    --// p = deret x,y,z. Titik pertama = awal lari, titik terakhir = posisi terbaru.
+    local i = first and 1 or (#p - 2)
+    return Vector3.new(tonumber(p[i]) or 0, tonumber(p[i + 1]) or 0, tonumber(p[i + 2]) or 0)
+end
+function X.miamiPursuitBoth(c)
+    local raw = c and c.Parent and c:GetAttribute("Route")
+    if type(raw) ~= "string" or raw == "" then return nil, nil end
+    local ok, d = pcall(function() return X.HttpService:JSONDecode(raw) end)
+    if not ok or type(d) ~= "table" or type(d.s) ~= "table" then return nil, nil end
+    local function at(seg, takeFirst)
+        local p = type(seg) == "table" and seg.p
+        if type(p) ~= "table" or #p < 3 then return nil end
+        local i = takeFirst and 1 or (#p - 2)
+        return Vector3.new(tonumber(p[i]) or 0, tonumber(p[i + 1]) or 0, tonumber(p[i + 2]) or 0)
+    end
+    return at(d.s[1], true), at(d.s[#d.s], false)
+end
+function X.miamiPursuits()
+    local out = {}
+    local f = X.miamiRS("FootChase")
+    f = f and f:FindFirstChild("Live")
+    if not f then return out end
+    for _, c in ipairs(f:GetChildren()) do
+        local pos, last = X.miamiPursuitBoth(c)
+        out[#out + 1] = {id = c.Name, pos = pos, last = last, ref = c,
+            armed = c:GetAttribute("Armed"), knife = c:GetAttribute("Knife"),
+            shoot = c:GetAttribute("Shoot"), ditch = c:GetAttribute("Ditch")}
+    end
+    return out
+end
+
+--// Booking / warrant: tiap Configuration di folder "Bookings" punya atribut Entries (JSON).
+--// Berat (ratusan entri), jadi hanya dipanggil lewat tombol, bukan tiap frame.
+function X.miamiBookings()
+    local out = {}
+    local f = X.miamiRS("Bookings")
+    if not f then return out end
+    local n = 0
+    for _, c in ipairs(f:GetChildren()) do
+        n = n + 1
+        if n % 50 == 0 then task.wait() end -- ratusan config: kasih napas biar tidak freeze
+        local raw = c:GetAttribute("Entries")
+        if type(raw) == "string" and raw ~= "" then
+            local ok, arr = pcall(function() return X.HttpService:JSONDecode(raw) end)
+            if ok and type(arr) == "table" then
+                for _, e in ipairs(arr) do
+                    if type(e) == "table" and type(e.charges) == "table" and #e.charges > 0 then
+                        out[#out + 1] = {id = c.Name, station = tostring(e.station or "-"), by = tostring(e.by or "-"),
+                            charges = e.charges, at = tonumber(e.at) or 0}
+                    end
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.at > b.at end)
+    return out
+end
+
+--// Scene hidup: ReplicatedStorage.Duty.State.<id> = Configuration dengan atribut
+--// Kind / State / PX / PY / PZ. Ambil cuma state yang "lagi kejadian", bukan parked/booked.
+--// Posisi dibaca ulang saat tombol TP diklik (bukan disimpan), jadi tetap akurat walau NPC jalan.
+X.MIAMI_SCENE_STATE = {fleeing = true, flee = true, cuffed = true, dead = true, tased = true,
+    dazzled = true, handsUp = true, resisting = true, tackled = true}
+function X.miamiScenePos(c)
+    if not c or not c.Parent then return nil end
+    local x, y, z = tonumber(c:GetAttribute("PX")), tonumber(c:GetAttribute("PY")), tonumber(c:GetAttribute("PZ"))
+    if x and z then return Vector3.new(x, y or 3, z) end
+end
+function X.miamiScenes()
+    local out = {}
+    local d = X.miamiRS("Duty")
+    local f = d and d:FindFirstChild("State")
+    if not f then return out end
+    local me = myRoot()
+    for _, c in ipairs(f:GetChildren()) do
+        local st = c:GetAttribute("State")
+        if type(st) == "string" and X.MIAMI_SCENE_STATE[st] then
+            local pos = X.miamiScenePos(c)
+            out[#out + 1] = {id = c.Name, state = st, kind = tostring(c:GetAttribute("Kind") or "ped"),
+                role = c:GetAttribute("Role"), pos = pos, ref = c,
+                d = (pos and me) and (pos - me.Position).Magnitude or 1e9}
+        end
+    end
+    table.sort(out, function(a, b) return a.d < b.d end)
+    return out
+end
+
+--// Panel Teleport Miami: daftar landmark nyata + pencarian + TP terdekat.
+function X.buildMiamiPlaces(T)
+    local token = modToken
+    T:Section("Tempat Penting Kota (Miami Beach / Patrol Sim)")
+    T:Note("Koordinat dari scan map Patrol Sim / Miami Beach (PlaceId 10768372261 & 99890824883215). TP memakai raycast tanah + streaming, jadi aman walau map besar.", 44)
+    local list
+    local shown = 0
+    local rebuild
+    T:Input("Cari tempat", X.MIAMI_Q, "q", function() if rebuild then rebuild() end end)
+    list = T:List()
+    rebuild = function()
+        if token ~= modToken then return end
+        for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        shown = 0
+        local q = tostring(X.MIAMI_Q.q or ""):lower()
+        for _, p in ipairs(X.poiList()) do
+            if q == "" or p[1]:lower():find(q, 1, true) then
+                shown = shown + 1
+                local r = make("Frame", {Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = shown}, list)
+                local lb = T:Lbl(r, p[1], UDim2.new(1, -46, 1, 0), UDim2.fromOffset(6, 0))
+                lb.TextSize = 10
+                local pname, ppos = p[1], Vector3.new(p[2], p[3], p[4])
+                T:Small(r, "TP", -38, function()
+                    task.spawn(function()
+                        if X.tpTo(ppos) then notify("TP: " .. pname) end
+                    end)
+                end)
+            end
+        end
+        if shown == 0 then
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1}, list)
+            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "(tidak ada tempat cocok)",
+                Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, r)
+        end
+    end
+    rebuild()
+    T:Button("TP KE TEMPAT TERDEKAT", function()
+        task.spawn(function()
+            local r0 = myRoot()
+            if not r0 then return end
+            local best, bd
+            for _, p in ipairs(X.poiList()) do
+                local d = (Vector3.new(p[2], p[3], p[4]) - r0.Position).Magnitude
+                if not bd or d < bd then best, bd = p, d end
+            end
+            if best and X.tpTo(Vector3.new(best[2], best[3], best[4])) then notify("TP: " .. best[1]) end
+        end)
+    end)
+end
+
+--// Panel Intel Miami: BOLO, call aktif, team online, katalog mobil, tool, booking.
+function X.buildMiamiIntel(T)
+    local token = modToken
+    T:Section("Intel Kota (live, read-only)")
+    T:Note("Dibaca langsung dari ReplicatedStorage: Bolo, Calls.Scene_*, Teams, VehicleSpawner, Tools, Bookings. Tidak ada remote yang dikirim.", 46)
+    T:Section("BOLO")
+    local boloInfo = T:Info("BOLO")
+    local boloList = T:List()
+    local boloSig = ""
+    local function rebuildBolo()
+        if token ~= modToken then return end
+        local arr = X.miamiBolo()
+        local sig = {}
+        for _, e in ipairs(arr) do sig[#sig + 1] = e.kind .. "|" .. e.id .. "|" .. e.plate end
+        local s = table.concat(sig, ";")
+        boloInfo.Text = (#arr == 0) and "Tidak ada BOLO aktif" or (#arr .. " entri BOLO aktif")
+        if s == boloSig then return end
+        boloSig = s
+        for _, c in ipairs(boloList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        for i, e in ipairs(arr) do
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = i}, boloList)
+            local kind = (e.kind == "vehicle") and "MOBIL" or "ORANG"
+            local lb = T:Lbl(r, kind .. "  " .. e.name .. "\n" .. e.plate .. "  |  " .. e.reason, UDim2.new(1, -6, 1, 0), UDim2.fromOffset(6, 0))
+            lb.TextSize = 9
+        end
+    end
+    T:Section("Call Aktif")
+    local callInfo = T:Info("Call")
+    local callList = T:List()
+    local callSig = ""
+    local function rebuildCalls()
+        if token ~= modToken then return end
+        local arr = X.miamiCalls()
+        callInfo.Text = (#arr == 0) and "Tidak ada call aktif" or (#arr .. " call aktif")
+        local sig = {}
+        for _, e in ipairs(arr) do sig[#sig + 1] = tostring(e.id) end
+        local s = table.concat(sig, ",")
+        if s == callSig then return end
+        callSig = s
+        for _, c in ipairs(callList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        for i, e in ipairs(arr) do
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = i}, callList)
+            local eid, epos = tostring(e.id), e.pos
+            local lb = T:Lbl(r, "Call #" .. eid .. "   (" .. math.floor(epos.X) .. ", " .. math.floor(epos.Z) .. ")",
+                UDim2.new(1, -44, 1, 0), UDim2.fromOffset(6, 0))
+            lb.TextSize = 10
+            T:Small(r, "TP", -36, function() task.spawn(function() if X.tpTo(epos) then notify("TP: Call #" .. eid) end end) end)
+        end
+    end
+    T:Section("Scene Hidup (Duty.State)")
+    local sceneInfo = T:Info("Scene")
+    T:Button("TP KE SCENE TERDEKAT", function()
+        task.spawn(function()
+            local arr = X.miamiScenes()
+            local e = arr[1]
+            local p = e and X.miamiScenePos(e.ref)
+            if p and X.tpTo(p) then notify("TP: scene " .. tostring(e.state)) else notify("Tidak ada scene aktif") end
+        end)
+    end)
+    local sceneList = T:List()
+    local sceneSig = ""
+    local function rebuildScenes()
+        if token ~= modToken then return end
+        local arr = X.miamiScenes()
+        sceneInfo.Text = (#arr == 0) and "Tidak ada scene aktif (semua parked)" or (#arr .. " scene aktif, terdekat " .. math.floor(arr[1].d) .. " m")
+        local sig = {}
+        for _, e in ipairs(arr) do sig[#sig + 1] = e.id .. ":" .. e.state end
+        local s = table.concat(sig, ";")
+        if s == sceneSig then return end
+        sceneSig = s
+        for _, c in ipairs(sceneList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        for i, e in ipairs(arr) do
+            if i > 20 then break end
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = i}, sceneList)
+            local col = C.Accent
+            if e.state == "dead" then col = Color3.fromRGB(255, 80, 80)
+            elseif e.state == "cuffed" or e.state == "booked" then col = Color3.fromRGB(80, 210, 130)
+            elseif e.state == "fleeing" or e.state == "flee" then col = Color3.fromRGB(255, 190, 60) end
+            make("Frame", {Size = UDim2.fromOffset(2, 28), BackgroundColor3 = col, BorderSizePixel = 0}, r)
+            local tag = e.role and (" " .. tostring(e.role)) or ""
+            local lb = T:Lbl(r, string.upper(e.state) .. "  ·  " .. e.kind .. tag .. "  ·  " .. math.floor(e.d) .. " m",
+                UDim2.new(1, -44, 1, 0), UDim2.fromOffset(8, 0))
+            lb.TextSize = 10
+            local ref = e.ref
+            T:Small(r, "TP", -36, function()
+                task.spawn(function()
+                    local p = X.miamiScenePos(ref)
+                    if p and X.tpTo(p) then notify("TP: scene " .. tostring(ref.Name)) else notify("Scene sudah selesai") end
+                end)
+            end)
+        end
+    end
+    T:Section("Unit Online per Team")
+    T:Note("Team game: " .. table.concat(X.MIAMI_TEAMS, ", "), 24)
+    local teamInfo = T:Info("Team")
+    T:Section("Katalog Kendaraan")
+    local carInfo = T:Info("Kendaraan")
+    local carList = T:List()
+    local carsBuilt = false
+    T:Section("Tool / Senjata")
+    T:Note(table.concat(X.MIAMI_TOOLS, ", "), 64)
+    T:Section("Pursuit Kaki (FootChase)")
+    local pursInfo = T:Info("Pursuit")
+    local pursList = T:List()
+    local pursSig = ""
+    local lastPursNames = nil
+    local function rebuildPursuits()
+        if token ~= modToken then return end
+        local arr = X.miamiPursuits()
+        local sig = {}
+        for _, e in ipairs(arr) do sig[#sig + 1] = tostring(e.id) end
+        local s = table.concat(sig, ";")
+        pursInfo.Text = (#arr == 0) and "Tidak ada pursuit kaki aktif" or (#arr .. " pursuit kaki aktif (titik awal lari)")
+        if s == pursSig then return end
+        pursSig = s
+        for _, c in ipairs(pursList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        for i, e in ipairs(arr) do
+            local r = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = i}, pursList)
+            local tags = {}
+            if e.armed then tags[#tags + 1] = "ARMED" end
+            if e.knife then tags[#tags + 1] = "KNIFE" end
+            if e.shoot then tags[#tags + 1] = "SHOOT" end
+            if e.ditch then tags[#tags + 1] = "DITCH" end
+            local eid, ref = tostring(e.id), e.ref
+            local lb = T:Lbl(r, "#" .. eid .. (#tags > 0 and ("  " .. table.concat(tags, " ")) or ""), UDim2.new(1, -104, 1, 0), UDim2.fromOffset(6, 0))
+            lb.TextSize = 10
+            T:Small(r, "TP", -36, function()
+                task.spawn(function()
+                    local p = X.miamiPursuitPos(ref, false) or e.pos
+                    if p and X.tpTo(p) then notify("TP: Pursuit #" .. eid .. " (posisi terbaru)") end
+                end)
+            end)
+            T:Small(r, "AWAL", -70, function()
+                task.spawn(function()
+                    local p = X.miamiPursuitPos(ref, true) or e.pos
+                    if p and X.tpTo(p) then notify("TP: Pursuit #" .. eid .. " (awal lari)") end
+                end)
+            end)
+        end
+    end
+    T:Button("SCAN ULANG PURSUIT", function() task.spawn(rebuildPursuits) end)
+    T:Section("Booking / Warrant")
+    local bookInfo = T:Info("Booking")
+    local bookList = T:List()
+    T:Button("SCAN BOOKING (bisa berat)", function()
+        task.spawn(function()
+            local arr = X.miamiBookings()
+            bookInfo.Text = #arr .. " entri dengan tuduhan"
+            for _, c in ipairs(bookList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+            for i, e in ipairs(arr) do
+                if i > 12 then break end
+                local r = make("Frame", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = i}, bookList)
+                local ch = {}
+                for _, x in ipairs(e.charges) do ch[#ch + 1] = tostring(x) end
+                local lb = T:Lbl(r, e.station .. "  |  " .. e.by .. "\n" .. table.concat(ch, ", "), UDim2.new(1, -6, 1, 0), UDim2.fromOffset(6, 0))
+                lb.TextSize = 9
+            end
+        end)
+    end)
+    local function refreshInfo()
+        local tm = X.miamiTeams()
+        local parts = {}
+        for _, t in ipairs(tm) do parts[#parts + 1] = t.name .. ": " .. t.players end
+        teamInfo.Text = (#tm == 0) and "Teams tidak terbaca" or table.concat(parts, "   |   ")
+        local cars = X.miamiCars()
+        if #cars == 0 then
+            --// fallback kalau Previews belum ke-stream: pakai katalog hasil scan map
+            for i, v in ipairs(X.MIAMI_VEHICLES) do cars[#cars + 1] = {name = v[1], seats = v[2], order = i} end
+        end
+        carInfo.Text = #cars .. " kendaraan terdaftar"
+        if not carsBuilt and #cars > 0 then
+            carsBuilt = true
+            local names = {}
+            for i, c in ipairs(cars) do
+                if i > 8 then break end
+                names[#names + 1] = c.name .. (c.seats and c.seats > 0 and (" (" .. c.seats .. " kursi)") or "")
+            end
+            if #names > 0 then
+                local r = make("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = 1}, carList)
+                make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+                    Text = table.concat(names, "  |  ") .. " ...", Font = Enum.Font.Gotham, TextSize = 9,
+                    TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left}, r)
+            end
+        end
+    end
+    refreshInfo()
+    rebuildBolo()
+    rebuildCalls()
+    rebuildScenes()
+    lastPursNames = X.miamiPursuitNames()
+    rebuildPursuits()
+    task.spawn(function()
+        local n = 0
+        while token == modToken and running do
+            task.wait(2)
+            n = n + 1
+            pcall(rebuildBolo)
+            pcall(rebuildCalls)
+            pcall(rebuildScenes)
+            --// parse Route cuma kalau daftar pursuit berubah (JSON-nya gede)
+            local pn = X.miamiPursuitNames()
+            if pn ~= lastPursNames then lastPursNames = pn pcall(rebuildPursuits) end
+            if n % 3 == 0 then pcall(refreshInfo) end
+        end
+    end)
+end
+
+--// ---- PROFIL: Patrol Sim / Miami Beach ----
+--// Miami Beach = game yang sama dengan Patrol Sim (universe 10768372261 / place 99890824883215),
+--// jadi cukup SATU profil. Semua panel Miami (BOLO, Call, Duty.State, FootChase, Booking,
+--// landmark kota, POI) dipakai di Patrol Sim; fitur v10.4 tidak ada yang dibuang.
+PROFILES.patrol = {name = "Patrol Sim", match = {"patrol", "miami"}, ids = {99890824883215, 10768372261}, build = function()
     X.STRICT = true
     for m, e in pairs(Ents) do removeEnt(m) end -- buang entity hasil deteksi profil lain, scan ulang pakai aturan persis
     if not X.cfgLoaded then G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = true S.Car.Enabled = true end
@@ -6199,13 +6722,17 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     tc:Colors("Polisi", S.Car, "PoliceColor")
     tc:Button("DUMP MOBIL TERDEKAT (copy)", X.dumpCar)
     tc:Button("LOG TRAFFIC STOP / PURSUIT (copy)", X.dumpStop)
-    tc:Note("Status mobil (CURIAN / EXPIRED / SUSPEND / WARRANT / TANPA ASURANSI) dibaca dari atribut mobil + event Traffic.StopLive/StopEvent/Pursuit.", 60)
+    tc:Note("Status mobil (CURIAN / EXPIRED / SUSPEND / WARRANT / TANPA ASURANSI) dibaca dari atribut mobil + event Traffic.StopLive/StopEvent/Pursuit. Plat ada di atribut 'Plate', nama model di 'CivModel', warna di 'CivColor'. BOLO dibaca langsung dari ReplicatedStorage.Bolo.", 72)
     X.hookRemotes()
     local tp = Win.AddTab("Patrol", "loc", 2, "game")
     tp:Cat("Kejadian")
     X.buildIncidents(tp)
     tp:Cat("Teleport")
     buildTeleport(tp)
+    tp:Cat("Tempat Penting")
+    X.buildMiamiPlaces(tp)
+    tp:Cat("Intel")
+    X.buildMiamiIntel(tp)
     tp:Cat("Helper")
     buildHelper()
     tp:Cat("Unit & Info")
@@ -6215,6 +6742,9 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol"}, ids = {9989082488321
     X.buildPlayerList(tp, true)
     task.spawn(function() if X.waitReady(1) then scan() end end)
 end}
+
+--// Alias: config lama yang masih menyimpan pilihan "Miami Beach" tetap masuk ke profil yang sama.
+PROFILES.miami = PROFILES.patrol
 
 --// ---- PROFIL: Universal ----
 PROFILES.universal = {name = "Universal", match = {}, ids = {}, build = function()
@@ -7141,7 +7671,7 @@ end)
 
 --// ---- deteksi game ----
 local function detectProfile(forceAuto)
-    if not forceAuto and M.ProfilePick == "Patrol Sim" then return PROFILES.patrol elseif not forceAuto and M.ProfilePick == "Lifeguard" then return PROFILES.lifeguard elseif not forceAuto and M.ProfilePick == "Universal" then return PROFILES.universal end
+    if not forceAuto and M.ProfilePick == "Patrol Sim" then return PROFILES.patrol elseif not forceAuto and M.ProfilePick == "Miami Beach" then return PROFILES.miami elseif not forceAuto and M.ProfilePick == "Lifeguard" then return PROFILES.lifeguard elseif not forceAuto and M.ProfilePick == "Universal" then return PROFILES.universal end
     local t0 = os.clock()
     while not GI.Ready and os.clock() - t0 < 4 do task.wait(0.1) end
     local name = (GI.Name .. " " .. game.Name):lower()
@@ -7368,7 +7898,7 @@ function X.homeCard(T)
         tSrv.Text = "Server: " .. pl .. "/" .. mx .. " pemain  |  Ping " .. getPing()
         local pn = tonumber((getPing():match("%d+"))) or 0
         tNote.Text = "Koneksi: " .. (pn == 0 and "-" or (pn < 150 and "Stabil" or (pn < 300 and "Sedang" or "Lambat"))) .. "  |  " .. (currentProfile and currentProfile.name or "-")
-        tDx.Text = "DRAXX v10.4  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
+        tDx.Text = "DRAXX v10.6  |  " .. (X.lastNote and ("Info: " .. X.lastNote:sub(1, 42)) or "Sistem siap")
         tAct.Text = X.activeCount() .. " fitur aktif"
     end
     pcall(upd)
@@ -7668,6 +8198,7 @@ do
         elseif v == "Lifeguard" then loadProfile(PROFILES.lifeguard)
         else loadProfile(PROFILES.universal) end
     end)
+    pSet:Note("Miami Beach = Patrol Sim (game yang sama), jadi tidak ada profil terpisah. Semua panel Miami ada di profil Patrol Sim.", 30)
     pSet:Cat("ESP Global")
     pSet:Section("ESP Global")
     pSet:Toggle("Master Switch", G, "Enabled")
@@ -7866,7 +8397,7 @@ end)
 task.spawn(function()
     if not X.waitReady(6) then return end
     while running do
-        if HLP.Bolo and currentProfile == PROFILES.patrol then pcall(updateBolo) end
+        if HLP.Bolo and (currentProfile == PROFILES.patrol or currentProfile == PROFILES.miami) then pcall(updateBolo) end
         task.wait(4)
     end
 end)
@@ -7904,7 +8435,7 @@ function X.teleSend(event)
         place_id = game.PlaceId,
         job_id = game.JobId,
         profile = X.profileName or "-",
-        version = "10.4",
+        version = "10.6",
         team = LP.Team and LP.Team.Name or "",
         fps = math.floor(X.fps or 0),
         ping = ping,
@@ -8037,7 +8568,7 @@ task.spawn(function()
     task.wait(0.25)
     X.loadDone()
     if X.prevErr then notify("Ada log error sesi sebelumnya: Setelan > SALIN LOG SESI SEBELUMNYA") end
-    notify("DRAXX v10.4 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    notify("DRAXX v10.6 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
