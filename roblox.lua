@@ -472,7 +472,7 @@ local function notify(text)
     if #kids > 5 then kids[1]:Destroy() end
 end
 local function copy(t)
-    if setclipboard then setclipboard(t) notify("Berhasil dicopy") else notify("Clipboard tidak support") end
+    if setclipboard then setclipboard(t) notify("Berhasil disalin") else notify("Clipboard tidak didukung") end
 end
 
 --// DRAG DISPATCHER (satu handler global, anti numpuk)
@@ -628,7 +628,7 @@ do
         if M.Island == false and M.FloatBtn == false then -- semua floating OFF: kasih jalan buka lagi
             M.FloatBtn = true
             pcall(function() if X.floatSet then X.floatSet(true) end end)
-            notify("Menu ditutup. Tombol floating dinyalakan supaya menu bisa dibuka lagi (bisa dimatikan di Setelan)")
+            notify("Menu ditutup. Tombol pintas diaktifkan agar menu dapat dibuka kembali (bisa dimatikan di Setelan)")
         end
     end)
     titleBtn("□", -66, function()
@@ -637,7 +637,7 @@ do
         if X.maxed then W, H = math.clamp(vp.X * 0.97, 420, 920), math.clamp(vp.Y * 0.94, 280, 660) else W, H = calcSize() end
         userSized = true layout(true)
     end)
-    titleBtn("?", -96, function() notify("Smart Floating: tap untuk buka panel pintasan, geser untuk pindah. Dashboard dibuka/ditutup dari pintasan Open Dashboard") end)
+    titleBtn("?", -96, function() notify("Smart Floating: ketuk untuk membuka panel pintas, seret untuk memindahkan posisi. Dashboard dibuka/ditutup melalui tombol Open Dashboard") end)
 
     ---------------------------------------------------------------- banner game (persisten di semua tab, gaya hero card)
     do
@@ -872,7 +872,7 @@ do
             local e = crow[k].e
             if e then task.spawn(function()
                 local p, ex = X.incPos(e)
-                if p and X.tpTo(p, ex) then notify("TP: " .. X.cut(e.label, 26)) else notify("Posisi belum ke-load") end
+                if p and X.tpTo(p, ex) then notify("TP: " .. X.cut(e.label, 26)) else notify("Posisi belum dimuat") end
             end) end
         end)
         crow[k] = {lb = lb, tb = tb, bg = rowBg}
@@ -3122,7 +3122,7 @@ function X.nearestCar()
 end
 function X.dumpCar()
     local m, d = X.nearestCar()
-    if not m then notify("Gak ada mobil ke-track") return end
+    if not m then notify("Tidak ada kendaraan yang terdeteksi") return end
     local out = {"MOBIL: " .. m:GetFullName() .. " (" .. math.floor(d) .. "m) plat=" .. tostring(select(1, X.plateOf(m)))}
     local n = 0
     local function dumpObj(o, rel)
@@ -4355,7 +4355,7 @@ function X.cfgData()
     return U
 end
 local function saveCfg(silent)
-    if not writefile then if silent ~= true then notify("writefile tidak support") end return end
+    if not writefile then if silent ~= true then notify("Penyimpanan file tidak didukung") end return end
     local okD, d = pcall(X.cfgData)
     if not okD then if silent ~= true then notify("Gagal susun config: " .. tostring(d):sub(1, 60)) end return end
     local okE, json = pcall(function() return X.HttpService:JSONEncode(d) end)
@@ -5006,9 +5006,9 @@ function X.tpBackup()
 end
 function X.tpNearestIncident()
     local e = X.nearestInc()
-    if not e then notify("Belum ada kejadian terdeteksi (otomatis, tunggu call masuk)") return end
+    if not e then notify("Belum ada insiden terdeteksi (otomatis, menunggu panggilan masuk)") return end
     local p, ex = X.incPos(e)
-    if p and X.tpTo(p, ex) then notify("TP kejadian: " .. X.cut(e.label, 28)) else notify("Posisi kejadian belum ke-load") end
+    if p and X.tpTo(p, ex) then notify("TP kejadian: " .. X.cut(e.label, 28)) else notify("Posisi insiden belum dimuat") end
 end
 
 --// kumpulkan semua sumber -> X.Inc.list
@@ -5378,7 +5378,7 @@ function X.buildIncidents(T)
         T:Small(r, "TP", -36, function()
             task.spawn(function()
                 local pos, ex = getPos()
-                if pos and X.tpTo(pos, ex) then notify("TP: " .. X.cut(label, 28)) else notify("Lokasi belum ketemu / belum ke-load") end
+                if pos and X.tpTo(pos, ex) then notify("TP: " .. X.cut(label, 28)) else notify("Lokasi belum ditemukan atau belum dimuat") end
             end)
         end)
         if e then live[#live + 1] = {lb = lb, e = e, base = label} end
@@ -5399,7 +5399,7 @@ function X.buildIncidents(T)
         end
         if shown == 0 then
             local r = make("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1}, list)
-            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "(belum ada kejadian - menunggu call masuk)", Font = Enum.Font.Gotham,
+            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "(belum ada insiden - menunggu panggilan masuk)", Font = Enum.Font.Gotham,
                 TextSize = 10, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, r)
         end
         local order = 0
@@ -5860,7 +5860,7 @@ function X.grabToggle()
     local part = res.Instance
     if part.Size.Magnitude > 160 and not part.Parent:IsA("Model") then notify("Objek terlalu besar") return end
     local obj = X.grabTarget(part)
-    if not obj then notify("Tidak bisa ambil pemain") return end
+    if not obj then notify("Tidak dapat mengambil pemain") return end
     local anch, n = {}, 0
     local list = obj:IsA("Model") and obj:GetDescendants() or {obj}
     for _, d in ipairs(list) do
@@ -5944,7 +5944,7 @@ end
 function X.objSelect(part)
     if not part or part:IsA("Terrain") then return end
     local obj = X.grabTarget(part)
-    if not obj then notify("Tidak bisa pilih pemain") return end
+    if not obj then notify("Tidak dapat memilih pemain") return end
     if obj:IsA("BasePart") and obj.Size.Magnitude > 120 then return end
     local o = X.OBJ
     if o.sel == obj then return end
@@ -6140,7 +6140,7 @@ function X.buildActions(T)
     T:Section("Mode Karakter")
     T:Toggle("God Mode (darah penuh terus)", A, "God", function(on) notify(on and "God Mode ON (client-side)" or "God Mode OFF") end)
     T:Toggle("Tembus Dinding (karakter + mobil)", A, "Wall", function(on) notify(on and "Tembus dinding ON" or "Tembus dinding OFF") end)
-    T:Note("God Mode cuma efektif kalau damage dihitung di sisi client; kalau server yang menghitung, darah tetap bisa turun. Tembus Dinding menahan kamu supaya tidak jatuh menembus lantai.", 64)
+    T:Note("God Mode hanya efektif jika damage dihitung di sisi client; jika dihitung server, HP tetap dapat berkurang. Tembus Dinding mencegah karakter jatuh menembus lantai.", 64)
     T:Section("Auto Taser")
     T:Toggle("Auto tembak saat crosshair di NPC", A, "Taser", function(on) notify(on and "Auto taser ON" or "Auto taser OFF") end)
     T:Toggle("Hanya kalau pegang taser", A, "TaserOnly")
@@ -6177,7 +6177,7 @@ function X.buildActions(T)
     T:Button("PILIH OBJEK DI CROSSHAIR / TUTUP", X.grabToggle, "primary")
     T:Slider("Jarak objek dari kamera", A, "GrabDist", 5, 100, 1)
     T:Button("KEMBALIKAN KE TEMPAT ASAL", X.grabRestore)
-    T:Note("Nyalakan Mode pilih, lalu tap atau sentuh objek. Muncul popup MOVE / COPY / PUTAR / BALIK. Cuma objek unanchored yang gerakannya terlihat orang lain; anchored dan COPY cuma terlihat di layarmu.", 70)
+    T:Note("Aktifkan Mode Pilih, lalu ketuk objek. Popup PINDAH / SALIN / PUTAR / BALIK akan muncul. Hanya objek unanchored yang perubahannya terlihat pemain lain; objek anchored dan salinan hanya terlihat di layar Anda.", 70)
     T:Section("Spectator (karakter tetap)")
     T:Button("SPEC KEJADIAN TERDEKAT", X.specNearestInc, "primary")
     T:Button("SPEC UNIT POLISI TERDEKAT", X.specNearestUnit)
@@ -6185,7 +6185,7 @@ function X.buildActions(T)
     T:Button("SPEC MOBIL TERDEKAT", function() X.specNearestEnt("Car") end)
     T:Button("STOP SPECTATE", X.specStop)
     T:Slider("Jarak kamera", A, "SpecDist", 4, 80, 1)
-    T:Note("Kamera pindah ke target tanpa memindahkan karakter kamu. Geser layar (HP) / tahan klik kanan + geser (PC) untuk memutar. Area target otomatis di-load.", 56)
+    T:Note("Kamera berpindah ke target tanpa memindahkan karakter Anda. Geser layar (HP) atau tahan klik kanan + geser (PC) untuk memutar kamera. Area target dimuat otomatis.", 56)
 end
 --// Auto Aim ke target yg lagi dikejar: mobil dgn pursuit aktif, NPC yg lari (kabur) / panik / lawan
 X.AIM = {On = false, Range = 250, Smooth = 0.4, Part = "Head", Hold = false, Mode = "Pursuit/BOLO", FOV = 180, ShowFOV = true}
@@ -6310,7 +6310,7 @@ function X.aimStart()
 end
 function X.buildAim(T)
     T:Section("Auto Aim - Target Dikejar")
-    T:Toggle("Auto Aim ke NPC/mobil yg dikejar", X.AIM, "On", function(on) if on then X.aimStart() end end)
+    T:Toggle("Auto Aim ke NPC/kendaraan target", X.AIM, "On", function(on) if on then X.aimStart() end end)
     T:Toggle("Hanya saat tahan klik kanan (PC)", X.AIM, "Hold")
     T:Segment("Target", X.AIM, "Mode", {"Pursuit/BOLO", "Semua"})
     T:Segment("Bagian", X.AIM, "Part", {"Head", "Body", "Kaki"})
@@ -6477,7 +6477,7 @@ local function buildHelper()
     local iB = T:Info("Baris BOLO terbaca")
     T:Button("COPY TEKS BOLO", function() copy(boloBlob ~= "" and boloBlob or "(kosong)") end)
     T:Button("DUMP DAFTAR PLAYERGUI (copy)", X.dumpGui)
-    T:Note("Status NPC dibaca dari animasi (CuffedIdle, HandsUp, ShotTorso dll), plat mobil dari SurfaceGui Plate. BOLO cuma dibaca dari panel yg namanya mengandung bolo & sedang terlihat; hanya PLAT NOMOR yg dicocokkan. Kalau 0 baris: buka tab BOLO di MDT, lalu DUMP DAFTAR PLAYERGUI dan kirim hasilnya.", 70)
+    T:Note("Status NPC dibaca dari animasi (CuffedIdle, HandsUp, ShotTorso, dll.), sedangkan pelat kendaraan dari SurfaceGui Plate. BOLO hanya dibaca dari panel bernama BOLO yang sedang terlihat dan dicocokkan berdasarkan nomor pelat. Jika 0 baris: buka tab BOLO di MDT, lalu tekan DUMP DAFTAR PLAYERGUI.", 70)
     task.spawn(function()
         while running and token == modToken do
             iB.Text = tostring(boloCount)
@@ -6505,7 +6505,7 @@ end
 function X.buildUnits(T)
     local token = modToken
     T:Section("Unit Online (dari atribut pemain)")
-    T:Note("Daftar semua pemain yang lagi dinas: agency, status, unit, jalan, dan siapa yang minta backup. TP pakai posisi karakter, atau atribut MapPos kalau orangnya jauh / belum ke-load.", 52)
+    T:Note("Daftar seluruh pemain yang sedang bertugas: instansi, status, unit, lokasi jalan, dan permintaan backup. Teleportasi memakai posisi karakter atau atribut MapPos jika lokasi jauh / belum dimuat.", 52)
     local list = T:List()
     local function rebuild()
         if token ~= modToken then return end
@@ -6537,7 +6537,7 @@ function X.buildUnits(T)
         end
         if #arr == 0 then
             local r = make("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1}, list)
-            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "(belum ada unit lain yang dinas)", Font = Enum.Font.Gotham, TextSize = 10,
+            make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "(belum ada unit lain yang bertugas)", Font = Enum.Font.Gotham, TextSize = 10,
                 TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left}, r)
         end
     end
@@ -6579,10 +6579,10 @@ function X.buildFhpSwat(T)
     local token = modToken
     T:Section("FHP • Speed Radar (ESP mobil)")
     local iLim, iStreet, iMode = T:Info("Batas sekarang"), T:Info("Jalan"), T:Info("Status dinas")
-    T:Toggle("Tandai mobil ngebut", S.Car, "FHPOver")
-    T:Toggle("Tampilkan batas di kartu mobil", S.Car, "FHPShowLimit")
+    T:Toggle("Tandai kendaraan ngebut", S.Car, "FHPOver")
+    T:Toggle("Tampilkan batas kecepatan di kartu", S.Car, "FHPShowLimit")
     T:Slider("Batas cadangan (MPH)", S.Car, "FHPLimit", 15, 85, 5)
-    T:Note("Batas dibaca dari atribut asli game Player.SpeedLimit (milik kita atau pengemudi mobil). Kalau tidak ada, dipakai batas cadangan. Marker NGEBUT muncul saat kecepatan mobil melebihi batas; hanya aktif saat kamu dinas FHP (team Highway / Agency FHP).", 64)
+    T:Note("Batas kecepatan dibaca dari atribut asli game Player.SpeedLimit (milik Anda atau pengemudi). Jika tidak tersedia, batas cadangan digunakan. Penanda NGEBUT muncul saat kecepatan melebihi batas (hanya aktif saat bertugas di FHP / Highway).", 64)
     T:Button("SALIN DATA RADAR", function()
         local out = {"== FHP RADAR ==", "Duty FHP: " .. tostring(X.fhpDuty()),
             "SpeedLimit kita: " .. tostring(LP:GetAttribute("SpeedLimit")),
@@ -6661,7 +6661,7 @@ function X.buildFhpSwat(T)
     end)
     T:Button("TP KE TITIK TERDEKAT", function()
         local b, d = X.nearestBreach()
-        if not b then notify("Belum ada pintu/titik breach terdeteksi (dekatkan diri ke pintu)") return end
+        if not b then notify("Belum ada pintu/titik breach terdeteksi (dekati pintu terlebih dahulu)") return end
         task.spawn(function()
             if X.tpTo(b.part.Position + Vector3.new(0, 3, 0)) then
                 notify("TP ke " .. tostring(b.kind) .. ": " .. tostring(b.label) .. " (" .. math.floor(d or 0) .. "m)")
@@ -7146,7 +7146,7 @@ function X.buildMiamiIntel(T)
     T:Section("Booking / Warrant")
     local bookInfo = T:Info("Booking")
     local bookList = T:List()
-    T:Button("SCAN BOOKING (bisa berat)", function()
+    T:Button("PINDAI BOOKING (berat)", function()
         task.spawn(function()
             local arr = X.miamiBookings()
             bookInfo.Text = #arr .. " entri dengan tuduhan"
@@ -7424,7 +7424,7 @@ PROFILES.lifeguard = {name = "Lifeguard", match = {"lifeguard"}, ids = {10776249
     local spLbl = tl:Info("Status spin")
     tl:Button("SPIN SEKARANG", function()
         local b = L.spinBtn()
-        if not b then notify("Buka menu Locker sekali dulu (tombol spin belum dibuat)") return end
+        if not b then notify("Buka menu Locker sekali terlebih dahulu (tombol spin belum tersedia)") return end
         notify(L.press(b) and "Spin ditekan" or "Gagal menekan spin")
     end, "primary")
     tl:Note("Spin dianggap siap kalau atribut SpinReady sudah lewat waktu server atau SkinSpins > 0. Tombol spin ada di GUI Locker; buka Locker sekali supaya GUI-nya terbentuk.", 52)
@@ -7745,9 +7745,8 @@ function X.apRoutePath()
         end
     end
     if #nodes >= 2 then
-        local lastN = nodes[#nodes]
-        if AP.lastDest and (lastN - AP.lastDest).Magnitude > 15 then AP.idx = nil end
-        AP.lastDest = lastN
+        AP.idx = nil
+        AP.lastDest = nodes[#nodes]
         AP.path = nodes
     else
         AP.lastDest = nil
@@ -7769,9 +7768,9 @@ function X.apRibbonPath(pos, fwd)
     for o in pairs(AP.rib) do
         if not o.Parent then
             AP.rib[o] = nil
-        else
+        elseif X.apGreenish(o.Color) then
             local p, s = o.Position, o.Size
-            if (p - pos).Magnitude < 340 then
+            if (p - pos).Magnitude < 320 then
                 pushPt(p)
                 local m = math.max(s.X, s.Y, s.Z)
                 if m > 10 then
@@ -7786,7 +7785,7 @@ function X.apRibbonPath(pos, fwd)
     for o in pairs(AP.beams) do
         if o.Parent and o.Enabled and o.Attachment0 and o.Attachment1 then
             local a, b = o.Attachment0.WorldPosition, o.Attachment1.WorldPosition
-            if (a - pos).Magnitude < 340 then pushPt(a) pushPt(b) end
+            if (a - pos).Magnitude < 320 then pushPt(a) pushPt(b) end
         elseif not o.Parent then
             AP.beams[o] = nil
         end
@@ -7796,10 +7795,13 @@ function X.apRibbonPath(pos, fwd)
     local bestScore = math.huge
     for i, p in ipairs(pts) do
         local d = (p - pos).Magnitude
-        if d < 55 then
+        if d < 42 then
             local dir = Vector3.new(p.X - pos.X, 0, p.Z - pos.Z)
-            local aheadBonus = (dir.Magnitude > 0.5 and dir.Unit:Dot(fwd) > -0.15) and 0 or 18
-            if d + aheadBonus < bestScore then bestScore, curI = d + aheadBonus, i end
+            local dot = dir.Magnitude > 0.5 and dir.Unit:Dot(fwd) or 1
+            if dot > -0.25 then
+                local aheadBonus = (dot > 0.15) and 0 or 16
+                if d + aheadBonus < bestScore then bestScore, curI = d + aheadBonus, i end
+            end
         end
     end
     if not curI then return nil end
@@ -7817,10 +7819,10 @@ function X.apRibbonPath(pos, fwd)
             if not used[i] then
                 local dv = Vector3.new(p.X - cur.X, 0, p.Z - cur.Z)
                 local d = dv.Magnitude
-                if d > 1.2 and d < 42 then
+                if d > 1.2 and d < 28 then
                     local dot = dv.Unit:Dot(prevDir)
-                    if dot > 0.25 then
-                        local sc = d + (1 - dot) * 20
+                    if dot > 0.45 then
+                        local sc = d + (1 - dot) * 24
                         if sc < bScore then bScore, bi = sc, i end
                     end
                 end
@@ -8015,7 +8017,7 @@ function X.apSignalAhead(cf, fwd, range)
     return nil
 end
 
-function X.apOff(p)
+function X.apSurface(p, refY)
     local AP = X.AP
     local now = tick()
     X.apRefreshWorldRefs()
@@ -8030,15 +8032,32 @@ function X.apOff(p)
         AP.rpg, AP.rpgT = rp, now
     end
     local hit = Workspace:Raycast(Vector3.new(p.X, p.Y + 8, p.Z), Vector3.new(0, -50, 0), AP.rpg)
-    if not hit then return true end
+    if not hit then return "OFF", nil end
     local ins = hit.Instance
-    if AP.roadsFolder and ins:IsDescendantOf(AP.roadsFolder) then return false end
-    if hit.Material == Enum.Material.Asphalt or hit.Material == Enum.Material.Concrete or hit.Material == Enum.Material.Pavement then
-        return false
+    local nm = ins.Name:lower()
+    if nm:find("sidewalk", 1, true) or nm:find("curb", 1, true) or nm:find("trotoar", 1, true) or nm:find("walkway", 1, true) or nm:find("median", 1, true) then
+        return "SIDEWALK", hit.Position.Y
     end
-    if APOFF[hit.Material] then return true end
-    if not ins:IsA("Terrain") then return X.apGrassy(ins.Color) end
-    return false
+    if hit.Material == Enum.Material.Concrete or hit.Material == Enum.Material.Pavement or hit.Material == Enum.Material.Cobblestone or hit.Material == Enum.Material.Brick then
+        return "SIDEWALK", hit.Position.Y
+    end
+    if refY and (hit.Position.Y - refY) > 0.48 and hit.Material ~= Enum.Material.Asphalt then
+        return "SIDEWALK", hit.Position.Y
+    end
+    if AP.roadsFolder and ins:IsDescendantOf(AP.roadsFolder) then
+        return "ROAD", hit.Position.Y
+    end
+    if hit.Material == Enum.Material.Asphalt then
+        return "ROAD", hit.Position.Y
+    end
+    if APOFF[hit.Material] then return "OFF", hit.Position.Y end
+    if not ins:IsA("Terrain") and X.apGrassy(ins.Color) then return "OFF", hit.Position.Y end
+    return "ROAD", hit.Position.Y
+end
+
+function X.apOff(p, refY)
+    local surf = X.apSurface(p, refY)
+    return surf ~= "ROAD"
 end
 
 function X.apPrep(seat)
@@ -8100,8 +8119,9 @@ function X.apProbe(cf, fwd, right, phi, L, range, origin)
     if AP.Avoid then dObs, hitCar = X.apCast(origin, dir, range) end
     local off = 0
     if AP.StayRoad then
-        for _, f in ipairs({0.5, 1}) do
-            if X.apOff(cf.Position + dir * (L * f)) then off = off + 1 end
+        local refY = cf.Position.Y
+        for _, f in ipairs({0.45, 0.95}) do
+            if X.apOff(cf.Position + dir * (L * f), refY) then off = off + 1 end
         end
     end
     return dObs, off, hitCar
@@ -8158,15 +8178,16 @@ function X.apPlan(seat, cf, fwd, spd, ang)
     end
     if AP.StayRoad then
         local wl, wr = 0, 0
-        for _, distF in ipairs({4 + spd * 0.15, 10 + spd * 0.28, 17 + spd * 0.38}) do
+        local refY = cf.Position.Y
+        for _, distF in ipairs({3.5 + spd * 0.14, 9 + spd * 0.26, 16 + spd * 0.36}) do
             local pr = cf.Position + fwd * distF
-            if X.apOff(pr - right * 3.2) then wl = wl + 0.14 end
-            if X.apOff(pr - right * 6.2) then wl = wl + 0.06 end
-            if X.apOff(pr + right * 3.2) then wr = wr + 0.14 end
-            if X.apOff(pr + right * 6.2) then wr = wr + 0.06 end
+            if X.apOff(pr - right * 3.0, refY) then wl = wl + 0.16 end
+            if X.apOff(pr - right * 5.8, refY) then wl = wl + 0.08 end
+            if X.apOff(pr + right * 3.0, refY) then wr = wr + 0.16 end
+            if X.apOff(pr + right * 5.8, refY) then wr = wr + 0.08 end
         end
         if wl > 0 or wr > 0 then
-            plan.bias = math.clamp(wl - wr, -0.36, 0.36)
+            plan.bias = math.clamp(wl - wr, -0.42, 0.42)
         end
     end
     AP.plan = plan
@@ -8303,7 +8324,7 @@ function X.apStep(dt)
         AP.state = "ANALYZING"
         AP.hudState = "MASUK KENDARAAN"
         AP.gpsStatus = "STANDBY"
-        AP.status = "ON - masuk mobil dulu"
+        AP.status = "AKTIF - masuk ke kendaraan terlebih dahulu"
         AP.spdNow = 0
         X.apReleaseKeys()
         return
@@ -8409,16 +8430,17 @@ function X.apStep(dt)
         return
     end
 
-    if not best then
+    if not best or (offDist and offDist > 26) then
         AP.state = "ANALYZING"
-        AP.hudState = "MENUNGGU GPS"
-        AP.gpsStatus = "NO GPS"
-        AP.routeStatus = "PASANG TUJUAN GPS"
+        AP.hudState = best and "RUTE TIDAK JELAS" or "MENUNGGU GPS"
+        AP.gpsStatus = best and "LOW CONF" or "NO GPS"
+        AP.routeStatus = best and "KOREKSI POSISI JALUR" or "PASANG TUJUAN GPS"
         AP.obstacleStatus = "AMAN"
         AP.turnDir = nil
         AP.distM = nil
-        AP.status = "NO GPS - pasang tujuan di peta"
-        drive(0, 0)
+        AP.status = best and "RUTE TIDAK PASTI - berhenti aman" or "NO GPS - tentukan tujuan di peta"
+        AP.steer = 0
+        drive(spd > 2 and -0.45 or 0, 0)
         return
     end
 
@@ -8429,26 +8451,37 @@ function X.apStep(dt)
     local cD, lD, rD, range = plan.cD, plan.lD, plan.rD, plan.range
     local stopD = AP.Safe + spd * 0.38
 
-    -- Adaptive PD + Cross-Track Lane Centering + Yaw Damping
+    -- Adaptive PD + Cross-Track Lane Centering + Yaw Damping (pre-smoothing unified)
+    local traffic = X.apFrontTraffic(seat, cf, fwd0, spd)
+    local wallBias = 0
+    if AP.Avoid then
+        if traffic.lClear < 7 and traffic.rClear > traffic.lClear + 4 then
+            wallBias = 0.12
+        elseif traffic.rClear < 7 and traffic.lClear > traffic.rClear + 4 then
+            wallBias = -0.12
+        end
+    end
     local yaw = seat.AssemblyAngularVelocity.Y
-    local kp = 1.08 / (0.65 + spd * 0.015)
-    local kd = 0.34 / (1 + spd * 0.022)
-    local cteCorr = math.clamp(-(AP.laneErr or 0) * 0.028, -0.22, 0.22)
+    local kp = 1.04 / (0.70 + spd * 0.016)
+    local kd = 0.38 / (1 + spd * 0.022)
+    local cteCorr = math.clamp(-(AP.laneErr or 0) * 0.020, -0.14, 0.14)
     local ffTurn = 0
     if AP.cornerAng and AP.cornerDist and AP.cornerDist < 22 and AP.turnDir then
         local sign = (AP.turnDir == "RIGHT") and 1 or -1
-        ffTurn = sign * math.clamp(AP.cornerAng * 0.16, 0, 0.24) * (1 - AP.cornerDist / 22)
+        ffTurn = sign * math.clamp(AP.cornerAng * 0.14, 0, 0.20) * (1 - AP.cornerDist / 22)
     end
-    local steerRaw = math.clamp(plan.phi * kp + plan.bias + cteCorr + ffTurn + yaw * kd, -1, 1)
-    if math.abs(steerRaw) < 0.03 then steerRaw = 0 end
+    local steerRaw = math.clamp(plan.phi * kp + plan.bias + wallBias + cteCorr + ffTurn + yaw * kd, -1, 1)
+    if math.abs(steerRaw) < 0.035 then steerRaw = 0 end
 
     local roadSlow = 1
-    if plan.off > 0 then roadSlow = 0.72 elseif plan.cOff > 0 then roadSlow = 0.85 end
-    if math.abs(plan.phi) > 0.35 then roadSlow = roadSlow * 0.80 end
+    if plan.off > 0 then roadSlow = 0.68 elseif plan.cOff > 0 then roadSlow = 0.82 end
+    if math.abs(plan.phi) > 0.35 then roadSlow = roadSlow * 0.78 end
 
     local cur = AP.steer or 0
-    local delta = (steerRaw - cur) * math.clamp(dt * AP.Smooth, 0, 1)
-    delta = math.clamp(delta, -5 * dt, 5 * dt)
+    local alpha = math.clamp(dt * AP.Smooth, 0, 1)
+    if steerRaw * cur < -0.02 then alpha = alpha * 0.65 end
+    local maxRate = math.clamp(4.2 - spd * 0.02, 2.2, 4.2) * dt
+    local delta = math.clamp((steerRaw - cur) * alpha, -maxRate, maxRate)
     AP.steer = cur + delta
     local steer = AP.steer
 
@@ -8482,19 +8515,10 @@ function X.apStep(dt)
     local lmNear = X.nearLandmark and X.nearLandmark(best, 220)
     AP.nextWpName = lmNear or (AP.turnDir == "LEFT" and "Belok Kiri" or (AP.turnDir == "RIGHT" and "Belok Kanan" or "Jalur Lurus"))
     local myCarM = X.myCar()
-    AP.vehStatus = (myCarM and myCarM.Name or seat.Name) .. " • " .. math.floor(spd * 0.9) .. " km/j"
+    AP.vehStatus = (myCarM and myCarM.Name or seat.Name) .. " • " .. math.floor(spd * 0.9) .. " km/jam"
 
 
-    local traffic = X.apFrontTraffic(seat, cf, fwd0, spd)
     local blocked, obsNear = false, false
-    -- Wall / Curb Lateral Clearance Repulsion
-    if AP.Avoid then
-        if traffic.lClear < 7 and traffic.rClear > traffic.lClear + 4 then
-            steer = math.clamp(steer + 0.14, -1, 1)
-        elseif traffic.rClear < 7 and traffic.lClear > traffic.rClear + 4 then
-            steer = math.clamp(steer - 0.14, -1, 1)
-        end
-    end
 
     if AP.Avoid and traffic.state ~= "CLEAR" then
         local dFront = math.min(cD, traffic.dist)
@@ -8531,7 +8555,7 @@ function X.apStep(dt)
         AP.state = "RECOVERING"
         AP.hudState = "RECOVERING ROUTE"
         AP.obstacleStatus = "MUNDUR AMAN"
-        AP.status = "RECOVERING - mundur lepas halangan"
+        AP.status = "PEMULIHAN - mundur menghindari halangan"
         drive(-0.75, -(AP.revSteer or 0))
         return
     end
@@ -8554,17 +8578,17 @@ function X.apStep(dt)
     if blocked then
         AP.state = spd > 2 and "BRAKING" or "OBSTACLE_WAIT"
         AP.hudState = spd > 2 and "BRAKING" or "OBSTACLE DETECTED"
-        if traffic.isPed then AP.obstacleStatus = "PEJALAN KAKI DEPAN"
+        if traffic.isPed then AP.obstacleStatus = "PEJALAN KAKI DI DEPAN"
         elseif traffic.state == "STOPPED" then AP.obstacleStatus = "KENDARAAN BERHENTI"
-        elseif traffic.isCar or plan.hitCar then AP.obstacleStatus = "KENDARAAN DEPAN"
+        elseif traffic.isCar or plan.hitCar then AP.obstacleStatus = "KENDARAAN DI DEPAN"
         else AP.obstacleStatus = "JALAN TERHALANG" end
     elseif obsNear then
         AP.state = "SLOWING"
         AP.hudState = plan.avoiding and "MENGHINDAR AMAN" or "IKUTI LALU LINTAS"
-        if traffic.state == "SLOW" then AP.obstacleStatus = "KENDARAAN LAMBAT"
+        if traffic.state == "SLOW" then AP.obstacleStatus = "KENDARAAN MELAMBAT"
         elseif traffic.state == "MOVING" then AP.obstacleStatus = "IKUTI ARUS (" .. math.floor((traffic.tgtSpd or 0) * 0.9) .. ")"
-        elseif traffic.isCar or plan.hitCar then AP.obstacleStatus = "KENDARAAN DEPAN"
-        else AP.obstacleStatus = "HALANGAN DEPAN" end
+        elseif traffic.isCar or plan.hitCar then AP.obstacleStatus = "KENDARAAN DI DEPAN"
+        else AP.obstacleStatus = "HALANGAN DI DEPAN" end
     elseif offDist and offDist > 14 then
         AP.state = "RECOVERING"
         AP.hudState = "RECOVERING ROUTE"
@@ -8584,7 +8608,7 @@ function X.apStep(dt)
         AP.obstacleStatus = "AMAN"
     end
 
-    AP.status = string.format("%s | %d km/j", AP.hudState, math.floor(spd * 0.9))
+    AP.status = string.format("%s | %d km/jam", AP.hudState, math.floor(spd * 0.9))
 end
 
 function X.apStop()
@@ -8682,7 +8706,7 @@ function X.apFloat()
         Size = UDim2.fromOffset(60, 14),
         Position = UDim2.fromOffset(13, 66),
         BackgroundTransparency = 1,
-        Text = "km/j",
+        Text = "km/jam",
         Font = Enum.Font.Gotham,
         TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -8788,7 +8812,7 @@ function X.apFloat()
 
                 local distTxt = AP.distM and (math.floor(AP.distM) .. "m") or "--"
                 local turnTxt = AP.turnDir == "LEFT" and "BELOK KIRI" or (AP.turnDir == "RIGHT" and "BELOK KANAN" or "LURUS")
-                infoLbl.Text = AP.On and (distTxt .. "  |  " .. turnTxt) or ("MAKS " .. math.floor(AP.Speed * 0.9) .. " km/j")
+                infoLbl.Text = AP.On and (distTxt .. "  |  " .. turnTxt) or ("MAKS " .. math.floor(AP.Speed * 0.9) .. " km/jam")
 
                 local obsTxt = AP.obstacleStatus or "AMAN"
                 obsLbl.Text = "SENSOR: " .. obsTxt
@@ -8863,7 +8887,7 @@ function X.buildAutopilot(T)
             task.wait(0.30)
             pcall(function()
                 stState.Text = (AP.hudState or "AI STANDBY") .. " (" .. (AP.state or "IDLE") .. ")"
-                stSpeed.Text = math.floor((AP.spdNow or 0) * 0.9) .. " / " .. math.floor((AP.Speed or 75) * 0.9) .. " km/j"
+                stSpeed.Text = math.floor((AP.spdNow or 0) * 0.9) .. " / " .. math.floor((AP.Speed or 75) * 0.9) .. " km/jam"
                 local distTxt = AP.distM and (math.floor(AP.distM) .. " m") or "-"
                 stGps.Text = (AP.gpsStatus or "NO GPS") .. " • " .. (AP.routeStatus or "-")
                 stWp.Text = (AP.nextWpName or "-") .. " (" .. distTxt .. ")"
@@ -10588,7 +10612,7 @@ function X.buildMapTab()
         Text = "Pilih marker Call di peta untuk detail & teleport", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Text,
         TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5}, detail)
     local dMeta = make("TextLabel", {Size = UDim2.new(1, -180, 0, 48), Position = UDim2.fromOffset(14, 24), BackgroundTransparency = 1,
-        Text = "Tap marker Call pada peta atau gunakan tombol aksi cepat di atas.", TextWrapped = true, Font = Enum.Font.Code, TextSize = 9,
+        Text = "Ketuk penanda Call di peta atau gunakan tombol aksi cepat di atas.", TextWrapped = true, Font = Enum.Font.Code, TextSize = 9,
         TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 5}, detail)
     local dStatus = make("TextLabel", {Size = UDim2.new(1, -180, 0, 16), Position = UDim2.fromOffset(14, 76), BackgroundTransparency = 1,
         Text = "Siap", Font = Enum.Font.GothamMedium, TextSize = 9, TextColor3 = C.Accent,
