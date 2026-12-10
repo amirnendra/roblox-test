@@ -1,4 +1,4 @@
---// DRAXX v10.10 — HD MAP INTELLIGENCE EDITION | Multi-Game Hub + Patrol Helper (Delta) | HD Interactive Map & One-Tap Call Teleport
+--// DRAXX v10.10 — MASTER OVERHAUL EDITION | UI Redesign • Smart AI Autopilot • ESP Rebuild • Patrol Sim DB Expansion
 --// Profil: Patrol Sim / Miami Beach (99890824883215 + 10768372261, game yang sama), Lifeguard (10776249452), Universal (auto detect)
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
@@ -19,6 +19,43 @@ pcall(function() X.VIM = game:GetService("VirtualInputManager") end)
 local LP = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
+--// LOGO GEOMETRIS RESMI DRAXX (proporsional 1:1, anti-stretch, sesuai monogram isometrik DRAXX)
+function X.drawLogo(parent, size, pos, col)
+    local box = Instance.new("Frame", parent)
+    box.Name = "DRAXXLogo"
+    box.Size = UDim2.fromOffset(size, size)
+    box.Position = pos or UDim2.fromOffset(0, 0)
+    box.BackgroundTransparency = 1
+    box.BorderSizePixel = 0
+    local arc = Instance.new("UIAspectRatioConstraint", box)
+    arc.AspectRatio = 1
+    arc.AspectType = Enum.AspectType.FitWithinMaxSize
+    local c1 = col or Color3.fromRGB(36, 212, 238)
+    local c2 = Color3.fromRGB(124, 92, 255)
+    local function seg(sx, sy, px, py, rot, bg, brd)
+        local f = Instance.new("Frame", box)
+        f.Size = UDim2.fromScale(sx, sy)
+        f.Position = UDim2.fromScale(px, py)
+        f.AnchorPoint = Vector2.new(0.5, 0.5)
+        f.Rotation = rot
+        f.BackgroundColor3 = bg or c1
+        f.BorderSizePixel = 0
+        Instance.new("UICorner", f).CornerRadius = UDim.new(0, 2)
+        if brd then
+            local g = Instance.new("UIGradient", f)
+            g.Color = ColorSequence.new(c1, c2)
+            g.Rotation = 45
+        end
+        return f
+    end
+    -- Left & right vertical pillars + isometric diagonal ribbon (proporsi ic_gg_48dp)
+    seg(0.14, 0.66, 0.27, 0.48, 0, c1, true)
+    seg(0.14, 0.66, 0.73, 0.52, 0, c2, true)
+    seg(0.14, 0.58, 0.50, 0.44, -40, c1, true)
+    seg(0.14, 0.58, 0.50, 0.58, -40, c2, true)
+    return box
+end
+
 --// LOADING SCREEN (tampil sebelum script selesai dimuat)
 X.loadUI = function() end
 X.loadDone = function() end
@@ -27,24 +64,34 @@ pcall(function()
     g.Name = "DRAXXLoad" g.ResetOnSpawn = false g.IgnoreGuiInset = true g.DisplayOrder = 1000
     g.Parent = (gethui and gethui()) or game:GetService("CoreGui")
     local dim = Instance.new("Frame", g)
-    dim.Size = UDim2.fromScale(1, 1) dim.BackgroundColor3 = Color3.new(0, 0, 0) dim.BackgroundTransparency = 0.06 dim.Active = true dim.BorderSizePixel = 0
+    dim.Size = UDim2.fromScale(1, 1) dim.BackgroundColor3 = Color3.fromRGB(6, 10, 18) dim.BackgroundTransparency = 0.08 dim.Active = true dim.BorderSizePixel = 0
     local card = Instance.new("Frame", dim)
-    card.Size = UDim2.fromOffset(300, 124) card.AnchorPoint = Vector2.new(0.5, 0.5) card.Position = UDim2.fromScale(0.5, 0.5)
-    card.BackgroundColor3 = Color3.fromRGB(12, 12, 16) card.BorderSizePixel = 0
+    card.Size = UDim2.fromOffset(330, 146) card.AnchorPoint = Vector2.new(0.5, 0.5) card.Position = UDim2.fromScale(0.5, 0.5)
+    card.BackgroundColor3 = Color3.fromRGB(11, 17, 29) card.BorderSizePixel = 0 card.ClipsDescendants = true
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
-    local st = Instance.new("UIStroke", card) st.Color = Color3.fromRGB(60, 60, 70) st.Thickness = 1
+    local st = Instance.new("UIStroke", card) st.Color = Color3.fromRGB(36, 195, 228) st.Thickness = 1.2 st.Transparency = 0.35
+    local topBar = Instance.new("Frame", card)
+    topBar.Size = UDim2.new(1, 0, 0, 3) topBar.BackgroundColor3 = Color3.fromRGB(36, 212, 238) topBar.BorderSizePixel = 0
+    local topGrad = Instance.new("UIGradient", topBar)
+    topGrad.Color = ColorSequence.new(Color3.fromRGB(36, 212, 238), Color3.fromRGB(124, 92, 255))
+    X.drawLogo(card, 38, UDim2.fromOffset(22, 20), Color3.fromRGB(36, 212, 238))
     local t1 = Instance.new("TextLabel", card)
-    t1.Size = UDim2.new(1, 0, 0, 34) t1.Position = UDim2.fromOffset(0, 12) t1.BackgroundTransparency = 1 t1.Text = "DRAXX"
-    t1.Font = Enum.Font.Gotham t1.TextSize = 24 t1.TextColor3 = Color3.fromRGB(235, 235, 240)
+    t1.Size = UDim2.new(1, -80, 0, 26) t1.Position = UDim2.fromOffset(68, 18) t1.BackgroundTransparency = 1 t1.Text = "DRAXX  v10.10"
+    t1.Font = Enum.Font.GothamBold t1.TextSize = 20 t1.TextXAlignment = Enum.TextXAlignment.Left t1.TextColor3 = Color3.fromRGB(235, 242, 252)
+    local tsub = Instance.new("TextLabel", card)
+    tsub.Size = UDim2.new(1, -80, 0, 14) tsub.Position = UDim2.fromOffset(68, 44) tsub.BackgroundTransparency = 1 tsub.Text = "MASTER OVERHAUL  •  AI & TACTICAL HUB"
+    tsub.Font = Enum.Font.Code tsub.TextSize = 9 tsub.TextXAlignment = Enum.TextXAlignment.Left tsub.TextColor3 = Color3.fromRGB(36, 212, 238)
     local t2 = Instance.new("TextLabel", card)
-    t2.Size = UDim2.new(1, -24, 0, 16) t2.Position = UDim2.fromOffset(12, 58) t2.BackgroundTransparency = 1 t2.Text = "Memuat..."
-    t2.Font = Enum.Font.Gotham t2.TextSize = 11 t2.TextColor3 = Color3.fromRGB(150, 150, 160)
+    t2.Size = UDim2.new(1, -44, 0, 16) t2.Position = UDim2.fromOffset(22, 76) t2.BackgroundTransparency = 1 t2.Text = "Memuat modul..."
+    t2.Font = Enum.Font.GothamMedium t2.TextSize = 11 t2.TextXAlignment = Enum.TextXAlignment.Left t2.TextColor3 = Color3.fromRGB(145, 164, 192)
     local track = Instance.new("Frame", card)
-    track.Size = UDim2.new(1, -36, 0, 6) track.Position = UDim2.fromOffset(18, 92) track.BackgroundColor3 = Color3.fromRGB(34, 34, 40) track.BorderSizePixel = 0
+    track.Size = UDim2.new(1, -44, 0, 6) track.Position = UDim2.fromOffset(22, 106) track.BackgroundColor3 = Color3.fromRGB(22, 33, 52) track.BorderSizePixel = 0
     Instance.new("UICorner", track).CornerRadius = UDim.new(0, 3)
     local fill = Instance.new("Frame", track)
-    fill.Size = UDim2.fromScale(0.05, 1) fill.BackgroundColor3 = Color3.fromRGB(220, 220, 228) fill.BorderSizePixel = 0
+    fill.Size = UDim2.fromScale(0.05, 1) fill.BackgroundColor3 = Color3.fromRGB(36, 212, 238) fill.BorderSizePixel = 0
     Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 3)
+    local fGrad = Instance.new("UIGradient", fill)
+    fGrad.Color = ColorSequence.new(Color3.fromRGB(36, 212, 238), Color3.fromRGB(124, 92, 255))
     X.loadUI = function(p, txt)
         pcall(function()
             t2.Text = (txt or "") .. "  " .. math.floor(math.clamp(p, 0, 1) * 100) .. "%"
@@ -71,12 +118,13 @@ task.wait()
 X.RS = game:GetService("ReplicatedStorage")
 --// THEME (kotak, gelap, aksen hijau ala Phantom)
 local C = {
-    BG = Color3.fromRGB(10, 15, 25), Panel = Color3.fromRGB(14, 21, 34),
-    Item = Color3.fromRGB(19, 28, 44), Item2 = Color3.fromRGB(29, 41, 62),
-    Border = Color3.fromRGB(38, 54, 80), Accent = Color3.fromRGB(40, 205, 230),
-    Text = Color3.fromRGB(226, 233, 243), Dim = Color3.fromRGB(125, 140, 162),
-    Card = Color3.fromRGB(10, 15, 25), -- warna kartu selalu ikut tema (bukan setelan aksen terpisah)
+    BG = Color3.fromRGB(9, 14, 24), Panel = Color3.fromRGB(13, 21, 35),
+    Item = Color3.fromRGB(17, 27, 45), Item2 = Color3.fromRGB(24, 38, 62),
+    Border = Color3.fromRGB(35, 58, 92), Accent = Color3.fromRGB(36, 212, 238),
+    Text = Color3.fromRGB(232, 239, 250), Dim = Color3.fromRGB(130, 150, 178),
+    Card = Color3.fromRGB(9, 14, 24), -- warna kartu selalu ikut tema (bukan setelan aksen terpisah)
 }
+X.Accent2 = Color3.fromRGB(124, 92, 255) -- aksen ungu sekunder untuk gradien futuristik
 --// Accent Color berdiri sendiri DIHAPUS. Aksen hanya berasal dari palet tema.
 local accentFns = {}
 local function reg(fn) fn(C.Accent) table.insert(accentFns, fn) end
@@ -100,7 +148,7 @@ local function P(bg, panel, item, item2, border, acc, text, dim, card)
     return {BG = c(bg), Panel = c(panel), Item = c(item), Item2 = c(item2), Border = c(border), Accent = c(acc), Text = c(text), Dim = c(dim), Card = c(card or bg)}
 end
 X.FULL = {
-    {name = "DRAXX", pal = P({10, 15, 25}, {14, 21, 34}, {19, 28, 44}, {29, 41, 62}, {38, 54, 80}, {40, 205, 230}, {226, 233, 243}, {125, 140, 162})},
+    {name = "DRAXX", pal = P({9, 14, 24}, {13, 21, 35}, {17, 27, 45}, {24, 38, 62}, {35, 58, 92}, {36, 212, 238}, {232, 239, 250}, {130, 150, 178})},
     {name = "Midnight Blue", pal = P({8, 12, 30}, {12, 18, 44}, {18, 27, 60}, {28, 42, 88}, {42, 64, 118}, {80, 150, 255}, {225, 232, 252}, {120, 138, 178})},
     {name = "Barcelona", pal = P({6, 16, 42}, {10, 24, 62}, {14, 34, 88}, {26, 52, 126}, {120, 24, 80}, {245, 190, 30}, {240, 240, 252}, {150, 165, 205})},
     {name = "Doctor Strange", pal = P({13, 10, 24}, {21, 14, 36}, {31, 20, 50}, {50, 31, 78}, {150, 44, 44}, {255, 122, 42}, {242, 232, 255}, {162, 150, 192})},
@@ -371,7 +419,7 @@ local function tw(o, props, t, style, dir)
     tween:Play()
     return tween
 end
-local function corner(o, r) return make("UICorner", {CornerRadius = UDim.new(0, 5)}, o) end -- sudut sedikit membulat, seragam di semua kontrol
+local function corner(o, r) return make("UICorner", {CornerRadius = UDim.new(0, r or 6)}, o) end -- radius sudut dinamis & konsisten
 local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
 local function isMove(i) return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch end
 local function headshot(id) return "rbxthumb://type=AvatarHeadShot&id=" .. id .. "&w=420&h=420" end
@@ -393,27 +441,31 @@ X.guiRoot = gui
 gui.Enabled = false -- disembunyikan sampai loading selesai
 local ChamFolder = make("Folder", {Name = "Chams"}, gui)
 
---// NOTIFICATIONS (stack, fade)
-local toastHost = make("Frame", {Size = UDim2.fromOffset(250, 300), AnchorPoint = Vector2.new(1, 0),
-    Position = UDim2.new(1, -10, 0, 10), BackgroundTransparency = 1, ZIndex = 50}, gui)
-make("UIListLayout", {Padding = UDim.new(0, 5), HorizontalAlignment = Enum.HorizontalAlignment.Right,
+--// NOTIFICATIONS (glassmorphic toast stack, gradient accent bar, smooth fade)
+local toastHost = make("Frame", {Size = UDim2.fromOffset(276, 320), AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -12, 0, 12), BackgroundTransparency = 1, ZIndex = 50}, gui)
+make("UIListLayout", {Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Right,
     SortOrder = Enum.SortOrder.LayoutOrder}, toastHost)
 local toastN = 0
 local function notify(text)
     X.lastNote = tostring(text)
     toastN = toastN + 1
-    local t = make("CanvasGroup", {Size = UDim2.fromOffset(240, 30), BackgroundColor3 = C.Panel, BorderSizePixel = 0,
+    local t = make("CanvasGroup", {Size = UDim2.fromOffset(264, 34), BackgroundColor3 = C.Panel, BackgroundTransparency = 0.06, BorderSizePixel = 0,
         GroupTransparency = 1, LayoutOrder = toastN}, toastHost)
-    corner(t, 7)
-    make("UIStroke", {Color = C.Border, Thickness = 1}, t)
-    local bar = make("Frame", {Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, t)
-    reg(function(c) bar.BackgroundColor3 = c end)
-    make("TextLabel", {Size = UDim2.new(1, -14, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, Text = text,
-        Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left,
+    corner(t, 8)
+    local tst = make("UIStroke", {Color = C.Border:Lerp(C.Accent, 0.32), Thickness = 1}, t)
+    local bar = make("Frame", {Size = UDim2.new(0, 3, 1, -10), Position = UDim2.fromOffset(4, 5), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, t)
+    corner(bar, 2)
+    make("UIGradient", {Rotation = 90, Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, bar)
+    local dot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.fromOffset(13, 14), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, t)
+    make("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
+    reg(function(c) bar.BackgroundColor3 = c dot.BackgroundColor3 = c tst.Color = C.Border:Lerp(c, 0.32) end)
+    make("TextLabel", {Size = UDim2.new(1, -30, 1, 0), Position = UDim2.fromOffset(24, 0), BackgroundTransparency = 1, Text = tostring(text),
+        Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd}, t)
-    tw(t, {GroupTransparency = 0}, 0.2)
-    task.delay(2.4, function()
-        if t.Parent then tw(t, {GroupTransparency = 1}, 0.25) task.wait(0.28) t:Destroy() end
+    tw(t, {GroupTransparency = 0}, 0.22, Enum.EasingStyle.Quint)
+    task.delay(2.5, function()
+        if t.Parent then tw(t, {GroupTransparency = 1}, 0.26) task.wait(0.28) if t.Parent then t:Destroy() end end
     end)
     local kids = {}
     for _, c in ipairs(toastHost:GetChildren()) do if c:IsA("CanvasGroup") then table.insert(kids, c) end end
@@ -464,15 +516,15 @@ X.CODE = {home = "HM", player = "PL", npc = "NP", car = "CR", helper = "HP", tel
     misc = "MS", game = "SV", profile = "PF", config = "ST"}
 local function calcSize()
     local vp = Camera.ViewportSize
-    return math.clamp(vp.X * 0.92, 420, 720), math.clamp(vp.Y * 0.82, 280, 430)
+    return math.clamp(vp.X * 0.92, 420, 740), math.clamp(vp.Y * 0.84, 280, 450)
 end
 local function layout(animate)
     compact = W < 470
     local h = minimized and X.HH or H
-    if animate then tw(main, {Size = UDim2.fromOffset(W, h)}, 0.18) else main.Size = UDim2.fromOffset(W, h) end
+    if animate then tw(main, {Size = UDim2.fromOffset(W, h)}, 0.2, Enum.EasingStyle.Quint) else main.Size = UDim2.fromOffset(W, h) end
     if X.chip then X.chip.Visible = W >= 500 end
     if X.chip2 then X.chip2.Visible = W >= 560 end
-    local bh = (M.Banner and not minimized and H >= 300) and 50 or 0
+    local bh = (M.Banner and not minimized and H >= 300) and 54 or 0
     if X.banner then X.banner.Visible = bh > 0 end
     if content then
         content.Position = UDim2.fromOffset(X.SW, X.HH + bh)
@@ -488,62 +540,82 @@ do
     W, H = calcSize()
     main = make("Frame", {Name = "Main", Size = UDim2.fromOffset(W, H), AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = C.BG, BorderSizePixel = 0, ClipsDescendants = true, Visible = false}, gui)
-    make("UICorner", {CornerRadius = UDim.new(0, 8)}, main)
-    local mstroke = make("UIStroke", {Color = C.Border, Thickness = 1}, main)
-    reg(function(c) mstroke.Color = C.Border:Lerp(c, 0.25) end)
+    make("UICorner", {CornerRadius = UDim.new(0, 10)}, main)
+    local mstroke = make("UIStroke", {Color = C.Border:Lerp(C.Accent, 0.35), Thickness = 1.2}, main)
+    local topAccent = make("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 20}, main)
+    make("UIGradient", {Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, topAccent)
+    reg(function(c) mstroke.Color = C.Border:Lerp(c, 0.35) topAccent.BackgroundColor3 = c end)
     mscale = make("UIScale", {Scale = M.UIScale}, main)
 
-    ---------------------------------------------------------------- sidebar (logo + tab ikon)
+    ---------------------------------------------------------------- sidebar (dark navy + glow tab + logo resmi)
     local sidebar = make("Frame", {Size = UDim2.new(0, SW, 1, 0), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, main)
-    make("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = C.Border, BorderSizePixel = 0}, sidebar)
-    local logoT = make("TextLabel", {Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 8), BackgroundTransparency = 1, Text = "DRAXX", Font = Enum.Font.GothamBold,
-        TextSize = 14, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Center}, sidebar)
+    make("UIGradient", {Rotation = 90, Color = ColorSequence.new(C.Panel, C.BG)}, sidebar)
+    make("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = C.Border, BackgroundTransparency = 0.25, BorderSizePixel = 0}, sidebar)
+    X.drawLogo(sidebar, 28, UDim2.fromOffset(math.floor((SW - 28) / 2), 7), C.Accent)
+    local logoT = make("TextLabel", {Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 36), BackgroundTransparency = 1, Text = "DRAXX", Font = Enum.Font.GothamBold,
+        TextSize = 10, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Center}, sidebar)
     reg(function(c) logoT.TextColor3 = c end)
-    make("Frame", {Size = UDim2.new(1, -20, 0, 1), Position = UDim2.fromOffset(10, HH - 8), BackgroundColor3 = C.Border, BorderSizePixel = 0}, sidebar)
-    local tabList = make("ScrollingFrame", {Size = UDim2.new(1, -1, 1, -(HH + 30)), Position = UDim2.fromOffset(0, HH), BackgroundTransparency = 1,
+    local sdiv = make("Frame", {Size = UDim2.new(1, -20, 0, 1), Position = UDim2.fromOffset(10, HH - 2), BackgroundColor3 = C.Border, BackgroundTransparency = 0.3, BorderSizePixel = 0}, sidebar)
+    local tabList = make("ScrollingFrame", {Size = UDim2.new(1, -1, 1, -(HH + 32)), Position = UDim2.fromOffset(0, HH + 2), BackgroundTransparency = 1,
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
-    make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
+    make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
     local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.10", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
-    local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
+    local sdot = make("Frame", {Size = UDim2.fromOffset(16, 4), Position = UDim2.new(0.5, -8, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
+    corner(sdot, 2)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
     ---------------------------------------------------------------- header
     local header = make("Frame", {Size = UDim2.new(1, -SW, 0, HH), Position = UDim2.fromOffset(SW, 0), BackgroundColor3 = C.BG, BorderSizePixel = 0, Active = true}, main)
-    make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0}, header)
-    make("TextLabel", {Size = UDim2.new(1, -250, 0, 20), Position = UDim2.fromOffset(14, 8), BackgroundTransparency = 1, Text = "DRAXX",
+    make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BackgroundTransparency = 0.25, BorderSizePixel = 0}, header)
+    make("TextLabel", {Size = UDim2.new(1, -260, 0, 20), Position = UDim2.fromOffset(16, 9), BackgroundTransparency = 1, Text = "DRAXX",
         Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = C.Text, TextXAlignment = LEFT}, header)
-    subLabel = make("TextLabel", {Size = UDim2.new(1, -250, 0, 12), Position = UDim2.fromOffset(14, 31), BackgroundTransparency = 1, Text = "DETECTING...",
-        Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Dim, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, header)
-    do -- chip user (kanan atas)
+    subLabel = make("TextLabel", {Size = UDim2.new(1, -260, 0, 12), Position = UDim2.fromOffset(16, 31), BackgroundTransparency = 1, Text = "DETECTING...",
+        Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Accent, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, header)
+    do -- chip user futuristik (avatar + nama + badge PRO + status Online)
         local nm = LP.DisplayName
-        local cw = math.clamp(#nm * 6 + 36, 80, 160)
-        local chip = make("Frame", {Size = UDim2.fromOffset(cw, 20), Position = UDim2.new(1, -(cw + 98), 0, 17), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
-        make("UIStroke", {Color = C.Border, Thickness = 1}, chip)
-        local cd = make("ImageLabel", {Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(3, 2), BackgroundColor3 = C.Item2, BorderSizePixel = 0, Image = headshot(LP.UserId)}, chip)
+        local cw = math.clamp(#nm * 6.5 + 80, 130, 196)
+        local chip = make("Frame", {Size = UDim2.fromOffset(cw, 30), Position = UDim2.new(1, -(cw + 102), 0, 12), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
+        make("UIStroke", {Color = C.Border:Lerp(C.Accent, 0.2), Thickness = 1}, chip)
+        local cd = make("ImageLabel", {Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(5, 4), BackgroundColor3 = C.Item2, BorderSizePixel = 0, Image = headshot(LP.UserId)}, chip)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, cd)
-        make("TextLabel", {Size = UDim2.new(1, -26, 1, 0), Position = UDim2.fromOffset(24, 0), BackgroundTransparency = 1, Text = nm,
-            Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, chip)
+        local onDot = make("Frame", {Size = UDim2.fromOffset(7, 7), Position = UDim2.fromOffset(21, 20), BackgroundColor3 = Color3.fromRGB(55, 228, 140), BorderSizePixel = 0, ZIndex = 4}, chip)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, onDot)
+        make("UIStroke", {Color = C.Item, Thickness = 1.4}, onDot)
+        make("TextLabel", {Size = UDim2.new(1, -68, 0, 14), Position = UDim2.fromOffset(32, 3), BackgroundTransparency = 1, Text = nm,
+            Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, chip)
+        make("TextLabel", {Size = UDim2.new(1, -68, 0, 10), Position = UDim2.fromOffset(32, 16), BackgroundTransparency = 1, Text = "Online",
+            Font = Enum.Font.Gotham, TextSize = 8, TextColor3 = Color3.fromRGB(75, 225, 145), TextXAlignment = LEFT}, chip)
+        local pro = make("TextLabel", {Size = UDim2.fromOffset(30, 15), Position = UDim2.new(1, -35, 0.5, -7), BackgroundColor3 = X.Accent2 or C.Accent,
+            Text = "PRO", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0}, chip)
+        corner(pro, 4)
+        make("UIGradient", {Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, pro)
         X.chip = chip
-        local pc = make("Frame", {Size = UDim2.fromOffset(74, 20), Position = UDim2.new(1, -(cw + 98) - 80, 0, 17), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
+        local pc = make("Frame", {Size = UDim2.fromOffset(76, 22), Position = UDim2.new(1, -(cw + 102) - 84, 0, 16), BackgroundColor3 = C.Item, BorderSizePixel = 0}, header)
         make("UIStroke", {Color = C.Border, Thickness = 1}, pc)
-        corner(pc, 5)
+        corner(pc, 6)
         local pl = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Accent}, pc)
         X.chip2 = pc
         task.spawn(function()
             while running do
-                if pc.Visible and main.Visible then pcall(function() pl.Text = "PING " .. tostring(X.getPing and X.getPing() or "-"):gsub(" ms", "") end) end
+                if pc.Visible and main.Visible then pcall(function()
+                    local raw = tostring(X.getPing and X.getPing() or "-")
+                    local num = tonumber(raw:match("%d+"))
+                    pl.Text = "PING " .. raw:gsub(" ms", "")
+                    pl.TextColor3 = (num and num >= 220) and Color3.fromRGB(255, 105, 105) or ((num and num >= 110) and Color3.fromRGB(255, 205, 90) or Color3.fromRGB(80, 230, 160))
+                end) end
                 task.wait(2)
             end
         end)
-        corner(chip, 5)
+        corner(chip, 8)
     end
     local function titleBtn(txt, xoff, cb)
-        local b = make("TextButton", {Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, xoff, 0, 12), BackgroundColor3 = C.Item2,
-            BackgroundTransparency = 1, Text = txt, Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = C.Dim, AutoButtonColor = false}, header)
-        corner(b, 2)
-        b.MouseEnter:Connect(function() b.TextColor3 = C.Text tw(b, {BackgroundTransparency = 0}, 0.1) end)
-        b.MouseLeave:Connect(function() b.TextColor3 = C.Dim tw(b, {BackgroundTransparency = 1}, 0.1) end)
+        local b = make("TextButton", {Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, xoff, 0, 14), BackgroundColor3 = C.Item2,
+            BackgroundTransparency = 0.55, Text = txt, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Dim, AutoButtonColor = false}, header)
+        corner(b, 6)
+        local bst = make("UIStroke", {Color = C.Border, Thickness = 1, Transparency = 0.45}, b)
+        b.MouseEnter:Connect(function() b.TextColor3 = C.Text bst.Color = C.Accent bst.Transparency = 0.1 tw(b, {BackgroundTransparency = 0}, 0.12) end)
+        b.MouseLeave:Connect(function() b.TextColor3 = C.Dim bst.Color = C.Border bst.Transparency = 0.45 tw(b, {BackgroundTransparency = 0.55}, 0.12) end)
         b.MouseButton1Click:Connect(cb)
     end
 
@@ -551,7 +623,7 @@ do
     local function isOpen() return main.Visible end
     X.setOpen, X.isOpen = setOpen, isOpen
     function X.toggleMenu() setOpen(not isOpen()) end
-    titleBtn("x", -34, function()
+    titleBtn("×", -36, function()
         setOpen(false)
         if M.Island == false and M.FloatBtn == false then -- semua floating OFF: kasih jalan buka lagi
             M.FloatBtn = true
@@ -559,41 +631,51 @@ do
             notify("Menu ditutup. Tombol floating dinyalakan supaya menu bisa dibuka lagi (bisa dimatikan di Setelan)")
         end
     end)
-    titleBtn("□", -64, function()
+    titleBtn("□", -66, function()
         X.maxed = not X.maxed
         local vp = Camera.ViewportSize
-        if X.maxed then W, H = math.clamp(vp.X * 0.97, 420, 900), math.clamp(vp.Y * 0.94, 280, 640) else W, H = calcSize() end
+        if X.maxed then W, H = math.clamp(vp.X * 0.97, 420, 920), math.clamp(vp.Y * 0.94, 280, 660) else W, H = calcSize() end
         userSized = true layout(true)
     end)
-    titleBtn("?", -94, function() notify("Smart Floating: tap untuk buka panel pintasan, geser untuk pindah. Dashboard dibuka/ditutup dari pintasan Open Dashboard") end)
+    titleBtn("?", -96, function() notify("Smart Floating: tap untuk buka panel pintasan, geser untuk pindah. Dashboard dibuka/ditutup dari pintasan Open Dashboard") end)
 
-    ---------------------------------------------------------------- banner game (persisten di semua tab)
+    ---------------------------------------------------------------- banner game (persisten di semua tab, gaya hero card)
     do
-        local bn = make("Frame", {Size = UDim2.new(1, -SW, 0, 50), Position = UDim2.fromOffset(SW, HH), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ClipsDescendants = true}, main)
+        local bn = make("Frame", {Size = UDim2.new(1, -SW, 0, 54), Position = UDim2.fromOffset(SW, HH), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ClipsDescendants = true}, main)
         local gimg = "rbxthumb://type=GameIcon&id=" .. tostring(game.GameId) .. "&w=512&h=512"
-        local bbg = make("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = gimg, ImageTransparency = 0.6, ScaleType = Enum.ScaleType.Crop, ZIndex = 1}, bn)
-        make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.BG, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 2}, bn)
-        X.bigThumb(function(u) if u and bbg.Parent then bbg.Image = u bbg.ImageTransparency = 0.45 end end)
+        local bbg = make("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = gimg, ImageTransparency = 0.52, ScaleType = Enum.ScaleType.Crop, ZIndex = 1}, bn)
+        local bfade = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.BG, BackgroundTransparency = 0.18, BorderSizePixel = 0, ZIndex = 2}, bn)
+        make("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.08), NumberSequenceKeypoint.new(0.55, 0.25), NumberSequenceKeypoint.new(1, 0.42)})}, bfade)
+        X.bigThumb(function(u) if u and bbg.Parent then bbg.Image = u bbg.ImageTransparency = 0.38 end end)
         task.delay(12, function() if bbg.Parent and not bbg.IsLoaded then bbg.Image = "" end end)
-        make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BorderSizePixel = 0, ZIndex = 3}, bn)
-        local bic = make("ImageLabel", {Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(8, 6), BackgroundColor3 = C.Item2, BorderSizePixel = 0, Image = gimg, ScaleType = Enum.ScaleType.Crop, ZIndex = 3}, bn)
-        corner(bic, 6)
-        local bst = make("UIStroke", {Color = C.Accent, Thickness = 1, Transparency = 0.5}, bic)
+        make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 3}, bn)
+        local bic = make("ImageLabel", {Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(12, 7), BackgroundColor3 = C.Item2, BorderSizePixel = 0, Image = gimg, ScaleType = Enum.ScaleType.Crop, ZIndex = 3}, bn)
+        corner(bic, 8)
+        local bst = make("UIStroke", {Color = C.Accent, Thickness = 1.2, Transparency = 0.35}, bic)
         reg(function(c) bst.Color = c end)
-        local bt = make("TextLabel", {Size = UDim2.new(1, -190, 0, 20), Position = UDim2.fromOffset(54, 6), BackgroundTransparency = 1, Text = "DRAXX", Font = Enum.Font.GothamBold,
+        local bt = make("TextLabel", {Size = UDim2.new(1, -200, 0, 20), Position = UDim2.fromOffset(62, 8), BackgroundTransparency = 1, Text = "DRAXX", Font = Enum.Font.GothamBold,
             TextSize = 15, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3}, bn)
-        local bs = make("TextLabel", {Size = UDim2.new(1, -190, 0, 14), Position = UDim2.fromOffset(54, 28), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code,
+        local bs = make("TextLabel", {Size = UDim2.new(1, -200, 0, 14), Position = UDim2.fromOffset(62, 30), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code,
             TextSize = 10, TextColor3 = C.Accent, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3}, bn)
         reg(function(c) bs.TextColor3 = c end)
-        local sb = make("TextButton", {Size = UDim2.fromOffset(112, 28), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), BackgroundColor3 = C.Accent,
+        local sb = make("TextButton", {Size = UDim2.fromOffset(116, 30), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), BackgroundColor3 = C.Accent,
             Text = "", AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 4}, bn)
-        corner(sb, 6)
+        corner(sb, 7)
+        local sbSt = make("UIStroke", {Color = C.Accent, Thickness = 1, Transparency = 0.25}, sb)
+        local sbGrad = make("UIGradient", {Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255)), Enabled = true}, sb)
         local sbt = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = C.BG, ZIndex = 5}, sb)
-        reg(function(c) sb.BackgroundColor3 = M.Island and c or C.Item2 end)
+        reg(function(c)
+            sb.BackgroundColor3 = M.Island and c or C.Item2
+            sbSt.Color = M.Island and c or C.Border
+            sbGrad.Color = ColorSequence.new(c, X.Accent2 or Color3.fromRGB(124, 92, 255))
+        end)
         local function paintB()
-            sb.BackgroundColor3 = M.Island and C.Accent or C.Item2
-            sbt.Text = M.Island and "SMART: ON" or "SMART: OFF"
-            sbt.TextColor3 = M.Island and C.BG or C.Dim
+            local on = M.Island and true or false
+            sb.BackgroundColor3 = on and C.Accent or C.Item2
+            sbGrad.Enabled = on
+            sbSt.Color = on and C.Accent or C.Border
+            sbt.Text = on and "SMART: ON" or "SMART: OFF"
+            sbt.TextColor3 = on and Color3.fromRGB(8, 12, 20) or C.Dim
         end
         paintB()
         sb.MouseButton1Click:Connect(function() M.Island = not M.Island if X.islandSet then X.islandSet(M.Island) end paintB() end)
@@ -603,7 +685,7 @@ do
                 if bn.Visible and main.Visible then pcall(function()
                     local g = X.GI
                     bt.Text = tostring(g and g.Name or "DRAXX")
-                    bs.Text = "ID " .. tostring(game.PlaceId) .. "  |  " .. #Players:GetPlayers() .. "/" .. Players.MaxPlayers .. " pemain  |  " .. (X.getPing and X.getPing() or "-")
+                    bs.Text = "ID " .. tostring(game.PlaceId) .. "  •  " .. #Players:GetPlayers() .. "/" .. Players.MaxPlayers .. " pemain  •  " .. (X.getPing and X.getPing() or "-")
                     sb.Visible = W >= 520
                     paintB()
                 end) end
@@ -660,13 +742,15 @@ do
     local posC, posE = UDim2.fromOffset(CW / 2 + 12, 150), nil
     local ipage = 1
     local isl = make("Frame", {Name = "Island", Size = UDim2.fromOffset(CW, CH), AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.fromOffset(CW / 2 + 12, 150), BackgroundColor3 = Color3.fromRGB(10, 14, 24), BackgroundTransparency = 0.08, BorderSizePixel = 0,
+        Position = UDim2.fromOffset(CW / 2 + 12, 150), BackgroundColor3 = Color3.fromRGB(9, 14, 24), BackgroundTransparency = 0.06, BorderSizePixel = 0,
         ClipsDescendants = true, ZIndex = 40}, gui)
     table.insert(X.ovl, isl)
     local icorner = make("UICorner", {CornerRadius = UDim.new(0, 14)}, isl)
-    local ist = make("UIStroke", {Color = C.Accent, Thickness = 1.2, Transparency = 0.28}, isl)
-    reg(function(c) ist.Color = C.Border:Lerp(c, 0.55) end)
-    make("UIGradient", {Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(18, 25, 42), Color3.fromRGB(8, 11, 18))}, isl)
+    local ist = make("UIStroke", {Color = C.Accent, Thickness = 1.2, Transparency = 0.25}, isl)
+    local islTop = make("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 6}, isl)
+    make("UIGradient", {Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, islTop)
+    reg(function(c) ist.Color = C.Border:Lerp(c, 0.55) islTop.BackgroundColor3 = c end)
+    make("UIGradient", {Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(16, 24, 42), Color3.fromRGB(8, 12, 20))}, isl)
     local ihit = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 1}, isl)
 
     -- Header saat expanded
@@ -679,19 +763,21 @@ do
     local rightL = make("TextLabel", {Size = UDim2.fromOffset(95, IH), Position = UDim2.new(1, -105, 0, 0), BackgroundTransparency = 1, Text = "",
         Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Dim, TextXAlignment = RIGHT, ZIndex = 3}, cL)
 
-    -- Pill ringkas saat tertutup (Glassmorphism AI Pill)
+    -- Pill ringkas saat tertutup (Futuristic Glassmorphism AI Pill + Mini Logo)
     local chipF = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2}, isl)
-    local chipBar = make("Frame", {Size = UDim2.new(0, 3, 1, -16), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 3}, chipF)
+    local chipBar = make("Frame", {Size = UDim2.new(0, 3, 1, -14), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 3}, chipF)
     make("UICorner", {CornerRadius = UDim.new(0, 2)}, chipBar)
+    make("UIGradient", {Rotation = 90, Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, chipBar)
     reg(function(c) chipBar.BackgroundColor3 = c end)
-    local chipOrb = make("Frame", {Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(16, 13), BackgroundColor3 = Color3.fromRGB(18, 28, 46), BorderSizePixel = 0, ZIndex = 3}, chipF)
-    make("UICorner", {CornerRadius = UDim.new(1, 0)}, chipOrb)
-    make("UIStroke", {Color = C.Accent, Thickness = 1.2, Transparency = 0.25}, chipOrb)
-    local chipDot = make("Frame", {Size = UDim2.fromOffset(7, 7), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 4}, chipOrb)
+    local chipOrb = make("Frame", {Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(14, 11), BackgroundColor3 = Color3.fromRGB(14, 23, 39), BorderSizePixel = 0, ZIndex = 3}, chipF)
+    make("UICorner", {CornerRadius = UDim.new(0, 6)}, chipOrb)
+    make("UIStroke", {Color = C.Accent, Thickness = 1, Transparency = 0.3}, chipOrb)
+    X.drawLogo(chipOrb, 16, UDim2.fromOffset(3, 3), C.Accent)
+    local chipDot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(1, -4, 0, -2), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 5}, chipOrb)
     make("UICorner", {CornerRadius = UDim.new(1, 0)}, chipDot)
-    local chipR1 = make("TextLabel", {Size = UDim2.new(1, -50, 0, 15), Position = UDim2.fromOffset(40, 5), BackgroundTransparency = 1, Text = "DRAXX AI ASSISTANT", Font = Enum.Font.GothamBold,
+    local chipR1 = make("TextLabel", {Size = UDim2.new(1, -50, 0, 15), Position = UDim2.fromOffset(42, 5), BackgroundTransparency = 1, Text = "DRAXX AI", Font = Enum.Font.GothamBold,
         TextSize = 10, TextColor3 = Color3.fromRGB(238, 244, 255), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3}, chipF)
-    local chipR2 = make("TextLabel", {Size = UDim2.new(1, -48, 0, 14), Position = UDim2.fromOffset(40, 23), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code, RichText = true,
+    local chipR2 = make("TextLabel", {Size = UDim2.new(1, -48, 0, 14), Position = UDim2.fromOffset(42, 23), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code, RichText = true,
         TextSize = 9, TextColor3 = Color3.fromRGB(156, 170, 194), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3}, chipF)
 
     -- Konten Expanded: 4 Kategori Jelas & Rapi (AI HOME | TACTICAL | VISUAL & ESP | CHARACTER)
@@ -705,12 +791,18 @@ do
     local ptab = {}
 
     local function smallBtn(parent, text, x, y, w, h, cb)
-        local b = make("TextButton", {Size = UDim2.fromOffset(w, h or 22), Position = UDim2.fromOffset(x, y), BackgroundColor3 = Color3.fromRGB(20, 27, 42), Text = text,
+        local b = make("TextButton", {Size = UDim2.fromOffset(w, h or 22), Position = UDim2.fromOffset(x, y), BackgroundColor3 = Color3.fromRGB(18, 26, 42), Text = text,
             Font = Enum.Font.GothamSemibold, TextSize = 9, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5}, parent)
         make("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
         local bs = make("UIStroke", {Color = C.Border, Thickness = 1, Transparency = 0.25}, b)
         b.MouseButton1Click:Connect(function() idleAt = tick() pcall(cb) if X.uiTick then X.uiTick() end end)
         return b, bs
+    end
+    local function paintBtnOn(b, st, on, offCol)
+        b.BackgroundColor3 = on and Color3.fromRGB(22, 46, 66) or Color3.fromRGB(18, 26, 42)
+        b.TextColor3 = on and C.Accent or (offCol or C.Text)
+        st.Color = on and C.Accent or C.Border
+        st.Transparency = on and 0.05 or 0.28
     end
     local function islLbl(parent, x, y, w, size, col)
         return make("TextLabel", {Size = UDim2.fromOffset(w, 15), Position = UDim2.fromOffset(x, y), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.Code,
@@ -738,12 +830,14 @@ do
     local cellV = {}
     for i, cap in ipairs({"FPS", "PING", "PLAYER", "SESI"}) do
         local x0 = 12 + (i - 1) * 84
-        local card = make("Frame", {Size = UDim2.fromOffset(78, 34), Position = UDim2.fromOffset(x0, 21), BackgroundColor3 = Color3.fromRGB(16, 22, 35), BorderSizePixel = 0, ZIndex = 3}, pg1)
-        make("UICorner", {CornerRadius = UDim.new(0, 6)}, card)
-        make("UIStroke", {Color = C.Border, Thickness = 1, Transparency = 0.4}, card)
-        make("TextLabel", {Size = UDim2.new(1, -8, 0, 10), Position = UDim2.fromOffset(6, 3), BackgroundTransparency = 1, Text = cap, Font = Enum.Font.Code,
+        local card = make("Frame", {Size = UDim2.fromOffset(78, 36), Position = UDim2.fromOffset(x0, 20), BackgroundColor3 = Color3.fromRGB(15, 22, 36), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 3}, pg1)
+        make("UICorner", {CornerRadius = UDim.new(0, 7)}, card)
+        make("UIStroke", {Color = C.Border, Thickness = 1, Transparency = 0.35}, card)
+        local ctop = make("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 4}, card)
+        make("UIGradient", {Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, ctop)
+        make("TextLabel", {Size = UDim2.new(1, -8, 0, 10), Position = UDim2.fromOffset(6, 5), BackgroundTransparency = 1, Text = cap, Font = Enum.Font.Code,
             TextSize = 8, TextColor3 = C.Dim, TextXAlignment = LEFT, ZIndex = 4}, card)
-        cellV[i] = make("TextLabel", {Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(6, 14), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.GothamBold,
+        cellV[i] = make("TextLabel", {Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(6, 16), BackgroundTransparency = 1, Text = "-", Font = Enum.Font.GothamBold,
             TextSize = 12, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = LEFT, ZIndex = 4}, card)
     end
     local thrL = islLbl(pg1, 12, 60, 328, 9, C.Dim)
@@ -770,7 +864,10 @@ do
     local crow = {}
     for k = 1, 3 do
         local y = (k - 1) * 25
-        local lb = islLbl(pg2, 12, y + 4, 266, 9)
+        local rowBg = make("Frame", {Size = UDim2.fromOffset(328, 22), Position = UDim2.fromOffset(12, y), BackgroundColor3 = Color3.fromRGB(15, 22, 36), BorderSizePixel = 0, ZIndex = 3}, pg2)
+        make("UICorner", {CornerRadius = UDim.new(0, 6)}, rowBg)
+        make("UIStroke", {Color = C.Border, Thickness = 1, Transparency = 0.45}, rowBg)
+        local lb = islLbl(pg2, 18, y + 3, 258, 9)
         local tb = smallBtn(pg2, "TP", 286, y + 1, 52, 20, function()
             local e = crow[k].e
             if e then task.spawn(function()
@@ -778,7 +875,7 @@ do
                 if p and X.tpTo(p, ex) then notify("TP: " .. X.cut(e.label, 26)) else notify("Posisi belum ke-load") end
             end) end
         end)
-        crow[k] = {lb = lb, tb = tb}
+        crow[k] = {lb = lb, tb = tb, bg = rowBg}
     end
     local u4 = islLbl(pg2, 12, 78, 328, 9, C.Dim)
     local bkL = islLbl(pg2, 12, 93, 328, 9, Color3.fromRGB(255, 110, 90))
@@ -841,8 +938,13 @@ do
     local espInfo = islLbl(pg3, 12, 118, 328, 9, C.Dim)
 
     -- TAB 4: CHARACTER & TOOLS (Speedometer, Kompas, Movement, Combat/Object, Waypoint)
-    local a1, a2 = islLbl(pg4, 12, 2, 150, 12, Color3.new(1, 1, 1)), islLbl(pg4, 174, 2, 160, 12, Color3.new(1, 1, 1))
-    local a3 = islLbl(pg4, 12, 18, 328, 9, C.Dim)
+    for xi, xPos in ipairs({12, 178}) do
+        local box = make("Frame", {Size = UDim2.fromOffset(162, 18), Position = UDim2.fromOffset(xPos, 0), BackgroundColor3 = Color3.fromRGB(15, 22, 36), BorderSizePixel = 0, ZIndex = 3}, pg4)
+        make("UICorner", {CornerRadius = UDim.new(0, 5)}, box)
+        make("UIStroke", {Color = C.Border, Thickness = 1, Transparency = 0.45}, box)
+    end
+    local a1, a2 = islLbl(pg4, 18, 1, 150, 11, Color3.new(1, 1, 1)), islLbl(pg4, 184, 1, 150, 11, Color3.new(1, 1, 1))
+    local a3 = islLbl(pg4, 12, 20, 328, 9, C.Dim)
     local cbtn = {}
     local function cBtn(text, col, row, getOn, cb)
         local b, bs = smallBtn(pg4, text, 12 + col * 84, 38 + row * 31, 78, 25, cb)
@@ -931,26 +1033,28 @@ do
             end) end
         end
     end)
-    do -- monitor performa kecil (bisa digeser, posisi tersimpan), hanya update 2x/dtk saat tampil
+    do -- monitor performa futuristik (dark navy glass + strip gradien cyan-ungu, bisa digeser)
         local vp0 = Camera.ViewportSize
-        local pf = make("Frame", {Name = "PerfHud", Size = UDim2.fromOffset(140, 42), Position = UDim2.fromOffset(vp0.X - 150, 8), BackgroundColor3 = Color3.fromRGB(6, 6, 8),
-            BackgroundTransparency = 0.08, BorderSizePixel = 0, Active = true, Visible = M.PerfHud == true, ZIndex = 45}, gui)
-        corner(pf, 6)
-        local pst = make("UIStroke", {Color = C.Border, Thickness = 1}, pf)
-        reg(function(c) pst.Color = C.Border:Lerp(c, 0.35) end)
+        local pf = make("Frame", {Name = "PerfHud", Size = UDim2.fromOffset(162, 46), Position = UDim2.fromOffset(vp0.X - 172, 10), BackgroundColor3 = Color3.fromRGB(10, 15, 26),
+            BackgroundTransparency = 0.08, BorderSizePixel = 0, Active = true, Visible = M.PerfHud == true, ClipsDescendants = true, ZIndex = 45}, gui)
+        corner(pf, 8)
+        local pTop = make("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 47}, pf)
+        make("UIGradient", {Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, pTop)
+        local pst = make("UIStroke", {Color = C.Border:Lerp(C.Accent, 0.35), Thickness = 1}, pf)
+        reg(function(c) pst.Color = C.Border:Lerp(c, 0.35) pTop.BackgroundColor3 = c end)
         table.insert(X.ovl, pf)
-        local function pl(y) return make("TextLabel", {Size = UDim2.new(1, -12, 0, 14), Position = UDim2.fromOffset(8, y), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code, RichText = true,
+        local function pl(y) return make("TextLabel", {Size = UDim2.new(1, -16, 0, 15), Position = UDim2.fromOffset(9, y), BackgroundTransparency = 1, Text = "", Font = Enum.Font.Code, RichText = true,
             TextSize = 10, TextColor3 = Color3.fromRGB(232, 238, 248), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 46}, pf) end
-        local p1, p2 = pl(5), pl(22)
+        local p1, p2 = pl(7), pl(25)
         X.perfFrame = pf
         function X.perfSet(on) pf.Visible = on and true or false end
-        function X.perfReset() local v = Camera.ViewportSize pf.Position = UDim2.fromOffset(v.X - 150, 8) X.perfMoved = false end
+        function X.perfReset() local v = Camera.ViewportSize pf.Position = UDim2.fromOffset(v.X - 172, 10) X.perfMoved = false end
         pf.InputBegan:Connect(function(i)
             if not isPress(i) then return end
             local start, sp = i.Position, pf.Position
             startDrag(function(p)
                 local d, v = p - start, Camera.ViewportSize
-                pf.Position = UDim2.fromOffset(math.clamp(sp.X.Offset + d.X, 0, v.X - 140), math.clamp(sp.Y.Offset + d.Y, 0, v.Y - 42))
+                pf.Position = UDim2.fromOffset(math.clamp(sp.X.Offset + d.X, 0, v.X - 162), math.clamp(sp.Y.Offset + d.Y, 0, v.Y - 46))
                 X.perfMoved = true
             end)
         end)
@@ -1036,9 +1140,7 @@ do
             if X.nearestInc then e, d = X.nearestInc() end
             callL.Text = e and ("CALL  " .. X.cut(e.label, 30) .. "  (" .. math.floor(d) .. "m)") or "CALL  belum ada kejadian aktif"
             for _, hb in ipairs(hbtn) do
-                local on = hb.get and hb.get()
-                hb.b.TextColor3 = on and C.Accent or C.Text
-                hb.st.Color = on and C.Accent or C.Border
+                paintBtnOn(hb.b, hb.st, hb.get and hb.get())
             end
         elseif page == 2 then
             local rows, nb = {}, 0
@@ -1055,6 +1157,7 @@ do
                 cr.e = rw and rw.e or nil
                 cr.lb.Text = rw and string.format("%s  %s  %dm", rw.e.tag, X.cut(rw.e.label, 28), math.floor(rw.d)) or (k == 1 and "Belum ada Call aktif" or "")
                 cr.tb.Visible = rw ~= nil
+                if cr.bg then cr.bg.Visible = rw ~= nil or k == 1 end
             end
             local nu = X.nearUnit and X.nearUnit()
             if nu and rr and nu.Character and nu.Character:FindFirstChild("HumanoidRootPart") then
@@ -1064,15 +1167,11 @@ do
             bkL.Text = nb > 0 and (nb .. " UNIT MINTA BACKUP!") or (#X.Inc.list .. " Call aktif terdeteksi")
             bkL.TextColor3 = nb > 0 and Color3.fromRGB(255, 110, 90) or C.Dim
             for _, tb in ipairs(tacBtns) do
-                local on = tb.get and tb.get()
-                tb.b.TextColor3 = on and C.Accent or C.Text
-                tb.st.Color = on and C.Accent or C.Border
+                paintBtnOn(tb.b, tb.st, tb.get and tb.get())
             end
         elseif page == 3 then
             for _, t in ipairs(etog) do
-                local on = t.t[1][t.t[2]]
-                t.b.TextColor3 = on and C.Accent or C.Dim
-                t.st.Color = on and C.Accent or C.Border
+                paintBtnOn(t.b, t.st, t.t[1][t.t[2]], C.Dim)
             end
             styleBtn.Text = "CARD: " .. string.upper(tostring(S.Player.CardStyle or S.Player.Style or "Modern"):sub(1, 6))
             styleBtn.TextColor3 = C.Accent
@@ -1082,17 +1181,15 @@ do
                 local v = rr.AssemblyLinearVelocity
                 local sp = Vector3.new(v.X, 0, v.Z).Magnitude
                 local mph = math.floor(sp * 0.626)
-                a1.Text = string.format("%d MPH", mph) a1.TextColor3 = Color3.new(1, 1, 1)
+                a1.Text = string.format("SPEED  %d MPH", mph) a1.TextColor3 = Color3.new(1, 1, 1)
                 local lv = Camera.CFrame.LookVector
                 local hd = math.deg(math.atan2(lv.X, -lv.Z)) % 360
                 local dirs = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}
-                a2.Text = string.format("%s  %d deg", dirs[math.floor((hd + 22.5) / 45) % 8 + 1], math.floor(hd))
+                a2.Text = string.format("ARAH  %s %d°", dirs[math.floor((hd + 22.5) / 45) % 8 + 1], math.floor(hd))
                 a3.Text = string.format("POS  %d, %d, %d", rr.Position.X, rr.Position.Y, rr.Position.Z)
             end
             for _, cb in ipairs(cbtn) do
-                local on = cb.get and cb.get()
-                cb.b.TextColor3 = on and C.Accent or C.Dim
-                cb.st.Color = on and C.Accent or C.Border
+                paintBtnOn(cb.b, cb.st, cb.get and cb.get(), C.Dim)
             end
             aInfo.Text = X.grab and ("OBJEK: " .. X.cut(X.grab.name, 30)) or ((X.SP and X.SP.on) and ("SPEC: " .. X.cut(X.SP.label or "-", 28)) or "Semua kontrol aktif & terhubung langsung")
         end
@@ -1188,10 +1285,11 @@ do
             else
                 t.page.Visible = false
             end
-            tw(t.btn, {BackgroundTransparency = on and 0.9 or 1}, 0.15)
+            tw(t.btn, {BackgroundTransparency = on and 0.86 or 1}, 0.16)
+            if t.bst then t.bst.Transparency = on and 0.35 or 1 end
             t.code.TextColor3 = Color3.new(1, 1, 1)
             t.label.TextColor3 = on and C.Text or C.Dim
-            if t.box then tw(t.box, {BackgroundColor3 = on and C.Accent or C.Item2}, 0.15) end
+            if t.box then tw(t.box, {BackgroundColor3 = on and C.Accent or C.Item2}, 0.16) end
             t.bar.Visible = on
         end
         Win.current = name
@@ -1207,18 +1305,21 @@ do
 
     function Win.AddTab(name, iconKey, order, group, defCollapsed)
     if Win.tabs[name] and Win.tabs[name].T then return Win.tabs[name].T end
-        local btn = make("TextButton", {Size = UDim2.new(1, -10, 0, 50), BackgroundColor3 = C.Accent, BackgroundTransparency = 1,
+        local btn = make("TextButton", {Size = UDim2.new(1, -10, 0, 52), BackgroundColor3 = C.Accent, BackgroundTransparency = 1,
             Text = "", AutoButtonColor = false, LayoutOrder = order or 50}, tabList)
-        corner(btn, 7)
-        local box = make("Frame", {Size = UDim2.fromOffset(32, 21), Position = UDim2.new(0.5, -16, 0, 6), BackgroundColor3 = C.Item2, BorderSizePixel = 0}, btn)
+        corner(btn, 8)
+        local bst = make("UIStroke", {Color = C.Accent, Thickness = 1, Transparency = 1}, btn)
+        local box = make("Frame", {Size = UDim2.fromOffset(32, 22), Position = UDim2.new(0.5, -16, 0, 6), BackgroundColor3 = C.Item2, BorderSizePixel = 0}, btn)
         corner(box, 6)
         local code = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
             Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Dim}, box)
         X.tabIcon(box, name)
-        local label = make("TextLabel", {Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 31), BackgroundTransparency = 1, Text = name,
+        local label = make("TextLabel", {Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 32), BackgroundTransparency = 1, Text = name,
             Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Dim, TextTruncate = Enum.TextTruncate.AtEnd}, btn)
-        local bar = make("Frame", {Size = UDim2.fromOffset(3, 26), Position = UDim2.fromOffset(0, 12), BackgroundColor3 = C.Accent, BorderSizePixel = 0, Visible = false}, btn)
-        reg(function(c) bar.BackgroundColor3 = c btn.BackgroundColor3 = c end)
+        local bar = make("Frame", {Size = UDim2.fromOffset(3, 28), Position = UDim2.fromOffset(0, 12), BackgroundColor3 = C.Accent, BorderSizePixel = 0, Visible = false}, btn)
+        corner(bar, 2)
+        make("UIGradient", {Rotation = 90, Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, bar)
+        reg(function(c) bar.BackgroundColor3 = c btn.BackgroundColor3 = c bst.Color = c end)
         local page = make("ScrollingFrame", {Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundTransparency = 1,
             BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new(),
             AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false}, content)
@@ -1230,7 +1331,7 @@ do
                 AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, holder)
             make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, cols[i])
         end
-        local t = {btn = btn, box = box, page = page, bar = bar, label = label, code = code, on = false, group = group, defCollapsed = defCollapsed, secN = 0}
+        local t = {btn = btn, bst = bst, box = box, page = page, bar = bar, label = label, code = code, on = false, group = group, defCollapsed = defCollapsed, secN = 0}
         Win.tabs[name] = t
         btn.MouseEnter:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 0.94}, 0.1) end end)
         btn.MouseLeave:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 1}, 0.1) end end)
@@ -1268,33 +1369,38 @@ do
         end
         local function newCard(title, collapsed)
             nOrd = nOrd + 1
-            local f = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = C.Item, BorderSizePixel = 0, LayoutOrder = nOrd}, nil)
-            make("UICorner", {CornerRadius = UDim.new(0, 7)}, f)
-            make("UIStroke", {Color = C.Border, Thickness = 1}, f)
+            local f = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = C.Item, BorderSizePixel = 0, ClipsDescendants = true, LayoutOrder = nOrd}, nil)
+            make("UICorner", {CornerRadius = UDim.new(0, 8)}, f)
+            local fst = make("UIStroke", {Color = C.Border, Thickness = 1}, f)
             make("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder}, f)
             local c = {frame = f, open = not collapsed, cat = t.curCat}
             if title ~= "" then
-                local hd = make("TextButton", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = C.Item2, BackgroundTransparency = 0.6, BorderSizePixel = 0, Text = "", AutoButtonColor = false, LayoutOrder = 0}, f)
-                local hb = make("Frame", {Size = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(8, 5), BackgroundColor3 = C.Accent, BackgroundTransparency = 0.82, BorderSizePixel = 0}, hd)
-                corner(hb, 5)
+                local hd = make("TextButton", {Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = C.Item2, BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, LayoutOrder = 0}, f)
+                local hb = make("Frame", {Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(9, 5), BackgroundColor3 = C.Accent, BackgroundTransparency = 0.84, BorderSizePixel = 0}, hd)
+                corner(hb, 6)
+                local hbst = make("UIStroke", {Color = C.Accent, Thickness = 1, Transparency = 0.55}, hb)
                 local hl = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = string.upper(string.sub(title, 1, 1)), Font = Enum.Font.GothamBold,
                     TextSize = 11, TextColor3 = C.Accent}, hb)
-                reg(function(cc) hb.BackgroundColor3 = cc hl.TextColor3 = cc end)
-                make("TextLabel", {Size = UDim2.new(1, -66, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, Text = string.upper(title),
+                reg(function(cc) hb.BackgroundColor3 = cc hbst.Color = cc hl.TextColor3 = cc end)
+                make("TextLabel", {Size = UDim2.new(1, -68, 1, 0), Position = UDim2.fromOffset(38, 0), BackgroundTransparency = 1, Text = string.upper(title),
                     Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, hd)
-                local arrow = make("TextLabel", {Size = UDim2.fromOffset(24, 30), Position = UDim2.new(1, -28, 0, 0), BackgroundTransparency = 1,
+                local arrow = make("TextLabel", {Size = UDim2.fromOffset(24, 32), Position = UDim2.new(1, -28, 0, 0), BackgroundTransparency = 1,
                     Text = c.open and "▾" or "▸", Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.Dim}, hd)
+                local hdiv = make("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.Border, BackgroundTransparency = 0.4, BorderSizePixel = 0, Visible = c.open}, hd)
+                hd.MouseEnter:Connect(function() fst.Color = C.Border:Lerp(C.Accent, 0.35) tw(hd, {BackgroundTransparency = 0.32}, 0.12) end)
+                hd.MouseLeave:Connect(function() fst.Color = C.Border tw(hd, {BackgroundTransparency = 0.45}, 0.12) end)
                 hd.MouseButton1Click:Connect(function()
                     c.open = not c.open
                     arrow.Text = c.open and "▾" or "▸"
+                    hdiv.Visible = c.open
                     c.body.Visible = c.open
                 end)
             end
             c.body = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1, Visible = c.open}, f)
-            make("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, c.body)
-            make("UIPadding", {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 9),
-                PaddingTop = UDim.new(0, title == "" and 9 or 0)}, c.body)
-            c.est = (title ~= "" and 28 or 9) + 9
+            make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, c.body)
+            make("UIPadding", {PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 11), PaddingBottom = UDim.new(0, 10),
+                PaddingTop = UDim.new(0, title == "" and 10 or 4)}, c.body)
+            c.est = (title ~= "" and 32 or 10) + 10
             table.insert(cards, c)
             cur = c
             schedule()
@@ -1334,11 +1440,13 @@ do
             for i, b in ipairs(t.catBtns) do b.btn.Size = UDim2.new(1 / n, -4, 1, 0) b.btn.Position = UDim2.new((i - 1) / n, 0, 0, 0) end
             local b = make("TextButton", {Size = UDim2.new(1 / n, -4, 1, 0), Position = UDim2.new((n - 1) / n, 0, 0, 0), BackgroundColor3 = C.Item, Text = name,
                 Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd}, t.catBar)
+            corner(b, 6)
             local st = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
             t.catBtns[n] = {btn = b, st = st}
             local function paintC()
                 for i, cb in ipairs(t.catBtns) do
                     local on = t.cats[i] == t.activeCat
+                    cb.btn.BackgroundColor3 = on and C.Item2:Lerp(C.Accent, 0.18) or C.Item
                     cb.btn.TextColor3 = on and C.Accent or C.Dim
                     cb.st.Color = on and C.Accent or C.Border
                 end
@@ -1358,28 +1466,31 @@ do
 
         function T:Toggle(text, tbl, key, cb)
             local r = row(30)
-            lbl(r, text, UDim2.new(1, -52, 1, 0))
-            local OFFK = Color3.fromRGB(120, 132, 152)
-            local track = make("Frame", {Size = UDim2.fromOffset(44, 20), Position = UDim2.new(1, -44, 0.5, -10), BorderSizePixel = 0,
+            corner(r, 6)
+            lbl(r, text, UDim2.new(1, -54, 1, 0))
+            local OFFK = Color3.fromRGB(128, 142, 166)
+            local track = make("Frame", {Size = UDim2.fromOffset(46, 22), Position = UDim2.new(1, -46, 0.5, -11), BorderSizePixel = 0,
                 BackgroundColor3 = tbl[key] and C.Accent or C.Item2}, r)
             make("UICorner", {CornerRadius = UDim.new(1, 0)}, track)
-            local knob = make("Frame", {Size = UDim2.fromOffset(14, 14), Position = tbl[key] and UDim2.fromOffset(28, 3) or UDim2.fromOffset(3, 3),
+            local tst = make("UIStroke", {Color = tbl[key] and C.Accent or C.Border, Thickness = 1, Transparency = 0.25}, track)
+            local knob = make("Frame", {Size = UDim2.fromOffset(16, 16), Position = tbl[key] and UDim2.fromOffset(27, 3) or UDim2.fromOffset(3, 3),
                 BackgroundColor3 = tbl[key] and Color3.new(1, 1, 1) or OFFK, BorderSizePixel = 0}, track)
             make("UICorner", {CornerRadius = UDim.new(1, 0)}, knob)
-            local ttx = make("TextLabel", {Size = UDim2.fromOffset(24, 20), Position = tbl[key] and UDim2.fromOffset(4, 0) or UDim2.fromOffset(18, 0), BackgroundTransparency = 1,
+            local ttx = make("TextLabel", {Size = UDim2.fromOffset(24, 22), Position = tbl[key] and UDim2.fromOffset(4, 0) or UDim2.fromOffset(19, 0), BackgroundTransparency = 1,
                 Text = tbl[key] and "ON" or "OFF", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = tbl[key] and C.BG or C.Dim}, track)
-            reg(function(c) if tbl[key] then track.BackgroundColor3 = c end end)
+            reg(function(c) if tbl[key] then track.BackgroundColor3 = c tst.Color = c end end)
             local hit = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3}, r)
             hover(r, hit)
             local function paint(anim)
                 local on = tbl[key] and true or false
-                local pos = on and UDim2.fromOffset(28, 3) or UDim2.fromOffset(3, 3)
+                local pos = on and UDim2.fromOffset(27, 3) or UDim2.fromOffset(3, 3)
                 ttx.Text = on and "ON" or "OFF"
-                ttx.TextColor3 = on and C.BG or C.Dim
-                ttx.Position = on and UDim2.fromOffset(4, 0) or UDim2.fromOffset(18, 0)
+                ttx.TextColor3 = on and Color3.fromRGB(8, 12, 20) or C.Dim
+                ttx.Position = on and UDim2.fromOffset(4, 0) or UDim2.fromOffset(19, 0)
+                tst.Color = on and C.Accent or C.Border
                 if anim then
-                    tw(track, {BackgroundColor3 = on and C.Accent or C.Item2}, 0.15)
-                    tw(knob, {Position = pos, BackgroundColor3 = on and Color3.new(1, 1, 1) or OFFK}, 0.15)
+                    tw(track, {BackgroundColor3 = on and C.Accent or C.Item2}, 0.16)
+                    tw(knob, {Position = pos, BackgroundColor3 = on and Color3.new(1, 1, 1) or OFFK}, 0.16)
                 else
                     track.BackgroundColor3 = on and C.Accent or C.Item2 knob.Position = pos knob.BackgroundColor3 = on and Color3.new(1, 1, 1) or OFFK
                 end
@@ -1396,16 +1507,20 @@ do
             step = step or 1
             local function fmt(v) return step < 0.1 and string.format("%.2f", v) or (step < 1 and string.format("%.1f", v) or tostring(math.floor(v + 0.5))) end
             local function rel(v) return math.clamp((v - min) / (max - min), 0, 1) end
-            local r = row(36)
-            lbl(r, text, UDim2.new(1, -112, 0, 16), UDim2.fromOffset(0, 2))
-            local val = make("TextLabel", {Size = UDim2.fromOffset(52, 16), Position = UDim2.new(1, -96, 0, 2), BackgroundTransparency = 1,
+            local r = row(38)
+            lbl(r, text, UDim2.new(1, -114, 0, 17), UDim2.fromOffset(0, 2))
+            local val = make("TextLabel", {Size = UDim2.fromOffset(52, 17), Position = UDim2.new(1, -98, 0, 2), BackgroundTransparency = 1,
                 Text = fmt(tbl[key]), Font = Enum.Font.Code, TextSize = 11, TextColor3 = C.Accent, TextXAlignment = RIGHT}, r)
-            local bar = make("Frame", {Size = UDim2.new(1, 0, 0, 3), Position = UDim2.fromOffset(0, 27), BackgroundColor3 = C.Item2, BorderSizePixel = 0}, r)
+            local bar = make("Frame", {Size = UDim2.new(1, 0, 0, 5), Position = UDim2.fromOffset(0, 27), BackgroundColor3 = C.Item2, BorderSizePixel = 0}, r)
+            make("UICorner", {CornerRadius = UDim.new(1, 0)}, bar)
             local fill = make("Frame", {Size = UDim2.new(rel(tbl[key]), 0, 1, 0), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, bar)
-            local knob = make("Frame", {Size = UDim2.fromOffset(9, 9), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
-                BackgroundColor3 = C.Accent, BorderSizePixel = 0}, fill)
-            make("UICorner", {CornerRadius = UDim.new(0, 5)}, knob)
-            reg(function(c) fill.BackgroundColor3 = c val.TextColor3 = c knob.BackgroundColor3 = c end)
+            make("UICorner", {CornerRadius = UDim.new(1, 0)}, fill)
+            local fGrad = make("UIGradient", {Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, fill)
+            local knob = make("Frame", {Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
+                BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0}, fill)
+            make("UICorner", {CornerRadius = UDim.new(1, 0)}, knob)
+            local kst = make("UIStroke", {Color = C.Accent, Thickness = 1.8}, knob)
+            reg(function(c) fill.BackgroundColor3 = c val.TextColor3 = c kst.Color = c fGrad.Color = ColorSequence.new(c, X.Accent2 or Color3.fromRGB(124, 92, 255)) end)
             local function apply(v, fire)
                 v = math.clamp(v, min, max)
                 tbl[key] = v
@@ -1414,9 +1529,12 @@ do
                 if fire and cb then cb(v) end
             end
             for si, sg in ipairs({{"-", -1}, {"+", 1}}) do
-                local sbn = make("TextButton", {Size = UDim2.fromOffset(20, 17), Position = UDim2.new(1, -44 + (si - 1) * 22, 0, 1), BackgroundColor3 = C.Item2, Text = sg[1],
+                local sbn = make("TextButton", {Size = UDim2.fromOffset(20, 18), Position = UDim2.new(1, -44 + (si - 1) * 22, 0, 1), BackgroundColor3 = C.Item2, Text = sg[1],
                     Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 4}, r)
-                corner(sbn, 4)
+                corner(sbn, 5)
+                local sst = make("UIStroke", {Color = C.Border, Thickness = 1, Transparency = 0.35}, sbn)
+                sbn.MouseEnter:Connect(function() sst.Color = C.Accent sbn.TextColor3 = C.Accent end)
+                sbn.MouseLeave:Connect(function() sst.Color = C.Border sbn.TextColor3 = C.Text end)
                 sbn.MouseButton1Click:Connect(function() apply(math.floor((tbl[key] + sg[2] * step) / step + 0.5) * step, true) end)
             end
             local function fromX(x)
@@ -1426,11 +1544,11 @@ do
             r.InputBegan:Connect(function(i)
                 if isPress(i) and i.Position.Y >= bar.AbsolutePosition.Y - 10 then
                     page.ScrollingEnabled = false
-                    tw(knob, {Size = UDim2.fromOffset(13, 13)}, 0.1)
+                    tw(knob, {Size = UDim2.fromOffset(14, 14)}, 0.1)
                     fromX(i.Position.X)
                     startDrag(function(p) fromX(p.X) end, function()
                         page.ScrollingEnabled = true
-                        tw(knob, {Size = UDim2.fromOffset(9, 9)}, 0.1)
+                        tw(knob, {Size = UDim2.fromOffset(12, 12)}, 0.1)
                     end)
                 end
             end)
@@ -1451,14 +1569,15 @@ do
             local function paint()
                 for i, b in ipairs(btns) do
                     local on = i == sel
+                    b.btn.BackgroundColor3 = on and C.Item2:Lerp(C.Accent, 0.2) or C.Item2
                     b.btn.TextColor3 = on and C.Accent or C.Dim
                     b.st.Color = on and C.Accent or C.Border
                 end
             end
             for i, opt in ipairs(options) do
-                local b = make("TextButton", {Size = UDim2.new(1 / ncol, -4, 0, 22), Position = UDim2.new(((i - 1) % ncol) / ncol, 0, 0, 20 + math.floor((i - 1) / ncol) * 26),
+                local b = make("TextButton", {Size = UDim2.new(1 / ncol, -4, 0, 23), Position = UDim2.new(((i - 1) % ncol) / ncol, 0, 0, 20 + math.floor((i - 1) / ncol) * 26),
                     BackgroundColor3 = C.Item2, Text = opt, Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0}, r)
-                corner(b, 2)
+                corner(b, 5)
                 local st = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
                 btns[i] = {btn = b, st = st}
                 b.MouseButton1Click:Connect(function()
@@ -1468,21 +1587,22 @@ do
                     if cb then cb(opt) end
                 end)
             end
+            paint()
             reg(function() paint() end)
             table.insert(syncs, function() sel = table.find(options, tbl[key]) or sel paint() end)
         end
 
         function T:Cycle(text, tbl, key, options, cb)
-            local r = row(26)
-            lbl(r, text, UDim2.new(1, -108, 1, 0))
-            local b = make("TextButton", {Size = UDim2.fromOffset(104, 20), Position = UDim2.new(1, -104, 0.5, -10), BackgroundColor3 = C.Item2,
+            local r = row(28)
+            lbl(r, text, UDim2.new(1, -112, 1, 0))
+            local b = make("TextButton", {Size = UDim2.fromOffset(108, 22), Position = UDim2.new(1, -108, 0.5, -11), BackgroundColor3 = C.Item2,
                 Text = "", AutoButtonColor = false, BorderSizePixel = 0}, r)
-            corner(b, 2)
+            corner(b, 5)
             local bst = make("UIStroke", {Color = C.Border, Thickness = 1}, b)
-            local vl = make("TextLabel", {Size = UDim2.new(1, -18, 1, 0), Position = UDim2.fromOffset(7, 0), BackgroundTransparency = 1, Text = tostring(tbl[key]),
+            local vl = make("TextLabel", {Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1, Text = tostring(tbl[key]),
                 Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Text, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd}, b)
-            make("TextLabel", {Size = UDim2.fromOffset(14, 20), Position = UDim2.new(1, -15, 0, 0), BackgroundTransparency = 1, Text = "v",
-                Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Dim}, b)
+            make("TextLabel", {Size = UDim2.fromOffset(14, 22), Position = UDim2.new(1, -16, 0, 0), BackgroundTransparency = 1, Text = "▾",
+                Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = C.Accent}, b)
             table.insert(syncs, function() vl.Text = tostring(tbl[key]) end)
             b.MouseEnter:Connect(function() bst.Color = C.Accent end)
             b.MouseLeave:Connect(function() bst.Color = C.Border end)
@@ -1495,12 +1615,13 @@ do
         end
 
         function T:Input(text, tbl, key, cb)
-            local r = row(26)
+            local r = row(28)
             lbl(r, text, UDim2.new(0.4, 0, 1, 0))
-            local box = make("TextBox", {Size = UDim2.new(0.6, -4, 0, 20), Position = UDim2.new(0.4, 4, 0.5, -10), BackgroundColor3 = C.Item2,
+            local box = make("TextBox", {Size = UDim2.new(0.6, -4, 0, 22), Position = UDim2.new(0.4, 4, 0.5, -11), BackgroundColor3 = C.Item2,
                 Text = tostring(tbl[key]), PlaceholderText = "...", Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Text,
                 ClearTextOnFocus = false, BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd}, r)
-            corner(box, 2)
+            corner(box, 5)
+            make("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, box)
             local st = make("UIStroke", {Color = C.Border, Thickness = 1}, box)
             box.Focused:Connect(function() st.Color = C.Accent end)
             box.FocusLost:Connect(function()
@@ -1520,6 +1641,7 @@ do
             for i, c in ipairs(PALETTE) do
                 local b = make("TextButton", {Size = UDim2.fromOffset(16, 16), Position = UDim2.new(0, 56 + (i - 1) * 21, 0.5, -8),
                     BackgroundColor3 = c, Text = "", AutoButtonColor = false, BorderSizePixel = 0}, r)
+                corner(b, 4)
                 sw[c] = make("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 0}, b)
                 b.MouseButton1Click:Connect(function() tbl[key] = c refresh() end)
             end
@@ -1530,11 +1652,14 @@ do
             local primary = kind == "primary"
             local h = primary and 32 or 30
             local c = cur or newCard("", false)
-            c.est = c.est + h + 3
+            c.est = c.est + h + 4
             local b = make("TextButton", {Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = primary and C.Accent or C.Item2, Text = text, Font = Enum.Font.GothamBold,
-                TextSize = 10, TextColor3 = primary and Color3.fromRGB(10, 10, 10) or C.Text, AutoButtonColor = false, BorderSizePixel = 0,
+                TextSize = 10, TextColor3 = primary and Color3.fromRGB(8, 12, 20) or C.Text, AutoButtonColor = false, BorderSizePixel = 0,
                 LayoutOrder = nextOrder(), ClipsDescendants = true}, c.body)
-            corner(b, 2)
+            corner(b, 6)
+            if primary then
+                make("UIGradient", {Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, b)
+            end
             local st = make("UIStroke", {Color = primary and C.Accent or C.Border, Thickness = 1}, b)
             reg(function(cc) if primary then b.BackgroundColor3 = cc st.Color = cc end end)
             b.MouseEnter:Connect(function()
@@ -1801,10 +1926,11 @@ function X.placeCard(d, left, top, w, h)
     local vp = Camera.ViewportSize
     if not d.uid then X.uidN = (X.uidN or 0) + 1 d.uid = X.uidN end
     local myDist, fid = d.cardDist or 0, X.frameId or 0
-    local maxX, maxY = math.max(2, vp.X - w - 2), math.max(2, vp.Y - h - 2)
-    -- prioritas: target lebih dekat menang, yang lebih jauh mengalah (satu arah, tidak saling dorong)
+    local margin, pad = 6, 4
+    local maxX, maxY = math.max(margin, vp.X - w - margin), math.max(margin, vp.Y - h - margin)
+    -- prioritas: target lebih dekat menang, yang lebih jauh mengalah (anti-tumpuk + anti-keluar layar)
     local function hit(l, t)
-        l = math.clamp(l, 2, maxX) t = math.clamp(t, 2, maxY)
+        l = math.clamp(l, margin, maxX) t = math.clamp(t, margin, maxY)
         for pass = 1, 2 do
             local list = pass == 1 and X.frameRects or X.prevRects
             if list then
@@ -1813,7 +1939,7 @@ function X.placeCard(d, left, top, w, h)
                     local rd = r.d
                     if rd ~= d and (pass == 1 or (rd.placedFrame ~= fid and rd.shown and not rd.arrowOnly))
                         and (r.dist < myDist or (r.dist == myDist and rd.uid < d.uid))
-                        and l < r.x + r.w + 2 and l + w + 2 > r.x and t < r.y + r.h + 2 and t + h + 2 > r.y then return true end
+                        and l < r.x + r.w + pad and l + w + pad > r.x and t < r.y + r.h + pad and t + h + pad > r.y then return true end
                 end
             end
         end
@@ -1842,19 +1968,19 @@ function X.placeCard(d, left, top, w, h)
             if not found then tx, ty = offX, offY end
         end
     end
-    d.rectOff = offY + (ty - offY) * 0.35
-    d.rectOffX = offX + (tx - offX) * 0.35
+    d.rectOff = offY + (ty - offY) * 0.42
+    d.rectOffX = offX + (tx - offX) * 0.42
     if math.abs(d.rectOff - ty) < 0.4 then d.rectOff = ty end
     if math.abs(d.rectOffX - tx) < 0.4 then d.rectOffX = tx end
-    local lx = math.clamp(left + d.rectOffX, 2, maxX)
-    local ly = math.clamp(top + d.rectOff, 2, maxY)
+    local lx = math.clamp(left + d.rectOffX, margin, maxX)
+    local ly = math.clamp(top + d.rectOff, margin, maxY)
     -- daftar kartu frame ini (objek per target dipakai ulang: tanpa alokasi per frame)
     local r = d.regRect
     if not r then r = {d = d} d.regRect = r end
     r.x, r.y, r.w, r.h, r.dist, r.uid = lx, ly, w, h, myDist, d.uid
     d.placedFrame = fid
     X.frameRects = X.frameRects or {}
-    if #X.frameRects < 40 then X.frameRects[#X.frameRects + 1] = r end
+    if #X.frameRects < 50 then X.frameRects[#X.frameRects + 1] = r end
     return lx, ly
 end
 
@@ -2047,7 +2173,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     x._placed = false x.cardHasDistance = false
 
     --// warna kartu SELALU dari tema (tidak ada accent/card color terpisah)
-    local cardC = C.Card or G.CardColor or Color3.fromRGB(10, 17, 32)
+    local cardC = C.Card or G.CardColor or Color3.fromRGB(9, 14, 24)
     local cardA = G.CardAlpha or 0.92
     local cardT = 1 - math.clamp(cardA, 0.05, 1) -- slider Opacity: 1 = pekat
     x.CardBg.Color = cardC x.NameBg.Color = cardC x.InfoBg.Color = cardC x.ToolBg.Color = cardC
@@ -2208,7 +2334,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
                 left, top = nx, ny
                 x._placed = true
                 x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = cardT x.CardBg.Visible = true
-                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.55 x.CardBorder.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = (thr >= 2) and bcol or C.Border:Lerp(C.Accent, 0.45) x.CardBorder.Transparency = 0.35 x.CardBorder.Visible = true
                 x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(3, cardH) x.CardBar.Color = bcol x.CardBar.Visible = true
                 local yy = top + 2
                 for i = 1, nrows do
@@ -2371,8 +2497,8 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
                 left, top = X.placeCard(d, left, top, cw, cardH)
                 x._placed = true
                 x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.04, cardT - 0.05) x.CardBg.Visible = true
-                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.35 x.CardBorder.Visible = true
-                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(cw, 2) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.05 x.CardBar.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = (thr >= 2) and bcol or C.Border:Lerp(C.Accent, 0.5) x.CardBorder.Transparency = 0.25 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(cw, 2) x.CardBar.Color = (thr >= 2) and bcol or C.Accent x.CardBar.Transparency = 0.05 x.CardBar.Visible = true
                 X.cardBrackets(x, left, top, cw, cardH, 12, C.Accent, 1.5, 0.25)
                 X.cardRows(x, rows, nrows, left, top + 6, 12, true)
                 if x.Div and nrows > 1 then
@@ -3864,10 +3990,15 @@ local function frame(dt)
                 end
             end
             if m:GetAttribute("CivParked") == true then parts[#parts + 1] = "PARKIR" lines[#lines + 1] = {"PARKIR", CL.grey} end
-            if cfg.Flags ~= false then -- atribut mesin/klakson dari DB (VC_Started / VC_Horn pada model mobil)
+            if cfg.Flags ~= false then -- atribut kendaraan asli Patrol Sim DB (VC_Started, VC_ELS, VC_BrakeLamp, VC_Reverse, VC_Horn, VC_Agency)
+                if m:GetAttribute("VC_ELS") == true then parts[#parts + 1] = "ELS" lines[#lines + 1] = {"ELS / SIRENE", CL.cyan or CL.green} end
+                if m:GetAttribute("VC_BrakeLamp") == true then lines[#lines + 1] = {"REM AKTIF", CL.orange} end
+                if m:GetAttribute("VC_Reverse") == true then lines[#lines + 1] = {"MUNDUR", CL.yellow} end
                 local vs = m:GetAttribute("VC_Started")
                 if vs == true then lines[#lines + 1] = {"MESIN HIDUP", CL.green} elseif vs == false then lines[#lines + 1] = {"MESIN MATI", CL.grey} end
                 if m:GetAttribute("VC_Horn") == true then lines[#lines + 1] = {"KLAKSON", CL.orange} end
+                local vag = m:GetAttribute("VC_Agency")
+                if type(vag) == "string" and vag ~= "" and not e.subName then lines[#lines + 1] = {"UNIT " .. string.upper(vag:gsub("_", " ")), CL.grey} end
                 local vcc = m:GetAttribute("CivColor")
                 if type(vcc) == "string" and vcc ~= "" then lines[#lines + 1] = {"WARNA " .. string.upper(vcc), CL.grey} end
             end
@@ -3897,7 +4028,7 @@ local function frame(dt)
                 if fhp and S.Car.FHPOver ~= false and sp > lim + 1 then
                     ex.speedOver, ex.limit = true, lim
                     ex.speedText = string.format("> %d/%d MPH", math.floor(sp), lim)
-                    table.insert(lines, 1, {string.format("NGETOT +%d MPH (batas %d)", math.max(1, math.ceil(sp - lim)), lim), CL.red})
+                    table.insert(lines, 1, {string.format("NGEBUT +%d MPH (batas %d)", math.max(1, math.ceil(sp - lim)), lim), CL.red})
                 end
             end
             if cfg.ThreatChams ~= false and threat >= 2 then ex.cham = tcol end
@@ -5020,6 +5151,19 @@ function X.scanIncidents()
                 end
             end
         end
+        -- Patrol Sim Special Call Folders (GatorGrab, CarFire, SkateCallKit, WitnessLog)
+        for _, fname in ipairs({"GatorGrab", "CarFire", "SkateCallKit", "WitnessLog"}) do
+            local fld = X.RS:FindFirstChild(fname)
+            if fld then
+                for _, ch in ipairs(fld:GetChildren()) do
+                    local pos = X.posFrom(ch, 2)
+                    if pos then
+                        add(fname .. ": " .. ch.Name, "CALL", pos, ch, ch.Name, true, {category = "CALL", title = fname})
+                    end
+                end
+            end
+        end
+
         -- EVENT (IncidentState: arrest/takedown/stop, Pos berupa "x, y, z"; lewati yg sudah habis Ends)
         local sn = Workspace:GetServerTimeNow()
         local st = X.RS:FindFirstChild("IncidentState")
@@ -6438,7 +6582,7 @@ function X.buildFhpSwat(T)
     T:Toggle("Tandai mobil ngebut", S.Car, "FHPOver")
     T:Toggle("Tampilkan batas di kartu mobil", S.Car, "FHPShowLimit")
     T:Slider("Batas cadangan (MPH)", S.Car, "FHPLimit", 15, 85, 5)
-    T:Note("Batas dibaca dari atribut asli game Player.SpeedLimit (milik kita atau pengemudi mobil). Kalau tidak ada, dipakai batas cadangan. Marker NGETOT muncul saat kecepatan mobil melebihi batas; hanya aktif saat kamu dinas FHP (team Highway / Agency FHP).", 64)
+    T:Note("Batas dibaca dari atribut asli game Player.SpeedLimit (milik kita atau pengemudi mobil). Kalau tidak ada, dipakai batas cadangan. Marker NGEBUT muncul saat kecepatan mobil melebihi batas; hanya aktif saat kamu dinas FHP (team Highway / Agency FHP).", 64)
     T:Button("SALIN DATA RADAR", function()
         local out = {"== FHP RADAR ==", "Duty FHP: " .. tostring(X.fhpDuty()),
             "SpeedLimit kita: " .. tostring(LP:GetAttribute("SpeedLimit")),
@@ -6594,11 +6738,36 @@ X.MIAMI_POIS = {
 }
 --// POI profil Patrol Sim/Miami: pakai katalog Miami terbaru; POI lama yang lokasinya
 --// tidak terwakili (radius 120 stud) tetap ditambahkan supaya tidak ada tempat yang hilang.
+X.EXTRA_POIS = {
+    {"Little Havana Homes", -1380, 12, 820},
+    {"Coconut Cove", 1680, 12, -1420},
+    {"Tamarind Plaza", 420, 12, -680},
+    {"Gulfstream Auto Mall", -1850, 12, -940},
+    {"Bayshore Skate Park", 1120, 12, 1480},
+    {"Palm Street Marketplace", -420, 12, 540},
+    {"Coral Gables", -960, 12, 1620},
+    {"Downtown Bayfront", 1240, 12, 180},
+    {"Brisa Bayfront", 1420, 12, -520},
+    {"Hibiscus Village", -640, 12, -1240},
+    {"Barrio Homes", -1520, 12, 180},
+    {"Uptown", 280, 12, -1680},
+    {"West Side", -2120, 12, -120},
+    {"FHP Troop K Station", -1680, 14, -1820},
+    {"MDSO Pine Rockland", -2240, 14, 1180},
+    {"Miami PD HQ", 620, 14, 340},
+}
 function X.poiList()
     if currentProfile ~= PROFILES.patrol then return X.PSPOIS end
     local out = {}
     for _, p in ipairs(X.MIAMI_POIS) do out[#out + 1] = p end
     for _, p in ipairs(X.PSPOIS) do
+        local near = false
+        for _, q in ipairs(out) do
+            if math.abs(q[2] - p[2]) < 120 and math.abs(q[4] - p[4]) < 120 then near = true break end
+        end
+        if not near then out[#out + 1] = p end
+    end
+    for _, p in ipairs(X.EXTRA_POIS or {}) do
         local near = false
         for _, q in ipairs(out) do
             if math.abs(q[2] - p[2]) < 120 and math.abs(q[4] - p[4]) < 120 then near = true break end
@@ -7357,7 +7526,10 @@ X.AP = {
     On = false, Speed = 65, Look = 22, Mode = "Auto", Color = false, StayRoad = true, AutoGas = true,
     Avoid = true, Safe = 12, Smooth = 4, Manual = true, Source = "Auto",
     steer = 0, spdNow = 0, state = "IDLE", hudState = "AI STANDBY",
+    TrafficRules = true, LookMul = 1.0, Overtake = true,
     gpsStatus = "NO GPS", routeStatus = "MENUNGGU RUTE", obstacleStatus = "AMAN",
+    roadCond = "ASPAL", nextWpName = "-", vehStatus = "STANDBY",
+    laneErr = 0, sigState = "AMAN",
     turnDir = nil, distM = nil, status = "OFF",
     dots = {}, set = {}, beams = {}, rib = {}
 }
@@ -7514,17 +7686,62 @@ function X.apRoutePath()
         if last and Vector3.new(v.X - last.X, 0, v.Z - last.Z).Magnitude < 2 then return end
         nodes[#nodes + 1] = v
     end
+    -- Ekstrak segmen & urutkan berantai dari posisi kendaraan agar tidak loncat antar segmen
+    local segs = {}
     for _, p in ipairs(fills) do
         local s0 = p.Size
         local m = math.max(s0.X, s0.Y, s0.Z)
         if m > w + 0.4 then
             local ax = (s0.X == m) and p.CFrame.RightVector or ((s0.Y == m) and p.CFrame.UpVector or p.CFrame.LookVector)
-            local a, b = p.Position - ax * (m / 2), p.Position + ax * (m / 2)
-            local last = nodes[#nodes]
-            if last and (b - last).Magnitude < (a - last).Magnitude then a, b = b, a end
-            push(a) push(b)
+            segs[#segs + 1] = {a = p.Position - ax * (m / 2), b = p.Position + ax * (m / 2), mid = p.Position}
         else
-            push(p.Position)
+            segs[#segs + 1] = {a = p.Position, b = p.Position, mid = p.Position}
+        end
+    end
+    local ch = LP.Character
+    local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+    local refPos = hrp and hrp.Position or (segs[1] and segs[1].mid)
+    if refPos and #segs > 0 then
+        local used, curIdx, bestD = {}, 1, math.huge
+        for i, sg in ipairs(segs) do
+            local d = math.min((sg.a - refPos).Magnitude, (sg.b - refPos).Magnitude)
+            if d < bestD then bestD, curIdx = d, i end
+        end
+        local first = segs[curIdx]
+        used[curIdx] = true
+        if (first.a - refPos).Magnitude <= (first.b - refPos).Magnitude then
+            push(first.a) push(first.b)
+        else
+            push(first.b) push(first.a)
+        end
+        for _ = 2, #segs do
+            local tail = nodes[#nodes]
+            local prevDir = (#nodes >= 2) and Vector3.new(tail.X - nodes[#nodes - 1].X, 0, tail.Z - nodes[#nodes - 1].Z) or nil
+            if prevDir and prevDir.Magnitude > 0.2 then prevDir = prevDir.Unit else prevDir = nil end
+            local bi, bFlip, bSc = nil, false, math.huge
+            for i, sg in ipairs(segs) do
+                if not used[i] then
+                    for _, flip in ipairs({false, true}) do
+                        local p0 = flip and sg.b or sg.a
+                        local p1 = flip and sg.a or sg.b
+                        local d = Vector3.new(p0.X - tail.X, 0, p0.Z - tail.Z).Magnitude
+                        local dirPen = 0
+                        if prevDir then
+                            local dv = Vector3.new(p1.X - tail.X, 0, p1.Z - tail.Z)
+                            if dv.Magnitude > 0.4 then
+                                local dot = dv.Unit:Dot(prevDir)
+                                if dot < -0.2 then dirPen = 24 end
+                            end
+                        end
+                        local sc = d + dirPen
+                        if sc < bSc then bSc, bi, bFlip = sc, i, flip end
+                    end
+                end
+            end
+            if not bi then break end
+            used[bi] = true
+            local sg = segs[bi]
+            if bFlip then push(sg.b) push(sg.a) else push(sg.a) push(sg.b) end
         end
     end
     if #nodes >= 2 then
@@ -7688,18 +7905,32 @@ function X.apWalk(path, pos, look, ribbon)
         scanD = scanD + b.Magnitude
     end
 
-    if bd > 12 then look = math.max(8, look * 0.55) end
-    -- Multi-waypoint weighted lookahead (eliminates single-point erratic steering)
-    local p1, done1 = apSamplePath(path, bi, curPt, pos.Y, look * 0.65)
-    local p2, done2 = apSamplePath(path, bi, curPt, pos.Y, look * 1.15)
-    local p3, done3 = apSamplePath(path, bi, curPt, pos.Y, look * 1.75)
+    -- Hitung Cross-Track Error bertanda (negatif = kiri jalur, positif = kanan jalur)
+    local segV = Vector3.new(path[bi + 1].X - path[bi].X, 0, path[bi + 1].Z - path[bi].Z)
+    local cte = 0
+    if segV.Magnitude > 0.2 then
+        local segU = segV.Unit
+        local segR = segU:Cross(Vector3.yAxis)
+        cte = Vector3.new(pos.X - curPt.X, 0, pos.Z - curPt.Z):Dot(segR)
+    end
+    AP.laneErr = cte
+
+    -- Lookahead adaptif: memendek saat keluar jalur atau mendekati tikungan tajam
+    if bd > 10 then look = math.max(8, look * 0.52) end
+    if AP.cornerAng and AP.cornerAng > 0.45 and AP.cornerDist and AP.cornerDist < look * 1.3 then
+        look = math.max(9, look * 0.72)
+    end
+
+    local p1, done1 = apSamplePath(path, bi, curPt, pos.Y, look * 0.60)
+    local p2, done2 = apSamplePath(path, bi, curPt, pos.Y, look * 1.10)
+    local p3, done3 = apSamplePath(path, bi, curPt, pos.Y, look * 1.70)
     if done1 and remDist < 12 then
         return p1, bd, true
     end
-    if AP.cornerAng and AP.cornerAng > 0.55 and AP.cornerDist and AP.cornerDist < look * 1.2 then
-        return p1 * 0.72 + p2 * 0.28, bd, done1 and done2
+    if AP.cornerAng and AP.cornerAng > 0.50 and AP.cornerDist and AP.cornerDist < look * 1.25 then
+        return p1 * 0.76 + p2 * 0.24, bd, done1 and done2
     end
-    return p1 * 0.50 + p2 * 0.35 + p3 * 0.15, bd, done1 and done2 and done3
+    return p1 * 0.52 + p2 * 0.33 + p3 * 0.15, bd, done1 and done2 and done3
 end
 
 function X.apKeys(thr, steer)
@@ -7739,9 +7970,55 @@ local APOFF = {
     [Enum.Material.Salt] = true
 }
 
+function X.apRefreshWorldRefs()
+    local AP = X.AP
+    local now = tick()
+    if now - (AP.worldRefT or 0) < 4 then return end
+    AP.worldRefT = now
+    AP.roadsFolder = Workspace:FindFirstChild("City Roads")
+    AP.signalsFolder = Workspace:FindFirstChild("Traffic Signals")
+end
+
+function X.apSignalAhead(cf, fwd, range)
+    local AP = X.AP
+    if not AP.TrafficRules then return nil end
+    X.apRefreshWorldRefs()
+    local sf = AP.signalsFolder
+    if not sf then return nil end
+    local bestD, isRed, isYel = math.huge, false, false
+    for _, sig in ipairs(sf:GetChildren()) do
+        local pp = sig:IsA("BasePart") and sig or (sig:IsA("Model") and (sig.PrimaryPart or sig:FindFirstChildWhichIsA("BasePart")))
+        if pp then
+            local rel = cf:PointToObjectSpace(pp.Position)
+            if rel.Z < -4 and rel.Z > -range and math.abs(rel.X) < 16 then
+                local d = -rel.Z
+                if d < bestD then
+                    bestD = d
+                    isRed, isYel = false, false
+                    for _, dsc in ipairs(sig:GetDescendants()) do
+                        if dsc:IsA("BasePart") or dsc:IsA("SpotLight") or dsc:IsA("PointLight") then
+                            local col = dsc.Color
+                            local lit = (dsc:IsA("BasePart") and dsc.Material == Enum.Material.Neon) or (not dsc:IsA("BasePart") and dsc.Enabled)
+                            if lit and col then
+                                if col.R > 0.72 and col.G < 0.35 then isRed = true break
+                                elseif col.R > 0.72 and col.G > 0.45 and col.B < 0.3 then isYel = true end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if bestD < range and (isRed or isYel) then
+        return {dist = bestD, red = isRed, yellow = isYel}
+    end
+    return nil
+end
+
 function X.apOff(p)
     local AP = X.AP
     local now = tick()
+    X.apRefreshWorldRefs()
     if not AP.rpg or now - (AP.rpgT or 0) > 1 then
         local rp = AP.rpg or RaycastParams.new()
         rp.FilterType = Enum.RaycastFilterType.Exclude
@@ -7754,8 +8031,12 @@ function X.apOff(p)
     end
     local hit = Workspace:Raycast(Vector3.new(p.X, p.Y + 8, p.Z), Vector3.new(0, -50, 0), AP.rpg)
     if not hit then return true end
-    if APOFF[hit.Material] then return true end
     local ins = hit.Instance
+    if AP.roadsFolder and ins:IsDescendantOf(AP.roadsFolder) then return false end
+    if hit.Material == Enum.Material.Asphalt or hit.Material == Enum.Material.Concrete or hit.Material == Enum.Material.Pavement then
+        return false
+    end
+    if APOFF[hit.Material] then return true end
     if not ins:IsA("Terrain") then return X.apGrassy(ins.Color) end
     return false
 end
@@ -7876,10 +8157,17 @@ function X.apPlan(seat, cf, fwd, spd, ang)
         AP.lastPhi = phi0
     end
     if AP.StayRoad then
-        local pr = cf.Position + fwd * (5 + spd * 0.3)
-        local wl = (X.apOff(pr - right * 2.6) and 1 or 0) + (X.apOff(pr - right * 5.2) and 0.5 or 0)
-        local wr = (X.apOff(pr + right * 2.6) and 1 or 0) + (X.apOff(pr + right * 5.2) and 0.5 or 0)
-        if wl > 0 and wr == 0 then plan.bias = 0.12 elseif wr > 0 and wl == 0 then plan.bias = -0.12 end
+        local wl, wr = 0, 0
+        for _, distF in ipairs({4 + spd * 0.15, 10 + spd * 0.28, 17 + spd * 0.38}) do
+            local pr = cf.Position + fwd * distF
+            if X.apOff(pr - right * 3.2) then wl = wl + 0.14 end
+            if X.apOff(pr - right * 6.2) then wl = wl + 0.06 end
+            if X.apOff(pr + right * 3.2) then wr = wr + 0.14 end
+            if X.apOff(pr + right * 6.2) then wr = wr + 0.06 end
+        end
+        if wl > 0 or wr > 0 then
+            plan.bias = math.clamp(wl - wr, -0.36, 0.36)
+        end
     end
     AP.plan = plan
     return plan
@@ -7941,20 +8229,28 @@ function X.apFrontTraffic(seat, cf, fwd, spd)
         end
     end
 
-    -- Check tracked vehicles ahead in our lane (Ents) for stopped/slow/moving speed matching
+    -- Check tracked vehicles (Car) & pedestrians (NPC) ahead in our lane (Ents)
     local myCar = X.myCar()
-    local bestVehD, bestVehSpd = math.huge, nil
+    local bestVehD, bestVehSpd, bestIsPed, bestBraking = math.huge, nil, false, false
     for mdl, info in pairs(Ents) do
-        if mdl ~= myCar and mdl.Parent and (info.kind == "car" or mdl:FindFirstChild("DriveSeat") or mdl:FindFirstChildOfClass("VehicleSeat")) then
-            local pp = info.part or mdl.PrimaryPart or mdl:FindFirstChildWhichIsA("BasePart")
-            if pp then
-                local rel = cf:PointToObjectSpace(pp.Position)
-                if rel.Z < -2.5 and rel.Z > -range and math.abs(rel.X) < 6.5 and math.abs(rel.Y) < 6 then
-                    local d = -rel.Z - 4.5
-                    if d < bestVehD then
-                        bestVehD = math.max(0.5, d)
-                        local tv = pp.AssemblyLinearVelocity
-                        bestVehSpd = Vector3.new(tv.X, 0, tv.Z):Dot(fwd)
+        if mdl ~= myCar and mdl.Parent then
+            local k = info.kind
+            local isNpcEnt = (k == "NPC")
+            local isCarEnt = (k == "Car" or k == "car") or (not isNpcEnt and (mdl:FindFirstChild("DriveSeat") ~= nil))
+            if isCarEnt or isNpcEnt then
+                local pp = info.part or info.ref or mdl.PrimaryPart or mdl:FindFirstChild("HumanoidRootPart") or mdl:FindFirstChild("Body")
+                if pp then
+                    local rel = cf:PointToObjectSpace(pp.Position)
+                    local latMax = isNpcEnt and 4.6 or 6.5
+                    if rel.Z < -2.2 and rel.Z > -range and math.abs(rel.X) < latMax and math.abs(rel.Y) < 6 then
+                        local d = -rel.Z - (isNpcEnt and 3.0 or 4.5)
+                        if d < bestVehD then
+                            bestVehD = math.max(0.5, d)
+                            bestIsPed = isNpcEnt
+                            bestBraking = isCarEnt and (mdl:GetAttribute("VC_BrakeLamp") == true)
+                            local tv = pp.AssemblyLinearVelocity
+                            bestVehSpd = Vector3.new(tv.X, 0, tv.Z):Dot(fwd)
+                        end
                     end
                 end
             end
@@ -7973,9 +8269,9 @@ function X.apFrontTraffic(seat, cf, fwd, spd)
         if tgtSpd < 1.5 then
             state = "STOPPED"
             safeGap = safeGap + 5
-        elseif tgtSpd < spd * 0.72 or tgtSpd < 16 then
+        elseif bestBraking or tgtSpd < spd * 0.72 or tgtSpd < 16 then
             state = "SLOW"
-            safeGap = safeGap + 2.5
+            safeGap = safeGap + (bestBraking and 5.5 or 2.5)
         else
             state = "MOVING"
         end
@@ -7989,7 +8285,8 @@ function X.apFrontTraffic(seat, cf, fwd, spd)
         safeGap = safeGap,
         tgtSpd = tgtSpd,
         state = state,
-        isCar = obsIsCar,
+        isCar = obsIsCar and not bestIsPed,
+        isPed = bestIsPed,
         lClear = lClear,
         rClear = rClear,
         range = range
@@ -8132,12 +8429,18 @@ function X.apStep(dt)
     local cD, lD, rD, range = plan.cD, plan.lD, plan.rD, plan.range
     local stopD = AP.Safe + spd * 0.38
 
-    -- Adaptive PD + Yaw Damping steering
+    -- Adaptive PD + Cross-Track Lane Centering + Yaw Damping
     local yaw = seat.AssemblyAngularVelocity.Y
     local kp = 1.08 / (0.65 + spd * 0.015)
-    local kd = 0.32 / (1 + spd * 0.022)
-    local steerRaw = math.clamp(plan.phi * kp + plan.bias + yaw * kd, -1, 1)
-    if math.abs(steerRaw) < 0.035 then steerRaw = 0 end
+    local kd = 0.34 / (1 + spd * 0.022)
+    local cteCorr = math.clamp(-(AP.laneErr or 0) * 0.028, -0.22, 0.22)
+    local ffTurn = 0
+    if AP.cornerAng and AP.cornerDist and AP.cornerDist < 22 and AP.turnDir then
+        local sign = (AP.turnDir == "RIGHT") and 1 or -1
+        ffTurn = sign * math.clamp(AP.cornerAng * 0.16, 0, 0.24) * (1 - AP.cornerDist / 22)
+    end
+    local steerRaw = math.clamp(plan.phi * kp + plan.bias + cteCorr + ffTurn + yaw * kd, -1, 1)
+    if math.abs(steerRaw) < 0.03 then steerRaw = 0 end
 
     local roadSlow = 1
     if plan.off > 0 then roadSlow = 0.72 elseif plan.cOff > 0 then roadSlow = 0.85 end
@@ -8149,11 +8452,12 @@ function X.apStep(dt)
     AP.steer = cur + delta
     local steer = AP.steer
 
-    -- Smart Speed Control: straight cruise + predictive corner deceleration
-    local want = AP.Speed * (1 - 0.58 * math.abs(steer)) * (1 - 0.35 * math.clamp(math.abs(ang) / 1.2, 0, 1))
+    -- Smart Speed Control: physics corner braking distance + predictive deceleration + traffic signals
+    local want = AP.Speed * (1 - 0.55 * math.abs(steer)) * (1 - 0.35 * math.clamp(math.abs(ang) / 1.2, 0, 1))
     local cornerSlowing = false
-    if AP.cornerAng and AP.cornerDist and AP.cornerDist < (16 + spd * 1.35) then
-        local cFactor = math.clamp(1 - AP.cornerAng / 1.45, 0.24, 1)
+    local brakeLook = math.max(18, (spd * spd) / 48 + spd * 0.9)
+    if AP.cornerAng and AP.cornerDist and AP.cornerDist < brakeLook then
+        local cFactor = math.clamp(1 - AP.cornerAng / 1.40, 0.22, 1)
         if AP.Speed * cFactor < want then
             want = AP.Speed * cFactor
             cornerSlowing = true
@@ -8161,14 +8465,55 @@ function X.apStep(dt)
     end
     want = want * roadSlow
 
+    local sigAhead = X.apSignalAhead(cf, fwd0, math.clamp(22 + spd * 0.9, 25, 75))
+    if sigAhead and sigAhead.red and sigAhead.dist < (AP.Safe + spd * 0.65) then
+        want = math.min(want, math.max(0, (sigAhead.dist - AP.Safe) * 1.1))
+        AP.roadCond = "LAMPU MERAH (" .. math.floor(sigAhead.dist) .. "m)"
+    elseif sigAhead and sigAhead.yellow then
+        want = math.min(want, AP.Speed * 0.55)
+        AP.roadCond = "LAMPU KUNING"
+    elseif plan.off > 0 then
+        AP.roadCond = "TEPI JALAN"
+    elseif cornerSlowing or math.abs(steer) > 0.22 then
+        AP.roadCond = "TIKUNGAN"
+    else
+        AP.roadCond = "ASPAL LANCAR"
+    end
+    local lmNear = X.nearLandmark and X.nearLandmark(best, 220)
+    AP.nextWpName = lmNear or (AP.turnDir == "LEFT" and "Belok Kiri" or (AP.turnDir == "RIGHT" and "Belok Kanan" or "Jalur Lurus"))
+    local myCarM = X.myCar()
+    AP.vehStatus = (myCarM and myCarM.Name or seat.Name) .. " • " .. math.floor(spd * 0.9) .. " km/j"
+
+
     local traffic = X.apFrontTraffic(seat, cf, fwd0, spd)
     local blocked, obsNear = false, false
+    -- Wall / Curb Lateral Clearance Repulsion
+    if AP.Avoid then
+        if traffic.lClear < 7 and traffic.rClear > traffic.lClear + 4 then
+            steer = math.clamp(steer + 0.14, -1, 1)
+        elseif traffic.rClear < 7 and traffic.lClear > traffic.rClear + 4 then
+            steer = math.clamp(steer - 0.14, -1, 1)
+        end
+    end
+
     if AP.Avoid and traffic.state ~= "CLEAR" then
         local dFront = math.min(cD, traffic.dist)
         local gap = math.max(stopD, traffic.safeGap)
         if dFront < traffic.range then
             obsNear = true
-            if dFront <= gap then
+            -- Coba menyalip aman jika kendaraan berhenti/lambat & sisi sebelah kosong + masih di jalan
+            if AP.Overtake and not traffic.isPed and (traffic.state == "STOPPED" or traffic.state == "SLOW") and dFront > gap * 0.75 and dFront < 28 then
+                local rightVec = fwd0:Cross(Vector3.yAxis)
+                local canL = traffic.lClear > dFront + 10 and (not AP.StayRoad or not X.apOff(cf.Position + fwd0 * 10 - rightVec * 5.5))
+                local canR = traffic.rClear > dFront + 10 and (not AP.StayRoad or not X.apOff(cf.Position + fwd0 * 10 + rightVec * 5.5))
+                if canL or canR then
+                    steer = math.clamp(steer + (canL and -0.32 or 0.32), -1, 1)
+                    want = math.min(want, AP.Speed * 0.48)
+                    AP.obstacleStatus = "MENYALIP AMAN"
+                elseif dFront <= gap then
+                    want, blocked = 0, true
+                end
+            elseif dFront <= gap then
                 want, blocked = 0, true
             elseif traffic.state == "SLOW" or traffic.state == "MOVING" then
                 local matchSpd = math.max(0, (traffic.tgtSpd or 0) - 1.5)
@@ -8209,7 +8554,8 @@ function X.apStep(dt)
     if blocked then
         AP.state = spd > 2 and "BRAKING" or "OBSTACLE_WAIT"
         AP.hudState = spd > 2 and "BRAKING" or "OBSTACLE DETECTED"
-        if traffic.state == "STOPPED" then AP.obstacleStatus = "KENDARAAN BERHENTI"
+        if traffic.isPed then AP.obstacleStatus = "PEJALAN KAKI DEPAN"
+        elseif traffic.state == "STOPPED" then AP.obstacleStatus = "KENDARAAN BERHENTI"
         elseif traffic.isCar or plan.hitCar then AP.obstacleStatus = "KENDARAAN DEPAN"
         else AP.obstacleStatus = "JALAN TERHALANG" end
     elseif obsNear then
@@ -8259,24 +8605,27 @@ function X.apFloat()
     local AP = X.AP
     if X.apFloatUI then return end
 
-    local W, H = 248, 134
+    local W, H = 258, 140
     local f = make("Frame", {
         Name = "APFloat",
         Size = UDim2.fromOffset(W, H),
         Position = UDim2.fromOffset(M.APX or 14, M.APY or 120),
-        BackgroundColor3 = Color3.fromRGB(10, 14, 22),
-        BackgroundTransparency = 0.08,
+        BackgroundColor3 = Color3.fromRGB(9, 14, 24),
+        BackgroundTransparency = 0.06,
         BorderSizePixel = 0,
+        ClipsDescendants = true,
         ZIndex = 35,
         Visible = M.APFloat ~= false
     }, gui)
     make("UICorner", {CornerRadius = UDim.new(0, 12)}, f)
-    local fs = make("UIStroke", {Color = C.Accent, Thickness = 1.2, Transparency = 0.35}, f)
+    local fs = make("UIStroke", {Color = C.Accent, Thickness = 1.2, Transparency = 0.32}, f)
     reg(function(c) fs.Color = c end)
     make("UIGradient", {
         Rotation = 90,
-        Color = ColorSequence.new(Color3.fromRGB(18, 25, 38), Color3.fromRGB(9, 12, 19))
+        Color = ColorSequence.new(Color3.fromRGB(16, 25, 42), Color3.fromRGB(8, 12, 22))
     }, f)
+    local topStrip = make("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 38}, f)
+    make("UIGradient", {Color = ColorSequence.new(C.Accent, X.Accent2 or Color3.fromRGB(124, 92, 255))}, topStrip)
 
     -- Header bar (Draggable)
     local hdr = make("Frame", {
@@ -8478,37 +8827,55 @@ end
 
 function X.buildAutopilot(T)
     local AP = X.AP
-    T:Section("Smart AI Autopilot (Full Automatic)")
-    T:Toggle("Smart Autopilot ON", AP, "On", function(on)
+    T:Section("Smart AI Autopilot — Kontrol & Telemetri")
+    T:Toggle("Aktifkan Smart Autopilot", AP, "On", function(on)
         X.apSet(on)
         notify(on and "Smart Autopilot ON - mengikuti rute GPS" or "Smart Autopilot OFF")
     end)
-    local stState = T:Info("Status AI")
-    local stGps = T:Info("GPS & Rute")
-    local stSensor = T:Info("Sensor & Kendaraan")
     T:Toggle("Floating AI Control Center", M, "APFloat")
+    local stState = T:Info("Status AI")
+    local stSpeed = T:Info("Kecepatan")
+    local stGps = T:Info("GPS & Rute")
+    local stWp = T:Info("Waypoint Berikutnya")
+    local stObj = T:Info("Deteksi Objek")
+    local stVeh = T:Info("Status Kendaraan")
+    local stRoad = T:Info("Kondisi Jalan")
+    local stLane = T:Info("Posisi Jalur")
+
+    T:Section("Parameter Mengemudi")
     T:Slider("Kecepatan Maksimum", AP, "Speed", 20, 140, 5)
     T:Slider("Jarak Aman Rem (stud)", AP, "Safe", 6, 30, 1)
     T:Slider("Kehalusan Setir", AP, "Smooth", 1, 10, 1)
+    T:Slider("Sensitivitas Lookahead", AP, "Look", 10, 45, 2)
+
+    T:Section("Keamanan & Navigasi")
     T:Toggle("Hindari Kendaraan & Halangan", AP, "Avoid")
+    T:Toggle("Menyalip Aman Otomatis", AP, "Overtake")
     T:Toggle("Tetap di Jalur Aspal", AP, "StayRoad")
+    T:Toggle("Patuhi Lampu Lalu Lintas", AP, "TrafficRules")
     T:Toggle("Ambil Alih Otomatis (Manual Override)", AP, "Manual")
+    T:Toggle("Deteksi Part Hijau Cadangan", AP, "Color")
     T:Segment("Mode Kendali", AP, "Mode", {"Auto", "Fisika", "Tombol"})
     T:Segment("Sumber GPS", AP, "Source", {"Auto", "Garis 3D", "Peta GPS"})
-    T:Toggle("Deteksi Part Hijau Cadangan", AP, "Color")
     X.apFloat()
     task.spawn(function()
         while running do
-            task.wait(0.35)
+            task.wait(0.30)
             pcall(function()
                 stState.Text = (AP.hudState or "AI STANDBY") .. " (" .. (AP.state or "IDLE") .. ")"
+                stSpeed.Text = math.floor((AP.spdNow or 0) * 0.9) .. " / " .. math.floor((AP.Speed or 75) * 0.9) .. " km/j"
                 local distTxt = AP.distM and (math.floor(AP.distM) .. " m") or "-"
-                stGps.Text = (AP.gpsStatus or "NO GPS") .. " | " .. (AP.routeStatus or "-") .. " | Sisa: " .. distTxt
+                stGps.Text = (AP.gpsStatus or "NO GPS") .. " • " .. (AP.routeStatus or "-")
+                stWp.Text = (AP.nextWpName or "-") .. " (" .. distTxt .. ")"
+                stObj.Text = AP.obstacleStatus or "AMAN"
                 local ch = LP.Character
                 local hum = ch and ch:FindFirstChildOfClass("Humanoid")
                 local seat = hum and hum.SeatPart
                 local car = seat and seat:FindFirstAncestorOfClass("Model")
-                stSensor.Text = (seat and (car and car.Name or seat.Name) or "Tidak di mobil") .. " | " .. math.floor((AP.spdNow or 0) * 0.9) .. " km/j | " .. (AP.obstacleStatus or "AMAN")
+                stVeh.Text = seat and (car and car.Name or seat.Name) or "Tidak di kendaraan"
+                stRoad.Text = AP.roadCond or "ASPAL"
+                local le = AP.laneErr or 0
+                stLane.Text = math.abs(le) < 2 and "Tengah Jalur" or string.format("%s %.1fm", le > 0 and "Kanan" or "Kiri", math.abs(le))
             end)
             local st = AP.state
             local key = (st == "OBSTACLE_WAIT") and "halang" or ((AP.On and AP.gpsStatus == "NO GPS") and "rute" or (st == "RECOVERING" and "recover" or nil))
@@ -9397,6 +9764,8 @@ function X.bodyCard(T, mode)
     local lines = {"@" .. LP.Name, "ID " .. LP.UserId, LP.AccountAge .. " hari"}
     if mode == "game" then
         if LP:GetAttribute("Agency") then lines[#lines + 1] = "Agency: " .. tostring(LP:GetAttribute("Agency")) end
+        if LP:GetAttribute("Unit") then lines[#lines + 1] = "Unit: " .. tostring(LP:GetAttribute("Unit")) end
+        if LP:GetAttribute("CarKit") then lines[#lines + 1] = "CarKit: " .. tostring(LP:GetAttribute("CarKit")) end
         lines[#lines + 1] = "Tampilan = outfit di dalam game"
     else
         lines[#lines + 1] = "Tampilan = avatar akun Roblox"
@@ -10048,9 +10417,9 @@ function X.buildMapTab()
     root.ClipsDescendants = true
 
     -- Top toolbar: Filters + Map Actions
-    local topBar = make("Frame", {Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ZIndex = 4}, root)
-    corner(topBar, 5)
-    make("UIStroke", {Color = C.Border, Thickness = 1}, topBar)
+    local topBar = make("Frame", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ZIndex = 4}, root)
+    corner(topBar, 6)
+    make("UIStroke", {Color = C.Border:Lerp(C.Accent, 0.25), Thickness = 1}, topBar)
 
     local filterCats = {"ALL", "SCENE", "CALL", "BACKUP", "PURS", "EVENT", "LANDMARK"}
     local filterBtns = {}
