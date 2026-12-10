@@ -196,7 +196,7 @@ S.NPC.Tool = true
 S.NPC.Box3D = false
 local G = {CardAlpha = 0.92, CardColor = Color3.fromRGB(10, 17, 30), Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {Theme = "DRAXX", PerfHud = false, Banner = true, ProfilePick = "Auto", APFloat = false, TextOutline = false, Island = false, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, HelpAlert = true, FloatBtn = false, AutoScan = true, ScanEvery = 15, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {Theme = "DRAXX", PerfHud = false, Banner = true, ProfilePick = "Auto", APFloat = true, TextOutline = false, Island = false, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, HelpAlert = true, FloatBtn = false, AutoScan = true, ScanEvery = 15, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -866,11 +866,8 @@ do
     pBtn("Player Information", 1, 0, nil, function() ensureOpen() Win.Select(Win.tabs["Akun"] and "Akun" or "HOME") end)
     pBtn("ESP Control", 0, 1, function() return G.Enabled end, function() setPage(6) end)
     pBtn("Vehicle Control (Autopilot)", 1, 1, function() return X.AP and X.AP.On end, function()
-        local AP = X.AP
-        AP.On = not AP.On
-        if AP.On then X.apInit() else X.apStop() AP.status = "OFF" end
-        AP.idx, AP.pathT = nil, nil
-        notify(AP.On and "Autopilot ON" or "Autopilot OFF")
+        X.apSet(not X.AP.On)
+        notify(X.AP.On and "Smart Autopilot ON" or "Smart Autopilot OFF")
     end)
     pBtn("Quick Settings", 0, 2, nil, function() ensureOpen() Win.Select("Setelan") end)
     pBtn("Performance Monitor", 1, 2, function() return M.PerfHud end, function() M.PerfHud = not M.PerfHud X.perfSet(M.PerfHud) end)
@@ -7391,22 +7388,91 @@ PROFILES.lifeguard = {name = "Lifeguard", match = {"lifeguard"}, ids = {10776249
     task.spawn(function() while token == modToken and running do task.wait(25) if S2.Stamina then L.stamScan() end end end)
 end}
 
---// ================= AUTOPILOT MOBIL (ikut garis hijau di jalan) =================
-X.AP = {On = false, Speed = 55, Look = 20, Mode = "Auto", Color = false, StayRoad = true, AutoGas = true, Avoid = true, Safe = 10, Smooth = 4, Manual = true, steer = 0, status = "OFF", dots = {}, set = {}, beams = {}, rib = {}, Source = "Auto"}
+--// ================= SMART AI AUTOPILOT SYSTEM v3 (SELF-DRIVING + TESLA HUD) =================
+X.AP = {
+    On = false, Speed = 65, Look = 22, Mode = "Auto", Color = false, StayRoad = true, AutoGas = true,
+    Avoid = true, Safe = 12, Smooth = 4, Manual = true, Source = "Auto",
+    steer = 0, spdNow = 0, state = "IDLE", hudState = "AI STANDBY",
+    gpsStatus = "NO GPS", routeStatus = "MENUNGGU RUTE", obstacleStatus = "AMAN",
+    turnDir = nil, distM = nil, status = "OFF",
+    dots = {}, set = {}, beams = {}, rib = {}
+}
+
+function X.apSet(on)
+    local AP = X.AP
+    AP.On = on and true or false
+    AP.idx, AP.pathT, AP.plan, AP.commit = nil, nil, nil, nil
+    AP.stuckT, AP.revUntil, AP.arrivedAt = nil, nil, nil
+    if AP.On then
+        AP.state = "ANALYZING"
+        AP.hudState = "AI INITIALIZING"
+        AP.status = "AI INITIALIZING"
+        if M.APFloat == false then M.APFloat = true end
+        X.apInit()
+    else
+        X.apStop()
+        AP.state = "IDLE"
+        AP.hudState = "AI STANDBY"
+        AP.obstacleStatus = "AMAN"
+        AP.turnDir = nil
+        AP.status = "OFF"
+    end
+end
+
+function X.apGreenish(c)
+    return c.G > 0.60 and c.G > c.R + 0.12 and c.G > c.B + 0.04
+end
+
+function X.apGrassy(c)
+    return c.G > 0.3 and c.G > c.R * 1.2 and c.G > c.B * 1.5
+end
+
 function X.apIsGreen(p)
     return X.apGreenish(p.Color) and p.Material ~= Enum.Material.Grass and p.Material ~= Enum.Material.LeafyGrass
 end
+
+function X.apRibbonAdd(o)
+    local AP = X.AP
+    local part = o
+    if o:IsA("Texture") or o:IsA("Decal") then
+        local okc, c3 = pcall(function() return o.Color3 end)
+        if not (okc and X.apGreenish(c3)) then return end
+        part = o.Parent
+    end
+    if not (part and part:IsA("BasePart")) then return end
+    if part.CanCollide or part.Size.Magnitude > 500 then return end
+    local s = part.Size
+    local d = {s.X, s.Y, s.Z}
+    table.sort(d)
+    if d[1] > 1.5 or d[2] > 16 or d[3] < 2.5 then return end
+    if part.Material == Enum.Material.Grass or part.Material == Enum.Material.LeafyGrass or part.Material == Enum.Material.Ground then return end
+    local n = part.Name:lower()
+    for _, bad in ipairs({"light", "lamp", "led", "cash", "sign", "grass", "lawn", "turf", "ground", "park", "garden", "plant", "bush", "leaf", "tree", "hedge", "field", "terrain"}) do
+        if n:find(bad, 1, true) then return end
+    end
+    if part ~= o or X.apGreenish(part.Color) then
+        if part:IsDescendantOf(Players) or (LP.Character and part:IsDescendantOf(LP.Character)) then return end
+        AP.rib[part] = true
+    end
+end
+
 function X.apAdd(o)
     local AP = X.AP
     if o:IsA("Beam") then
         pcall(function()
-            local k = o.Color.Keypoints[1].Value
-            if X.apGreenish(k) and o.Attachment0 and o.Attachment1 then AP.beams[o] = true end
+            if o.Attachment0 and o.Attachment1 then
+                for _, kp in ipairs(o.Color.Keypoints) do
+                    if X.apGreenish(kp.Value) then AP.beams[o] = true break end
+                end
+            end
         end)
     end
     if o:IsA("BasePart") or o:IsA("Texture") or o:IsA("Decal") then pcall(X.apRibbonAdd, o) end
-    if o:IsA("BasePart") and (o.Name == "TrailDot" or o.Name:lower():find("trail") and o.Name:lower():find("dot")) then AP.set[o] = true end
+    if o:IsA("BasePart") and (o.Name == "TrailDot" or (o.Name:lower():find("trail") and o.Name:lower():find("dot"))) then
+        AP.set[o] = true
+    end
 end
+
 function X.apInit()
     local AP = X.AP
     if AP.inited then return end
@@ -7414,12 +7480,12 @@ function X.apInit()
     conn(Workspace.DescendantAdded, X.apAdd)
     local cam = Workspace.CurrentCamera
     if cam then conn(cam.DescendantAdded, X.apAdd) end
-    task.spawn(function() -- scan awal bertahap (tidak memblokir frame)
+    task.spawn(function()
         X.walk(Workspace, X.apAdd)
         if cam then X.walk(cam, X.apAdd) end
     end)
 end
--- titik rute: TrailDot milik game (garis navigasi); cadangan: part tipis berwarna hijau di dekat mobil
+
 function X.apPoints(origin)
     local AP, out = X.AP, {}
     for o in pairs(AP.set) do
@@ -7427,34 +7493,40 @@ function X.apPoints(origin)
     end
     for o in pairs(AP.beams) do
         if o.Parent and o.Enabled and o.Attachment0 and o.Attachment1 then
-            out[#out + 1] = o.Attachment0.WorldPosition out[#out + 1] = o.Attachment1.WorldPosition
-        else AP.beams[o] = nil end
+            out[#out + 1] = o.Attachment0.WorldPosition
+            out[#out + 1] = o.Attachment1.WorldPosition
+        else
+            AP.beams[o] = nil
+        end
     end
     if #out == 0 and AP.Color then
         local now = tick()
         if now - (AP.scanT or 0) > 3 and not AP.greenBusy then
             AP.scanT = now
             AP.greenBusy = true
-            task.spawn(function() -- tidak lagi scan seluruh Workspace dalam satu frame
+            task.spawn(function()
                 local g = {}
                 pcall(X.walk, Workspace, function(o)
-                    if #g <= 300 and o:IsA("BasePart") and not o.CanCollide and o.Size.Magnitude < 40 and (o.Position - origin).Magnitude < 250 and X.apIsGreen(o) then g[#g + 1] = o end
+                    if #g <= 300 and o:IsA("BasePart") and not o.CanCollide and o.Size.Magnitude < 40 and (o.Position - origin).Magnitude < 250 and X.apIsGreen(o) then
+                        g[#g + 1] = o
+                    end
                 end)
                 AP.green = g
                 AP.greenBusy = false
             end)
         end
-        for _, o in ipairs(AP.green or {}) do if o.Parent then out[#out + 1] = o.Position end end
+        for _, o in ipairs(AP.green or {}) do
+            if o.Parent then out[#out + 1] = o.Position end
+        end
     end
     return out
 end
---// ===== AUTOPILOT v2: ikut rute GPS =====
---// Patrol Sim: rute GPS = PlayerGui.Minimap...Route (part-part koordinat dunia: bulatan biru = titik belok, urut dari awal ke tujuan).
---// Cadangan: Beam hijau di dunia, part hijau tipis, atau titik TrailDot.
+
+-- Patrol Sim Minimap world-space route (PlayerGui.Minimap...Route)
 function X.apRoutePath()
     local AP = X.AP
     local now = tick()
-    if AP.pathT and now - AP.pathT < 0.5 then return AP.path end
+    if AP.pathT and now - AP.pathT < 0.35 then return AP.path end
     AP.pathT = now
     AP.path = nil
     local pg = LP:FindFirstChild("PlayerGui")
@@ -7482,7 +7554,6 @@ function X.apRoutePath()
         local s0 = p.Size
         local m = math.max(s0.X, s0.Y, s0.Z)
         if m > w + 0.4 then
-            -- ruas lurus: pakai kedua ujungnya (diurutkan supaya nyambung dengan titik sebelumnya)
             local ax = (s0.X == m) and p.CFrame.RightVector or ((s0.Y == m) and p.CFrame.UpVector or p.CFrame.LookVector)
             local a, b = p.Position - ax * (m / 2), p.Position + ax * (m / 2)
             local last = nodes[#nodes]
@@ -7503,47 +7574,23 @@ function X.apRoutePath()
     end
     return AP.path
 end
---// garis GPS 3D di jalan (pita hijau muda): part/texture/beam hijau yang tipis dan tidak bertabrakan
--- pita GPS = hijau MUDA (mint, terang, agak pucat); rumput = hijau pekat/gelap -> ditolak
-function X.apGreenish(c) return c.G > 0.72 and c.R > 0.3 and c.B > 0.42 and c.G > c.R + 0.12 and c.G > c.B + 0.05 and c.G - math.min(c.R, c.B) < 0.62 end
-function X.apGrassy(c) return c.G > 0.3 and c.G > c.R * 1.2 and c.G > c.B * 1.5 end
-function X.apRibbonAdd(o)
-    local AP = X.AP
-    local part = o
-    if o:IsA("Texture") or o:IsA("Decal") then
-        local okc, c3 = pcall(function() return o.Color3 end)
-        if not (okc and X.apGreenish(c3)) then return end
-        part = o.Parent
-    end
-    if not (part and part:IsA("BasePart")) then return end
-    if part.CanCollide or part.Size.Magnitude > 120 then return end
-    local s = part.Size
-    local d = {s.X, s.Y, s.Z}
-    table.sort(d)
-    if d[1] > 1.2 or d[2] > 14 or d[3] < 3 then return end -- terlalu kecil = efek (mis. TaserFX), bukan pita -- pita: tipis & sempit (rumput = hamparan lebar)
-    if part.Material == Enum.Material.Grass or part.Material == Enum.Material.LeafyGrass or part.Material == Enum.Material.Ground then return end
-    local n = part.Name:lower()
-    for _, bad in ipairs({"light", "lamp", "led", "cash", "sign", "grass", "lawn", "turf", "ground", "park", "garden", "plant", "bush", "leaf", "tree", "hedge", "field", "terrain"}) do
-        if n:find(bad, 1, true) then return end
-    end
-    if part ~= o or X.apGreenish(part.Color) then
-        if part:IsDescendantOf(Players) or (LP.Character and part:IsDescendantOf(LP.Character)) then return end
-        AP.rib[part] = true
-    end
-end
+
+-- 3D Green GPS ribbon / beam chain
 function X.apRibbonPath(pos, fwd)
     local AP = X.AP
     local pts = {}
     for o in pairs(AP.rib) do
-        if not o.Parent then AP.rib[o] = nil
+        if not o.Parent then
+            AP.rib[o] = nil
         else
             local p, s = o.Position, o.Size
-            if (p - pos).Magnitude < 300 then
+            if (p - pos).Magnitude < 320 then
                 pts[#pts + 1] = p
                 local m = math.max(s.X, s.Y, s.Z)
                 if m > 10 then
                     local ax = (s.X == m) and o.CFrame.RightVector or ((s.Y == m) and o.CFrame.UpVector or o.CFrame.LookVector)
-                    pts[#pts + 1] = p + ax * (m / 2) pts[#pts + 1] = p - ax * (m / 2)
+                    pts[#pts + 1] = p + ax * (m / 2)
+                    pts[#pts + 1] = p - ax * (m / 2)
                 end
             end
         end
@@ -7552,38 +7599,44 @@ function X.apRibbonPath(pos, fwd)
     for o in pairs(AP.beams) do
         if o.Parent and o.Enabled and o.Attachment0 and o.Attachment1 then
             local a, b = o.Attachment0.WorldPosition, o.Attachment1.WorldPosition
-            if (a - pos).Magnitude < 300 then pts[#pts + 1] = a pts[#pts + 1] = b end
+            if (a - pos).Magnitude < 320 then pts[#pts + 1] = a pts[#pts + 1] = b end
         elseif not o.Parent then
             AP.beams[o] = nil
         end
     end
     if #pts < 3 then return nil end
-    -- susun jadi jalur berurutan: mulai dari titik terdekat, lalu tetangga terdekat berikutnya
     local used, chain, curI = {}, {}, nil
     local bd = math.huge
-    for i, p in ipairs(pts) do local d = (p - pos).Magnitude if d < bd then bd, curI = d, i end end
-    if bd > 45 then return nil end
-    used[curI] = true chain[1] = pts[curI]
+    for i, p in ipairs(pts) do
+        local d = (p - pos).Magnitude
+        if d < bd then bd, curI = d, i end
+    end
+    if bd > 50 then return nil end
+    used[curI] = true
+    chain[1] = pts[curI]
     while true do
-        local cur, bi, bdd = chain[#chain], nil, 38
+        local cur, bi, bdd = chain[#chain], nil, 40
         for i, p in ipairs(pts) do
             if not used[i] then
                 local d = (p - cur).Magnitude
                 local okDir = #chain > 1 or (p - cur):Dot(fwd) > -2
-                if d < bdd and d > 0.3 and okDir then bdd, bi = d, i end
+                if d < bdd and d > 0.4 and okDir then bdd, bi = d, i end
             end
         end
         if not bi then break end
-        used[bi] = true chain[#chain + 1] = pts[bi]
+        used[bi] = true
+        chain[#chain + 1] = pts[bi]
     end
     if #chain < 3 then return nil end
     return chain
 end
+
+-- Project position onto route, compute remaining distance & predict upcoming turns
 function X.apWalk(path, pos, look, ribbon)
     local AP = X.AP
-    AP.cornerAng, AP.cornerDist = nil, nil
+    AP.cornerAng, AP.cornerDist, AP.turnDir, AP.distM = nil, nil, nil, nil
     local lo, hi = 1, #path - 1
-    if AP.idx and not ribbon then lo, hi = math.max(1, AP.idx - 3), math.min(#path - 1, AP.idx + 30) end
+    if AP.idx and not ribbon then lo, hi = math.max(1, AP.idx - 3), math.min(#path - 1, AP.idx + 35) end
     local bi, bt, bd = nil, 0, math.huge
     for i = lo, hi do
         local a, b = path[i], path[i + 1]
@@ -7594,8 +7647,7 @@ function X.apWalk(path, pos, look, ribbon)
         local d = math.sqrt((qx - pos.X) ^ 2 + (qz - pos.Z) ^ 2)
         if d < bd then bi, bt, bd = i, t, d end
     end
-    if not bi or bd > 250 then AP.idx = nil return nil, bd end
-    -- sudah lewat ujung ruas -> pindah ke ruas berikutnya (jangan terus membidik titik di belakang)
+    if not bi or bd > 260 then AP.idx = nil return nil, bd end
     if bt > 0.96 and bi < #path - 1 then
         bi = bi + 1
         local a, b = path[bi], path[bi + 1]
@@ -7604,20 +7656,49 @@ function X.apWalk(path, pos, look, ribbon)
         bt = l2 > 0 and math.clamp(((pos.X - a.X) * abx + (pos.Z - a.Z) * abz) / l2, 0, 1) or 0
     end
     if not ribbon then AP.idx = bi end
-    if bd > 14 then look = math.max(8, look * 0.55) end -- jauh dari jalur: bidik dekat supaya balik ke jalur
-    local cur = path[bi] + (path[bi + 1] - path[bi]) * bt
-    local remain, i, walked = look, bi, 0
+
+    -- Compute remaining route distance
+    local curPt = path[bi] + (path[bi + 1] - path[bi]) * bt
+    local remDist = Vector3.new(path[bi + 1].X - curPt.X, 0, path[bi + 1].Z - curPt.Z).Magnitude
+    for k = bi + 1, #path - 1 do
+        remDist = remDist + Vector3.new(path[k + 1].X - path[k].X, 0, path[k + 1].Z - path[k].Z).Magnitude
+    end
+    AP.distM = remDist
+
+    -- Predict upcoming turns in next 3 segments ahead
+    local scanD = Vector3.new(path[bi + 1].X - curPt.X, 0, path[bi + 1].Z - curPt.Z).Magnitude
+    for k = bi + 1, math.min(#path - 1, bi + 4) do
+        local a = Vector3.new(path[k].X - path[k - 1].X, 0, path[k].Z - path[k - 1].Z)
+        local b = Vector3.new(path[k + 1].X - path[k].X, 0, path[k + 1].Z - path[k].Z)
+        if a.Magnitude > 0.5 and b.Magnitude > 0.5 then
+            local au, bu = a.Unit, b.Unit
+            local ang = math.acos(math.clamp(au:Dot(bu), -1, 1))
+            if ang > 0.28 and (not AP.cornerAng or ang > AP.cornerAng) then
+                AP.cornerAng = ang
+                AP.cornerDist = scanD
+                local rightA = au:Cross(Vector3.yAxis)
+                AP.turnDir = rightA:Dot(bu) > 0 and "RIGHT" or "LEFT"
+            end
+        end
+        scanD = scanD + b.Magnitude
+    end
+
+    if bd > 12 then look = math.max(8, look * 0.55) end
+    local cur = curPt
+    local remain, i = look, bi
     while true do
         local nxt = path[i + 1]
         local seg = Vector3.new(nxt.X - cur.X, 0, nxt.Z - cur.Z)
         local sl = seg.Magnitude
-        if sl >= remain and sl > 0 then return Vector3.new(cur.X, pos.Y, cur.Z) + seg.Unit * remain, bd end
+        if sl >= remain and sl > 0 then
+            return Vector3.new(cur.X, pos.Y, cur.Z) + seg.Unit * remain, bd, false
+        end
         remain = remain - sl
-        walked = walked + sl
         cur = nxt
         i = i + 1
-        if i >= #path then return Vector3.new(path[#path].X, pos.Y, path[#path].Z), bd, true end
-        -- belokan tajam di titik ini: bidik titik belokannya dulu (jangan potong jalan lewat rumah/pagar)
+        if i >= #path then
+            return Vector3.new(path[#path].X, pos.Y, path[#path].Z), bd, true
+        end
         local a = Vector3.new(path[i].X - path[i - 1].X, 0, path[i].Z - path[i - 1].Z)
         local b = Vector3.new(path[i + 1].X - path[i].X, 0, path[i + 1].Z - path[i].Z)
         if a.Magnitude > 0.5 and b.Magnitude > 0.5 then
@@ -7625,60 +7706,24 @@ function X.apWalk(path, pos, look, ribbon)
             local dnode = Vector3.new(path[i].X - pos.X, 0, path[i].Z - pos.Z).Magnitude
             local ahead = Vector3.new(path[i].X - pos.X, 0, path[i].Z - pos.Z):Dot(a.Unit)
             if ang > 0.4 and dnode > 8 and ahead > 4 then
-                AP.cornerAng, AP.cornerDist = ang, dnode
-                return Vector3.new(path[i].X, pos.Y, path[i].Z), bd
+                return Vector3.new(path[i].X, pos.Y, path[i].Z), bd, false
             end
         end
     end
 end
-function X.apRays(seat, spd)
-    local AP = X.AP
-    local cf = seat.CFrame
-    local fl = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
-    if fl.Magnitude < 0.01 then return 1e9, 1e9, 1e9, 60 end
-    local fwd = fl.Unit
-    local rightV = fwd:Cross(Vector3.yAxis)
-    local range = math.clamp(14 + spd * 0.9, 20, 90)
-    local ch = LP.Character
-    local ex = {}
-    if ch then ex[#ex + 1] = ch end
-    local car = X.myCar()
-    if car then ex[#ex + 1] = car end
-    local seatModel = seat:FindFirstAncestorOfClass("Model")
-    if seatModel and seatModel ~= car then ex[#ex + 1] = seatModel end
-    local rp = AP.rp
-    if not rp then rp = RaycastParams.new() rp.FilterType = Enum.RaycastFilterType.Exclude AP.rp = rp end
-    rp.FilterDescendantsInstances = ex
-    local origin = cf.Position + Vector3.new(0, 1.4, 0) + fwd * 3
-    local function cast(deg)
-        local r = math.rad(deg)
-        local dir = (fwd * math.cos(r) + rightV * math.sin(r)) * range
-        local hit = Workspace:Raycast(origin, dir, rp)
-        local guard = 0
-        while hit and guard < 4 do
-            local ins = hit.Instance
-            -- abaikan permukaan datar (jalan/rumput), part tembus, dan part transparan; sisanya = penghalang
-            local solid = ins.CanCollide and ins.Transparency < 0.95 and math.abs(hit.Normal.Y) < 0.65
-            if solid then return hit.Distance end
-            guard = guard + 1
-            ex[#ex + 1] = ins
-            rp.FilterDescendantsInstances = ex
-            hit = Workspace:Raycast(origin, dir, rp)
-        end
-        return range
-    end
-    local c = math.min(cast(0), cast(5), cast(-5))
-    local l = math.min(cast(-14), cast(-30))
-    local r = math.min(cast(14), cast(30))
-    return c, l, r, range
-end
+
 function X.apKeys(thr, steer)
     local AP = X.AP
     local vim = X.VIM
     if not vim then return end
     AP.keys = AP.keys or {}
-    local pwm = (tick() % 0.25) / 0.25
-    local want = {W = thr > 0.15, S = thr < -0.15, A = steer < -0.2 and pwm < -steer, D = steer > 0.2 and pwm < steer}
+    local pwm = (tick() % 0.20) / 0.20
+    local want = {
+        W = thr > 0.14,
+        S = thr < -0.14,
+        A = steer < -0.18 and pwm < -steer,
+        D = steer > 0.18 and pwm < steer
+    }
     for k, on in pairs(want) do
         if (AP.keys[k] or false) ~= on then
             AP.keys[k] = on
@@ -7686,140 +7731,24 @@ function X.apKeys(thr, steer)
         end
     end
 end
+
 function X.apReleaseKeys()
     local AP = X.AP
     if AP.keys and X.VIM then
-        for k, on in pairs(AP.keys) do if on then pcall(function() X.VIM:SendKeyEvent(false, Enum.KeyCode[k], false, game) end) end end
+        for k, on in pairs(AP.keys) do
+            if on then pcall(function() X.VIM:SendKeyEvent(false, Enum.KeyCode[k], false, game) end) end
+        end
     end
     AP.keys = {}
 end
--- perencana jalur: nilai 11 arah (-45..+45 derajat) lalu pilih yang paling searah rute, paling lega, dan tetap di aspal
-function X.apPrep(seat)
-    local AP = X.AP
-    local ex = {}
-    if LP.Character then ex[#ex + 1] = LP.Character end
-    local car = X.myCar()
-    if car then ex[#ex + 1] = car end
-    local m = seat:FindFirstAncestorOfClass("Model")
-    if m and m ~= car then ex[#ex + 1] = m end
-    local rp = AP.rp
-    if not rp then rp = RaycastParams.new() rp.FilterType = Enum.RaycastFilterType.Exclude AP.rp = rp end
-    AP.rpEx = ex
-    rp.FilterDescendantsInstances = ex
-end
-function X.apCast(origin, dir, range)
-    local AP = X.AP
-    local rp, ex = AP.rp, AP.rpEx
-    local n0 = #ex
-    local d = dir * range
-    local hit = Workspace:Raycast(origin, d, rp)
-    local guard = 0
-    local res = range
-    while hit and guard < 3 do
-        local ins = hit.Instance
-        if ins.CanCollide and ins.Transparency < 0.95 and math.abs(hit.Normal.Y) < 0.65 and not ins:IsA("Terrain") then res = hit.Distance break end
-        if ins:IsA("Terrain") and math.abs(hit.Normal.Y) < 0.5 and hit.Material ~= Enum.Material.Water then res = hit.Distance break end
-        guard = guard + 1
-        ex[#ex + 1] = ins
-        rp.FilterDescendantsInstances = ex
-        hit = Workspace:Raycast(origin, d, rp)
-    end
-    if #ex > n0 then for i = #ex, n0 + 1, -1 do ex[i] = nil end rp.FilterDescendantsInstances = ex end
-    return res
-end
-function X.apProbe(cf, fwd, right, phi, L, range, origin)
-    local AP = X.AP
-    local dir = fwd * math.cos(phi) + right * math.sin(phi)
-    local dObs = AP.Avoid and X.apCast(origin, dir, range) or range
-    local off = 0
-    if AP.StayRoad then
-        for _, f in ipairs({0.5, 1}) do
-            if X.apOff(cf.Position + dir * (L * f)) then off = off + 1 end
-        end
-    end
-    return dObs, off
-end
--- Perencana: default = ikuti titik rute (pure pursuit, halus). Cari arah lain HANYA kalau arah ke rute terhalang / injak rumput.
-function X.apPlan(seat, cf, fwd, spd, ang)
-    local AP = X.AP
-    local now = tick()
-    local phi0 = math.clamp(ang, -0.8, 0.8)
-    local P = AP.plan
-    if P and now - (AP.planT or 0) < 0.07 then
-        if P.clean and not (AP.commit and now < AP.commit.t) then P.phi = phi0 end
-        return P
-    end
-    AP.planT = now
-    X.apPrep(seat)
-    local range = math.clamp(14 + spd * 0.9, 20, 90)
-    local L = math.clamp(12 + spd * 0.8, 14, 55)
-    local right = fwd:Cross(Vector3.yAxis)
-    local origin = cf.Position + Vector3.new(0, 1.4, 0) + fwd * 3
-    local d0, off0 = X.apProbe(cf, fwd, right, phi0, L, range, origin)
-    local cD, cOff = d0, off0
-    if math.abs(phi0) > 0.05 then cD, cOff = X.apProbe(cf, fwd, right, 0, L, range, origin) end
-    local safe = AP.Safe + spd * 0.2
-    local clean = off0 == 0 and d0 > math.max(range * 0.35, safe * 1.5)
-    local plan = {phi = phi0, clean = clean, cD = cD, lD = range, rD = range, range = range, off = off0, cOff = cOff, bias = 0}
-    if not clean then
-        if AP.commit and now < AP.commit.t then
-            plan.phi = AP.commit.phi
-        else
-            local best, bs = phi0, -1e9
-            local lastPhi = AP.lastPhi or phi0
-            for k = -4, 4 do
-                local phi = math.rad(k * 8)
-                local dObs, off = X.apProbe(cf, fwd, right, phi, L, range, origin)
-                local sc = math.cos(phi - phi0) * 2.4 + (dObs / range) * 0.9 - off * 1.4 - math.abs(phi - lastPhi) * 0.6 - math.abs(phi - phi0) * 0.8
-                if dObs < safe then sc = sc - 2 end
-                if sc > bs then bs, best = sc, phi end
-                if k < 0 then plan.lD = math.min(plan.lD, dObs) elseif k > 0 then plan.rD = math.min(plan.rD, dObs) end
-            end
-            if bs < 1.0 or (off0 > 0 and d0 > safe * 1.5 and select(2, X.apProbe(cf, fwd, right, best, L, range, origin)) >= off0) then best = phi0 end -- jalan sempit: nggak ada alternatif lebih baik, tetap ikuti rute
-            plan.phi = best
-            AP.commit = {phi = best, t = now + 0.4}
-        end
-        AP.lastPhi = plan.phi
-    else
-        AP.lastPhi = phi0
-    end
-    -- jaga lajur: sisi kiri/kanan mobil rumput -> dorong setir ke sisi aspal (anti injak rumput)
-    if AP.StayRoad then
-        local pr = cf.Position + fwd * (5 + spd * 0.3)
-        local wl = (X.apOff(pr - right * 2.6) and 1 or 0) + (X.apOff(pr - right * 5.2) and 0.5 or 0)
-        local wr = (X.apOff(pr + right * 2.6) and 1 or 0) + (X.apOff(pr + right * 5.2) and 0.5 or 0)
-        if wl > 0 and wr == 0 then plan.bias = 0.12 elseif wr > 0 and wl == 0 then plan.bias = -0.12 end -- satu sisi rumput: geser tipis ke aspal. dua sisi rumput = jalan sempit, jangan goyang
-    end
-    AP.plan = plan
-    return plan
-end
--- ambil alih manual: kalau lo pegang gas / setir sendiri, autopilot diam dulu
-X.apTouch = {}
-conn(UIS.InputBegan, function(i, gpe)
-    if gpe then return end
-    if i.UserInputType == Enum.UserInputType.Touch then
-        local vp, p = Camera.ViewportSize, i.Position
-        if p.Y > vp.Y * 0.6 and (p.X < vp.X * 0.3 or p.X > vp.X * 0.7) then X.apTouch[i] = tick() end
-    end
-end)
-conn(UIS.InputEnded, function(i) X.apTouch[i] = nil end)
-function X.apManual()
-    local AP = X.AP
-    if not AP.Manual then return false end
-    local now = tick()
-    for k, t0 in pairs(X.apTouch) do
-        if type(t0) ~= "number" or now - t0 > 4 then X.apTouch[k] = nil else return true end
-    end
-    if AP.Mode ~= "Tombol" then
-        for _, k in ipairs({Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D, Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right}) do
-            if UIS:IsKeyDown(k) then return true end
-        end
-    end
-    return false
-end
-local APOFF = {[Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true, [Enum.Material.Ground] = true, [Enum.Material.Sand] = true,
-    [Enum.Material.Mud] = true, [Enum.Material.Snow] = true, [Enum.Material.Rock] = true, [Enum.Material.Sandstone] = true,
-    [Enum.Material.Water] = true, [Enum.Material.Salt] = true}
+
+local APOFF = {
+    [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true, [Enum.Material.Ground] = true,
+    [Enum.Material.Sand] = true, [Enum.Material.Mud] = true, [Enum.Material.Snow] = true,
+    [Enum.Material.Rock] = true, [Enum.Material.Sandstone] = true, [Enum.Material.Water] = true,
+    [Enum.Material.Salt] = true
+}
+
 function X.apOff(p)
     local AP = X.AP
     local now = tick()
@@ -7834,72 +7763,251 @@ function X.apOff(p)
         AP.rpg, AP.rpgT = rp, now
     end
     local hit = Workspace:Raycast(Vector3.new(p.X, p.Y + 8, p.Z), Vector3.new(0, -50, 0), AP.rpg)
-    if not hit then return true end -- tidak ada tanah (jurang / luar peta)
+    if not hit then return true end
     if APOFF[hit.Material] then return true end
     local ins = hit.Instance
     if not ins:IsA("Terrain") then return X.apGrassy(ins.Color) end
     return false
 end
--- geser target ke samping sampai ketemu permukaan jalan (bukan rumput/tanah)
-function X.apSnap(t, rightV)
-    if not X.apOff(t) then return t, false end
-    for _, k in ipairs({3, -3, 6, -6, 9, -9, 13, -13}) do
-        local q = t + rightV * k
-        if not X.apOff(q) then return q, true end
+
+function X.apPrep(seat)
+    local AP = X.AP
+    local ex = {}
+    if LP.Character then ex[#ex + 1] = LP.Character end
+    local car = X.myCar()
+    if car then ex[#ex + 1] = car end
+    local m = seat:FindFirstAncestorOfClass("Model")
+    if m and m ~= car then ex[#ex + 1] = m end
+    local rp = AP.rp
+    if not rp then
+        rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        AP.rp = rp
     end
-    return t, false
+    AP.rpEx = ex
+    rp.FilterDescendantsInstances = ex
 end
+
+function X.apCast(origin, dir, range)
+    local AP = X.AP
+    local rp, ex = AP.rp, AP.rpEx
+    local n0 = #ex
+    local d = dir * range
+    local hit = Workspace:Raycast(origin, d, rp)
+    local guard, res, hitCar = 0, range, false
+    while hit and guard < 3 do
+        local ins = hit.Instance
+        local isTerrain = ins:IsA("Terrain")
+        if ins.CanCollide and ins.Transparency < 0.95 and math.abs(hit.Normal.Y) < 0.65 and not isTerrain then
+            res = hit.Distance
+            local mdl = ins:FindFirstAncestorOfClass("Model")
+            if mdl and (Ents[mdl] or mdl:FindFirstChildOfClass("VehicleSeat") or mdl:FindFirstChild("DriveSeat")) then
+                hitCar = true
+            end
+            break
+        end
+        if isTerrain and math.abs(hit.Normal.Y) < 0.5 and hit.Material ~= Enum.Material.Water then
+            res = hit.Distance
+            break
+        end
+        guard = guard + 1
+        ex[#ex + 1] = ins
+        rp.FilterDescendantsInstances = ex
+        hit = Workspace:Raycast(origin, d, rp)
+    end
+    if #ex > n0 then
+        for i = #ex, n0 + 1, -1 do ex[i] = nil end
+        rp.FilterDescendantsInstances = ex
+    end
+    return res, hitCar
+end
+
+function X.apProbe(cf, fwd, right, phi, L, range, origin)
+    local AP = X.AP
+    local dir = fwd * math.cos(phi) + right * math.sin(phi)
+    local dObs, hitCar = range, false
+    if AP.Avoid then dObs, hitCar = X.apCast(origin, dir, range) end
+    local off = 0
+    if AP.StayRoad then
+        for _, f in ipairs({0.5, 1}) do
+            if X.apOff(cf.Position + dir * (L * f)) then off = off + 1 end
+        end
+    end
+    return dObs, off, hitCar
+end
+
+function X.apPlan(seat, cf, fwd, spd, ang)
+    local AP = X.AP
+    local now = tick()
+    local phi0 = math.clamp(ang, -0.82, 0.82)
+    local P = AP.plan
+    if P and now - (AP.planT or 0) < 0.07 then
+        if P.clean and not (AP.commit and now < AP.commit.t) then P.phi = phi0 end
+        return P
+    end
+    AP.planT = now
+    X.apPrep(seat)
+    local range = math.clamp(16 + spd * 0.95, 22, 96)
+    local L = math.clamp(12 + spd * 0.78, 14, 54)
+    local right = fwd:Cross(Vector3.yAxis)
+    local origin = cf.Position + Vector3.new(0, 1.4, 0) + fwd * 3.2
+    local d0, off0, car0 = X.apProbe(cf, fwd, right, phi0, L, range, origin)
+    local cD, cOff, cCar = d0, off0, car0
+    if math.abs(phi0) > 0.05 then
+        cD, cOff, cCar = X.apProbe(cf, fwd, right, 0, L, range, origin)
+    end
+    local safe = AP.Safe + spd * 0.25
+    local clean = off0 == 0 and d0 > math.max(range * 0.36, safe * 1.55)
+    local plan = {phi = phi0, clean = clean, cD = cD, lD = range, rD = range, range = range, off = off0, cOff = cOff, hitCar = cCar or car0, avoiding = false, bias = 0}
+    if not clean then
+        if AP.commit and now < AP.commit.t then
+            plan.phi = AP.commit.phi
+            plan.avoiding = AP.commit.avoiding
+        else
+            local best, bs = phi0, -1e9
+            local lastPhi = AP.lastPhi or phi0
+            for k = -4, 4 do
+                local phi = math.rad(k * 8)
+                local dObs, off = X.apProbe(cf, fwd, right, phi, L, range, origin)
+                local sc = math.cos(phi - phi0) * 2.4 + (dObs / range) * 0.95 - off * 1.6 - math.abs(phi - lastPhi) * 0.6 - math.abs(phi - phi0) * 0.85
+                if dObs < safe then sc = sc - 2.2 end
+                if sc > bs then bs, best = sc, phi end
+                if k < 0 then plan.lD = math.min(plan.lD, dObs) elseif k > 0 then plan.rD = math.min(plan.rD, dObs) end
+            end
+            if bs < 1.0 or (off0 > 0 and d0 > safe * 1.5 and select(2, X.apProbe(cf, fwd, right, best, L, range, origin)) >= off0) then
+                best = phi0
+            end
+            plan.phi = best
+            plan.avoiding = math.abs(best - phi0) > 0.08
+            AP.commit = {phi = best, avoiding = plan.avoiding, t = now + 0.35}
+        end
+        AP.lastPhi = plan.phi
+    else
+        AP.lastPhi = phi0
+    end
+    if AP.StayRoad then
+        local pr = cf.Position + fwd * (5 + spd * 0.3)
+        local wl = (X.apOff(pr - right * 2.6) and 1 or 0) + (X.apOff(pr - right * 5.2) and 0.5 or 0)
+        local wr = (X.apOff(pr + right * 2.6) and 1 or 0) + (X.apOff(pr + right * 5.2) and 0.5 or 0)
+        if wl > 0 and wr == 0 then plan.bias = 0.12 elseif wr > 0 and wl == 0 then plan.bias = -0.12 end
+    end
+    AP.plan = plan
+    return plan
+end
+
+-- Manual takeover guard
+X.apTouch = {}
+conn(UIS.InputBegan, function(i, gpe)
+    if gpe then return end
+    if i.UserInputType == Enum.UserInputType.Touch then
+        local vp, p = Camera.ViewportSize, i.Position
+        if p.Y > vp.Y * 0.6 and (p.X < vp.X * 0.3 or p.X > vp.X * 0.7) then X.apTouch[i] = tick() end
+    end
+end)
+conn(UIS.InputEnded, function(i) X.apTouch[i] = nil end)
+
+function X.apManual()
+    local AP = X.AP
+    if not AP.Manual then return false end
+    local now = tick()
+    for k, t0 in pairs(X.apTouch) do
+        if type(t0) ~= "number" or now - t0 > 4 then X.apTouch[k] = nil else return true end
+    end
+    if AP.Mode ~= "Tombol" then
+        for _, k in ipairs({Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D, Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right}) do
+            if UIS:IsKeyDown(k) then return true end
+        end
+    end
+    return false
+end
+
 function X.apStep(dt)
     dt = dt or 0.016
     local AP = X.AP
     local ch = LP.Character
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
     local seat = hum and hum.SeatPart
-    if not seat then AP.status = "ON - masuk mobil dulu" X.apReleaseKeys() return end
+    if not seat then
+        AP.state = "ANALYZING"
+        AP.hudState = "MASUK KENDARAAN"
+        AP.gpsStatus = "STANDBY"
+        AP.status = "ON - masuk mobil dulu"
+        AP.spdNow = 0
+        X.apReleaseKeys()
+        return
+    end
+
     local cf = seat.CFrame
     local vel = seat.AssemblyLinearVelocity
     local spd = Vector3.new(vel.X, 0, vel.Z).Magnitude
     AP.spdNow = spd
-    if X.apManual() then AP.manualUntil = tick() + 1.2 end
+
+    if X.apManual() then AP.manualUntil = tick() + 1.0 end
     if tick() < (AP.manualUntil or 0) then
-        AP.status = "MANUAL - kamu yang menyetir (autopilot lanjut 1 detik setelah dilepas)"
+        AP.state = "ANALYZING"
+        AP.hudState = "KENDALI MANUAL"
+        AP.status = "MANUAL - kendali pengemudi"
         X.apReleaseKeys()
         return
     end
-    local best, bd
+
+    local best, bd, offDist
     local path = X.apRoutePath()
     local pts = {}
-    local look = AP.Look + spd * 0.22 -- makin cepat makin jauh melihat ke depan
+    local look = math.clamp(AP.Look + spd * 0.25, 10, 58)
     local arrived = false
     local fwd0 = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
     fwd0 = fwd0.Magnitude > 0.01 and fwd0.Unit or Vector3.zAxis
+
     if AP.Source ~= "Peta GPS" then
         local rb = X.apRibbonPath(cf.Position, fwd0)
         if rb then
-            local tgt, off = X.apWalk(rb, cf.Position, look, true)
-            if tgt then best = tgt AP.src = "garis hijau 3D (" .. #rb .. " titik)" end
+            local tgt, off, done = X.apWalk(rb, cf.Position, look, true)
+            if tgt then
+                best, offDist = tgt, off
+                AP.gpsStatus = "3D ROUTE LOCKED"
+                AP.routeStatus = "GARIS HIJAU (" .. #rb .. ")"
+                if done and (cf.Position - tgt).Magnitude < 14 then arrived = true end
+            end
         end
     end
     if not best and path and AP.Source ~= "Garis 3D" then
-        local tgt, off, done = X.apWalk(path, cf.Position, look)
+        local tgt, off, done = X.apWalk(path, cf.Position, look, false)
         if done and tgt and (cf.Position - tgt).Magnitude < 14 then arrived = true end
-        if tgt then best = tgt AP.src = "peta GPS (" .. math.floor(off) .. "m dari jalur)" else AP.src = "peta GPS terlalu jauh dari mobil" end
-    end
-    if not best then pts = X.apPoints(cf.Position) AP.src = "garis hijau/titik (" .. #pts .. ")" end
-    for _, p in ipairs(pts) do
-        local rel = cf:PointToObjectSpace(p)
-        local d = (p - cf.Position).Magnitude
-        if rel.Z < -3 and d > 5 and d < 160 then
-            local score = math.abs(d - look)
-            if not bd or score < bd then best, bd = p, score end
+        if tgt then
+            best, offDist = tgt, off
+            AP.gpsStatus = "GPS LOCKED"
+            AP.routeStatus = "ROUTE TRACKING"
+        else
+            AP.gpsStatus = "OUT OF RANGE"
+            AP.routeStatus = "RUTE TERLALU JAUH"
         end
     end
+    if not best then
+        pts = X.apPoints(cf.Position)
+        if #pts > 0 then
+            AP.gpsStatus = "POINT LOCKED"
+            AP.routeStatus = "TITIK GPS (" .. #pts .. ")"
+        end
+        for _, p in ipairs(pts) do
+            local rel = cf:PointToObjectSpace(p)
+            local d = (p - cf.Position).Magnitude
+            if rel.Z < -3 and d > 5 and d < 160 then
+                local score = math.abs(d - look)
+                if not bd or score < bd then best, bd = p, score end
+            end
+        end
+    end
+
     local isVS = seat:IsA("VehicleSeat")
     local seatDrive = isVS and AP.Mode ~= "Fisika" and AP.Mode ~= "Tombol"
     local keyDrive = (AP.Mode == "Tombol") or (AP.Mode == "Auto" and not isVS and X.VIM ~= nil)
     local function drive(thr, steer)
         if seatDrive then
-            pcall(function() seat.SteerFloat = steer if AP.AutoGas then seat.ThrottleFloat = thr end end)
+            pcall(function()
+                seat.SteerFloat = steer
+                if AP.AutoGas then seat.ThrottleFloat = thr end
+            end)
         elseif keyDrive then
             X.apKeys(AP.AutoGas and thr or 0, steer)
         else
@@ -7916,188 +8024,415 @@ function X.apStep(dt)
             end
         end
     end
+
     if arrived then
-        AP.status = "SAMPAI tujuan" AP.target = nil
-        drive(spd > 2 and -1 or 0, 0) X.apReleaseKeys()
+        AP.state = "ARRIVED"
+        AP.hudState = "DESTINATION REACHED"
+        AP.obstacleStatus = "AMAN"
+        AP.turnDir = nil
+        AP.distM = 0
+        AP.status = "DESTINATION REACHED"
+        drive(spd > 2 and -1 or 0, 0)
+        X.apReleaseKeys()
         return
     end
+
     if not best then
-        AP.status = "ON - rute tidak ketemu: pasang tujuan di GPS/peta dulu (" .. (AP.src or "-") .. ")" AP.target = nil
+        AP.state = "ANALYZING"
+        AP.hudState = "MENUNGGU GPS"
+        AP.gpsStatus = "NO GPS"
+        AP.routeStatus = "PASANG TUJUAN GPS"
+        AP.obstacleStatus = "AMAN"
+        AP.turnDir = nil
+        AP.distM = nil
+        AP.status = "NO GPS - pasang tujuan di peta"
         drive(0, 0)
         return
     end
+
     AP.target = best
-    -- sudut ke target (+ = kanan)
     local rel = cf:PointToObjectSpace(best)
     local ang = math.atan2(rel.X, -rel.Z)
     local plan = X.apPlan(seat, cf, fwd0, spd, ang)
     local cD, lD, rD, range = plan.cD, plan.lD, plan.rD, plan.range
-    local stopD = AP.Safe + spd * 0.35
-    -- PD controller: P = sudut ke rute (makin cepat makin lembut), D = laju putar mobil (redam goyang kanan-kiri)
+    local stopD = AP.Safe + spd * 0.38
+
+    -- Adaptive PD + Yaw Damping steering
     local yaw = seat.AssemblyAngularVelocity.Y
-    local kp = 1.1 / (0.6 + spd * 0.014)
-    local kd = 0.3 / (1 + spd * 0.02)
+    local kp = 1.08 / (0.65 + spd * 0.015)
+    local kd = 0.32 / (1 + spd * 0.022)
     local steerRaw = math.clamp(plan.phi * kp + plan.bias + yaw * kd, -1, 1)
-    if math.abs(steerRaw) < 0.04 then steerRaw = 0 end
+    if math.abs(steerRaw) < 0.035 then steerRaw = 0 end
+
     local roadSlow = 1
-    if plan.off > 0 then roadSlow = 0.75 elseif plan.cOff > 0 then roadSlow = 0.85 end
-    if math.abs(plan.phi) > 0.35 then roadSlow = roadSlow * 0.8 end
+    if plan.off > 0 then roadSlow = 0.72 elseif plan.cOff > 0 then roadSlow = 0.85 end
+    if math.abs(plan.phi) > 0.35 then roadSlow = roadSlow * 0.80 end
+
     local cur = AP.steer or 0
     local delta = (steerRaw - cur) * math.clamp(dt * AP.Smooth, 0, 1)
     delta = math.clamp(delta, -5 * dt, 5 * dt)
     AP.steer = cur + delta
     local steer = AP.steer
-    local want = AP.Speed * (1 - 0.6 * math.abs(steer)) * (1 - 0.35 * math.clamp(math.abs(ang) / 1.2, 0, 1))
-    if AP.cornerAng and AP.cornerDist and AP.cornerDist < 14 + spd * 1.3 then
-        want = math.min(want, AP.Speed * math.clamp(1 - AP.cornerAng / 1.5, 0.22, 1)) -- pelankan sebelum belokan
+
+    -- Smart Speed Control: straight cruise + predictive corner deceleration
+    local want = AP.Speed * (1 - 0.58 * math.abs(steer)) * (1 - 0.35 * math.clamp(math.abs(ang) / 1.2, 0, 1))
+    local cornerSlowing = false
+    if AP.cornerAng and AP.cornerDist and AP.cornerDist < (16 + spd * 1.35) then
+        local cFactor = math.clamp(1 - AP.cornerAng / 1.45, 0.24, 1)
+        if AP.Speed * cFactor < want then
+            want = AP.Speed * cFactor
+            cornerSlowing = true
+        end
     end
     want = want * roadSlow
-    local blocked = false
+
+    local blocked, obsNear = false, false
     if AP.Avoid and cD < range then
-        if cD <= stopD then want, blocked = 0, true
-        else want = math.min(want, want * (cD - stopD) / math.max(1, range - stopD)) end
+        obsNear = true
+        if cD <= stopD then
+            want, blocked = 0, true
+        else
+            want = math.min(want, want * (cD - stopD) / math.max(1, range - stopD))
+        end
     end
-    -- anti macet / nabrak: kalau mau jalan tapi tak bergerak -> mundur sebentar sambil belok
+
+    -- Recovery / anti-stuck
     local now = tick()
     if AP.revUntil and now < AP.revUntil then
-        drive(-0.8, -(AP.revSteer or 0))
-        AP.status = "mundur (lepas dari halangan)"
+        AP.state = "RECOVERING"
+        AP.hudState = "RECOVERING ROUTE"
+        AP.obstacleStatus = "MUNDUR AMAN"
+        AP.status = "RECOVERING - mundur lepas halangan"
+        drive(-0.75, -(AP.revSteer or 0))
         return
     end
-    if (want > 6 or blocked) and spd < 1.2 then AP.stuckT = AP.stuckT or now else AP.stuckT = nil end
-    if AP.stuckT and now - AP.stuckT > (blocked and 4 or 2.5) then
-        AP.stuckT = nil AP.revUntil = now + 1.3 AP.revSteer = (lD > rD) and -1 or 1
+    if (want > 6 or blocked) and spd < 1.2 then
+        AP.stuckT = AP.stuckT or now
+    else
+        AP.stuckT = nil
     end
+    if AP.stuckT and now - AP.stuckT > (blocked and 4.0 or 2.8) then
+        AP.stuckT = nil
+        AP.revUntil = now + 1.25
+        AP.revSteer = (lD > rD) and -1 or 1
+    end
+
     local thr = math.clamp((want - spd) / 8, -1, 1)
     if want <= 0.5 and spd < 2 then thr = 0 end
     drive(thr, steer)
-    AP.status = string.format("%d km/j (maks %d) | %s%s", math.floor(spd * 0.9), math.floor(AP.Speed * 0.9), AP.src or "-",
-        blocked and " | TERHALANG" or (cD < range and " | menghindar" or (roadSlow < 1 and " | kembali ke jalan" or "")))
+
+    -- Unified State Machine & HUD Telemetry Mapping
+    if blocked then
+        AP.state = spd > 2 and "BRAKING" or "OBSTACLE_WAIT"
+        AP.hudState = spd > 2 and "BRAKING" or "OBSTACLE DETECTED"
+        AP.obstacleStatus = plan.hitCar and "KENDARAAN DEPAN" or "JALAN TERHALANG"
+    elseif obsNear then
+        AP.state = "SLOWING"
+        AP.hudState = plan.avoiding and "MENGHINDAR AMAN" or "MELAMBAT (HALANGAN)"
+        AP.obstacleStatus = plan.hitCar and "KENDARAAN LAMBAT" or "HALANGAN DEPAN"
+    elseif offDist and offDist > 14 then
+        AP.state = "RECOVERING"
+        AP.hudState = "RECOVERING ROUTE"
+        AP.obstacleStatus = "AMAN"
+    elseif math.abs(steer) > 0.22 or (cornerSlowing and AP.cornerDist and AP.cornerDist < 24) then
+        AP.state = "TURNING"
+        local dir = AP.turnDir or (steer > 0 and "RIGHT" or "LEFT")
+        AP.hudState = dir == "LEFT" and "TURNING LEFT" or "TURNING RIGHT"
+        AP.obstacleStatus = "AMAN"
+    elseif cornerSlowing then
+        AP.state = "SLOWING"
+        AP.hudState = "SIAP TIKUNGAN"
+        AP.obstacleStatus = "AMAN"
+    else
+        AP.state = "DRIVING"
+        AP.hudState = "AUTONOMOUS DRIVING"
+        AP.obstacleStatus = "AMAN"
+    end
+
+    AP.status = string.format("%s | %d km/j", AP.hudState, math.floor(spd * 0.9))
 end
+
 function X.apStop()
     X.apReleaseKeys()
     local ch = LP.Character
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
     local seat = hum and hum.SeatPart
-    if seat and seat:IsA("VehicleSeat") then pcall(function() seat.SteerFloat = 0 seat.ThrottleFloat = 0 end) end
-    X.AP.steer = 0 X.AP.stuckT = nil X.AP.revUntil = nil
+    if seat and seat:IsA("VehicleSeat") then
+        pcall(function() seat.SteerFloat = 0 seat.ThrottleFloat = 0 end)
+    end
+    X.AP.steer = 0
+    X.AP.stuckT = nil
+    X.AP.revUntil = nil
 end
+
+--// ===== TESLA-INSPIRED FUTURISTIC FLOATING AI CONTROL CENTER =====
 function X.apFloat()
     local AP = X.AP
     if X.apFloatUI then return end
-    local f = make("Frame", {Name = "APFloat", Size = UDim2.fromOffset(120, 34), Position = UDim2.fromOffset(M.APX or 10, M.APY or 120),
-        BackgroundColor3 = Color3.fromRGB(10, 10, 14), BorderSizePixel = 0, ZIndex = 35, Visible = M.APFloat ~= false}, gui)
-    local fs = make("UIStroke", {Color = C.Accent, Thickness = 1}, f)
+
+    local W, H = 248, 134
+    local f = make("Frame", {
+        Name = "APFloat",
+        Size = UDim2.fromOffset(W, H),
+        Position = UDim2.fromOffset(M.APX or 14, M.APY or 120),
+        BackgroundColor3 = Color3.fromRGB(10, 14, 22),
+        BackgroundTransparency = 0.08,
+        BorderSizePixel = 0,
+        ZIndex = 35,
+        Visible = M.APFloat ~= false
+    }, gui)
+    make("UICorner", {CornerRadius = UDim.new(0, 12)}, f)
+    local fs = make("UIStroke", {Color = C.Accent, Thickness = 1.2, Transparency = 0.35}, f)
     reg(function(c) fs.Color = c end)
-    local main = make("TextButton", {Size = UDim2.fromOffset(70, 34), BackgroundTransparency = 1, Text = "AP OFF", Font = Enum.Font.Gotham, TextSize = 11,
-        TextColor3 = C.Dim, AutoButtonColor = false, ZIndex = 36}, f)
-    local function mini(txt, x, cb)
-        local b = make("TextButton", {Size = UDim2.fromOffset(22, 26), Position = UDim2.fromOffset(x, 4), BackgroundColor3 = Color3.fromRGB(28, 28, 32), Text = txt,
-            Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 36}, f)
-        b.MouseButton1Click:Connect(cb)
-    end
-    mini("-", 72, function() AP.Speed = math.max(20, AP.Speed - 5) end)
-    mini("+", 96, function() AP.Speed = math.min(140, AP.Speed + 5) end)
-    local down, moved, sp0, fp0
-    main.InputBegan:Connect(function(i)
-        if isPress(i) then down, moved, sp0, fp0 = true, false, i.Position, f.Position end
+    make("UIGradient", {
+        Rotation = 90,
+        Color = ColorSequence.new(Color3.fromRGB(18, 25, 38), Color3.fromRGB(9, 12, 19))
+    }, f)
+
+    -- Header bar (Draggable)
+    local hdr = make("Frame", {
+        Size = UDim2.new(1, 0, 0, 28),
+        BackgroundTransparency = 1,
+        ZIndex = 36
+    }, f)
+    local dot = make("Frame", {
+        Size = UDim2.fromOffset(8, 8),
+        Position = UDim2.fromOffset(12, 10),
+        BackgroundColor3 = C.Dim,
+        BorderSizePixel = 0,
+        ZIndex = 37
+    }, hdr)
+    make("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
+
+    local title = make("TextLabel", {
+        Size = UDim2.new(1, -110, 1, 0),
+        Position = UDim2.fromOffset(26, 0),
+        BackgroundTransparency = 1,
+        Text = "AI PILOT",
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextColor3 = C.Text,
+        ZIndex = 37
+    }, hdr)
+
+    local gpsLbl = make("TextLabel", {
+        Size = UDim2.fromOffset(88, 18),
+        Position = UDim2.new(1, -98, 0, 5),
+        BackgroundColor3 = Color3.fromRGB(20, 28, 42),
+        Text = "NO GPS",
+        Font = Enum.Font.GothamSemibold,
+        TextSize = 9,
+        TextColor3 = C.Dim,
+        ZIndex = 37
+    }, hdr)
+    make("UICorner", {CornerRadius = UDim.new(0, 6)}, gpsLbl)
+
+    -- Telemetry row: Speed (left) + State/Route/Obstacle (right)
+    local spdLbl = make("TextLabel", {
+        Size = UDim2.fromOffset(78, 34),
+        Position = UDim2.fromOffset(12, 32),
+        BackgroundTransparency = 1,
+        Text = "0",
+        Font = Enum.Font.GothamBold,
+        TextSize = 28,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextColor3 = C.Text,
+        ZIndex = 37
+    }, f)
+    make("TextLabel", {
+        Size = UDim2.fromOffset(60, 14),
+        Position = UDim2.fromOffset(13, 66),
+        BackgroundTransparency = 1,
+        Text = "km/j",
+        Font = Enum.Font.Gotham,
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextColor3 = C.Dim,
+        ZIndex = 37
+    }, f)
+
+    local stateLbl = make("TextLabel", {
+        Size = UDim2.new(1, -100, 0, 18),
+        Position = UDim2.fromOffset(92, 34),
+        BackgroundTransparency = 1,
+        Text = "AI STANDBY",
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        TextColor3 = C.Accent,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = 37
+    }, f)
+    reg(function(c) if AP.On and AP.state ~= "OBSTACLE_WAIT" and AP.state ~= "BRAKING" then stateLbl.TextColor3 = c end end)
+
+    local infoLbl = make("TextLabel", {
+        Size = UDim2.new(1, -100, 0, 16),
+        Position = UDim2.fromOffset(92, 52),
+        BackgroundTransparency = 1,
+        Text = "RUTE: --  |  AMAN",
+        Font = Enum.Font.Gotham,
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        TextColor3 = C.Dim,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = 37
+    }, f)
+
+    local obsLbl = make("TextLabel", {
+        Size = UDim2.new(1, -100, 0, 14),
+        Position = UDim2.fromOffset(92, 68),
+        BackgroundTransparency = 1,
+        Text = "SENSOR: AMAN",
+        Font = Enum.Font.GothamSemibold,
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        TextColor3 = Color3.fromRGB(95, 220, 165),
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = 37
+    }, f)
+
+    -- Primary Touch-Friendly Action Button
+    local btn = make("TextButton", {
+        Size = UDim2.new(1, -24, 0, 34),
+        Position = UDim2.fromOffset(12, 88),
+        BackgroundColor3 = Color3.fromRGB(24, 34, 52),
+        Text = "AKTIFKAN SMART AUTOPILOT",
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextColor3 = C.Text,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        ZIndex = 37
+    }, f)
+    make("UICorner", {CornerRadius = UDim.new(0, 8)}, btn)
+    local btnStroke = make("UIStroke", {Color = C.Accent, Thickness = 1, Transparency = 0.45}, btn)
+    reg(function(c) btnStroke.Color = c end)
+
+    btn.MouseButton1Click:Connect(function()
+        X.apSet(not AP.On)
+        notify(AP.On and "Smart Autopilot ON" or "Smart Autopilot OFF")
+    end)
+
+    -- Smooth Dragging on Header (PC & Android)
+    local down, sp0, fp0
+    hdr.InputBegan:Connect(function(i)
+        if isPress(i) then down, sp0, fp0 = true, i.Position, f.Position end
     end)
     conn(UIS.InputChanged, function(i)
         if down and isMove(i) then
             local d = i.Position - sp0
-            if d.Magnitude > 6 then moved = true end
-            if moved then
-                local vp = Camera.ViewportSize
-                f.Position = UDim2.fromOffset(math.clamp(fp0.X.Offset + d.X, 0, vp.X - 120), math.clamp(fp0.Y.Offset + d.Y, 0, vp.Y - 34))
-            end
+            local vp = Camera.ViewportSize
+            f.Position = UDim2.fromOffset(math.clamp(fp0.X.Offset + d.X, 0, vp.X - W), math.clamp(fp0.Y.Offset + d.Y, 0, vp.Y - H))
         end
     end)
     conn(UIS.InputEnded, function(i)
         if down and isPress(i) then
             down = false
-            if moved then M.APX, M.APY = f.Position.X.Offset, f.Position.Y.Offset
-            else
-                AP.On = not AP.On AP.idx = nil AP.pathT = nil
-                if AP.On then X.apInit() else X.apStop() AP.status = "OFF" end
-            end
+            M.APX, M.APY = f.Position.X.Offset, f.Position.Y.Offset
         end
     end)
+
     X.apFloatUI = f
+    local lastOn = nil
     task.spawn(function()
+        local twInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         while running do
-            task.wait(0.25)
+            task.wait(0.18)
             pcall(function()
                 f.Visible = M.APFloat ~= false
-                main.Text = AP.On and ("AP " .. math.floor(AP.Speed * 0.9)) or "AP OFF"
-                main.TextColor3 = AP.On and C.Text or C.Dim
+                if not f.Visible then return end
+
+                local kmh = math.floor((AP.spdNow or 0) * 0.9)
+                spdLbl.Text = tostring(kmh)
+                stateLbl.Text = AP.hudState or "AI STANDBY"
+                gpsLbl.Text = AP.On and (AP.gpsStatus or "NO GPS") or "STANDBY"
+
+                local distTxt = AP.distM and (math.floor(AP.distM) .. "m") or "--"
+                local turnTxt = AP.turnDir == "LEFT" and "BELOK KIRI" or (AP.turnDir == "RIGHT" and "BELOK KANAN" or "LURUS")
+                infoLbl.Text = AP.On and (distTxt .. "  |  " .. turnTxt) or ("MAKS " .. math.floor(AP.Speed * 0.9) .. " km/j")
+
+                local obsTxt = AP.obstacleStatus or "AMAN"
+                obsLbl.Text = "SENSOR: " .. obsTxt
+                if AP.state == "OBSTACLE_WAIT" or AP.state == "BRAKING" then
+                    obsLbl.TextColor3 = Color3.fromRGB(255, 95, 95)
+                    stateLbl.TextColor3 = Color3.fromRGB(255, 110, 110)
+                    dot.BackgroundColor3 = Color3.fromRGB(255, 95, 95)
+                elseif AP.state == "SLOWING" or AP.state == "RECOVERING" then
+                    obsLbl.TextColor3 = Color3.fromRGB(255, 195, 75)
+                    stateLbl.TextColor3 = Color3.fromRGB(255, 205, 90)
+                    dot.BackgroundColor3 = Color3.fromRGB(255, 195, 75)
+                elseif AP.On then
+                    obsLbl.TextColor3 = Color3.fromRGB(95, 225, 165)
+                    stateLbl.TextColor3 = C.Accent
+                    dot.BackgroundColor3 = C.Accent
+                else
+                    obsLbl.TextColor3 = C.Dim
+                    stateLbl.TextColor3 = C.Dim
+                    dot.BackgroundColor3 = C.Dim
+                end
+
+                gpsLbl.TextColor3 = (AP.On and AP.gpsStatus ~= "NO GPS") and Color3.fromRGB(115, 225, 255) or C.Dim
+
+                if lastOn ~= AP.On then
+                    lastOn = AP.On
+                    local targetCol = AP.On and C.Accent or Color3.fromRGB(24, 34, 52)
+                    local targetTxtCol = AP.On and Color3.fromRGB(8, 12, 18) or C.Text
+                    btn.Text = AP.On and "SMART AUTOPILOT AKTIF (TAP OFF)" or "AKTIFKAN SMART AUTOPILOT"
+                    btn.TextColor3 = targetTxtCol
+                    pcall(function() TweenService:Create(btn, twInfo, {BackgroundColor3 = targetCol}):Play() end)
+                end
             end)
         end
     end)
 end
+
 function X.buildAutopilot(T)
     local AP = X.AP
-    T:Section("Autopilot Mobil (ikut rute GPS)")
-    T:Toggle("Autopilot ON", AP, "On", function(on)
-        if on then X.apInit() else X.apStop() AP.status = "OFF" end
-        AP.idx = nil AP.pathT = nil
-        notify(on and "Autopilot ON - pasang tujuan GPS, duduk di mobil" or "Autopilot OFF")
+    T:Section("Smart AI Autopilot (Full Automatic)")
+    T:Toggle("Smart Autopilot ON", AP, "On", function(on)
+        X.apSet(on)
+        notify(on and "Smart Autopilot ON - mengikuti rute GPS" or "Smart Autopilot OFF")
     end)
-    local st = T:Info("Status")
-    local stRoute, stCar, stTrip = T:Info("Rute"), T:Info("Kendaraan"), T:Info("Perjalanan")
-    T:Toggle("Gas otomatis (auto gas)", AP, "AutoGas")
-    T:Toggle("Hindari mobil / bangunan di depan", AP, "Avoid")
-    T:Toggle("Anti injak rumput (tetap di aspal)", AP, "StayRoad")
-    T:Toggle("Ambil alih kalau gas/setir manual", AP, "Manual")
-    T:Toggle("Tombol floating AP di layar", M, "APFloat")
-    T:Slider("Kecepatan maksimum", AP, "Speed", 20, 140, 5)
-    T:Slider("Jarak aman rem (stud)", AP, "Safe", 4, 30, 1)
-    T:Slider("Jarak lihat ke depan", AP, "Look", 8, 50, 1)
-    T:Slider("Respons setir (kecil = halus)", AP, "Smooth", 1, 10, 1)
-    T:Segment("Mode kendali", AP, "Mode", {"Auto", "Fisika", "Tombol"})
-    T:Segment("Sumber jalur", AP, "Source", {"Auto", "Garis 3D", "Peta GPS"})
-    T:Toggle("Cadangan: deteksi part hijau", AP, "Color")
-    T:Note("Pasang tujuan di peta/GPS game, duduk di mobil, nyalakan. Setir diperhalus dan jarak pandang ikut kecepatan. Sensor depan (5 sinar) bikin mobil melambat, menghindar, atau berhenti kalau ada mobil/bangunan; kalau macet dia mundur sendiri. Mode: Auto = gas+setir kursi; Fisika = dorong mobil langsung; Tombol = menekan W/A/S/D otomatis (buat mobil custom).", 112)
-    T:Button("SALIN INFO GARIS (debug, kirim ke developer)", function()
-        X.apInit()
-        local out, n = {"rib=" .. (function() local c = 0 for _ in pairs(AP.rib) do c = c + 1 end return c end)() .. " beams=" .. (function() local c = 0 for _ in pairs(AP.beams) do c = c + 1 end return c end)()}, 0
-        for o in pairs(AP.rib) do
-            n = n + 1 if n > 25 then break end
-            out[#out + 1] = o.ClassName .. " " .. o:GetFullName() .. " size=" .. tostring(o.Size) .. " col=" .. tostring(o.Color) .. " pos=" .. tostring(o.Position)
-        end
-        local r = X.myRoot and X.myRoot() or myRoot()
-        local m = X.MM or {}
-        local pg = LP:FindFirstChild("PlayerGui")
-        local mm = pg and pg:FindFirstChild("Minimap")
-        local rt = mm and mm:FindFirstChild("Route", true)
-        out[#out + 1] = "minimapRoute=" .. tostring(rt and #rt:GetChildren() or "nil") .. " me=" .. tostring(r and r.Position)
-        if setclipboard then setclipboard(table.concat(out, "\n")) notify("Info garis disalin") else notify("setclipboard tidak ada") end
-    end)
+    local stState = T:Info("Status AI")
+    local stGps = T:Info("GPS & Rute")
+    local stSensor = T:Info("Sensor & Kendaraan")
+    T:Toggle("Floating AI Control Center", M, "APFloat")
+    T:Slider("Kecepatan Maksimum", AP, "Speed", 20, 140, 5)
+    T:Slider("Jarak Aman Rem (stud)", AP, "Safe", 6, 30, 1)
+    T:Slider("Kehalusan Setir", AP, "Smooth", 1, 10, 1)
+    T:Toggle("Hindari Kendaraan & Halangan", AP, "Avoid")
+    T:Toggle("Tetap di Jalur Aspal", AP, "StayRoad")
+    T:Toggle("Ambil Alih Otomatis (Manual Override)", AP, "Manual")
+    T:Segment("Mode Kendali", AP, "Mode", {"Auto", "Fisika", "Tombol"})
+    T:Segment("Sumber GPS", AP, "Source", {"Auto", "Garis 3D", "Peta GPS"})
+    T:Toggle("Deteksi Part Hijau Cadangan", AP, "Color")
     X.apFloat()
     task.spawn(function()
         while running do
-            task.wait(0.4)
+            task.wait(0.35)
             pcall(function()
-                st.Text = AP.status
-                local n = AP.path and #AP.path or 0
-                stRoute.Text = n > 0 and (n .. " titik rute | sumber " .. tostring(AP.src or "-")) or "belum ada rute (pasang tujuan GPS)"
+                stState.Text = (AP.hudState or "AI STANDBY") .. " (" .. (AP.state or "IDLE") .. ")"
+                local distTxt = AP.distM and (math.floor(AP.distM) .. " m") or "-"
+                stGps.Text = (AP.gpsStatus or "NO GPS") .. " | " .. (AP.routeStatus or "-") .. " | Sisa: " .. distTxt
                 local ch = LP.Character
                 local hum = ch and ch:FindFirstChildOfClass("Humanoid")
                 local seat = hum and hum.SeatPart
                 local car = seat and seat:FindFirstAncestorOfClass("Model")
-                stCar.Text = seat and ((car and car.Name or seat.Name) .. " | " .. math.floor((AP.spdNow or 0) * 0.9) .. " km/j") or "tidak di mobil"
-                local mode = not AP.On and "OFF" or (tick() < (AP.manualUntil or 0) and "manual" or "otomatis")
-                stTrip.Text = mode .. " | maks " .. math.floor(AP.Speed * 0.9) .. " km/j | " .. (AP.StayRoad and "anti rumput" or "bebas") .. (AP.Avoid and " | hindari halangan" or "")
+                stSensor.Text = (seat and (car and car.Name or seat.Name) or "Tidak di mobil") .. " | " .. math.floor((AP.spdNow or 0) * 0.9) .. " km/j | " .. (AP.obstacleStatus or "AMAN")
             end)
-            -- notifikasi masalah (sekali per kejadian, jeda 8 dtk)
-            local s0 = tostring(AP.status or "")
-            local key = s0:find("TERHALANG", 1, true) and "halang" or (s0:find("rute tidak ketemu", 1, true) and "rute" or (s0:find("mundur", 1, true) and "macet" or nil))
+            local st = AP.state
+            local key = (st == "OBSTACLE_WAIT") and "halang" or ((AP.On and AP.gpsStatus == "NO GPS") and "rute" or (st == "RECOVERING" and "recover" or nil))
             if AP.On and key and key ~= AP.lastIssue and tick() - (AP.issueT or 0) > 8 then
                 AP.lastIssue, AP.issueT = key, tick()
-                notify(key == "halang" and "Autopilot: jalan terhalang" or (key == "rute" and "Autopilot: rute GPS tidak ketemu" or "Autopilot: tersangkut, mundur"))
-            elseif not key then AP.lastIssue = nil end
+                notify(key == "halang" and "AI Pilot: jalan terhalang, berhenti aman" or (key == "rute" and "AI Pilot: pasang tujuan GPS di peta" or "AI Pilot: memulihkan posisi ke jalur"))
+            elseif not key then
+                AP.lastIssue = nil
+            end
         end
     end)
 end
+
 conn(RunService.Heartbeat, function(dt)
     if X.AP.On then pcall(X.apStep, dt) end
 end)
@@ -10643,6 +10978,7 @@ unload = function()
     running = false
     if X.actionsOff then pcall(X.actionsOff) end
     if X.apStop then pcall(X.apStop) end
+    if X.apFloatUI then pcall(function() X.apFloatUI:Destroy() end) X.apFloatUI = nil end
     if X.mapCleanup then pcall(X.mapCleanup) end
     if X.aimCircle then pcall(function() X.aimCircle:Remove() end) X.aimCircle = nil end
     X.aimBound = false X.aimTarget = nil X.aimLock = nil
