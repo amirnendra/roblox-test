@@ -177,7 +177,7 @@ end
 local S = {
     Player = charCfg(Color3.fromRGB(255, 70, 70)),
     NPC = charCfg(Color3.fromRGB(255, 170, 40)),
-    Car = {Enabled = true, Box3D = false, Box2D = false, Fill = false, Name = true, Distance = true,
+    Car = {Enabled = false, Box3D = false, Box2D = false, Fill = false, Name = true, Distance = true,
         Tracer = false, Chams = false, Color = Color3.fromRGB(70, 170, 255),
         ShowPolice = true, PoliceColor = Color3.fromRGB(80, 255, 140),
         Corner = true, Card = true, Arrow = true, Pulse = true, ThreatChams = true, Speed = true, Flags = true, Grappler = true, Outline = true,
