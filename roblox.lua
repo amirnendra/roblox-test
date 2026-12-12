@@ -1,5 +1,6 @@
---// DRAXX LAPD v10.12 — HD MAP INTELLIGENCE EDITION | Multi-Game Hub + Patrol Helper (Delta) | HD Interactive Map & One-Tap Call Teleport
---// Profil: Patrol Sim / Miami Beach (99890824883215 + 10768372261, game yang sama), Lifeguard (10776249452), Universal (auto detect)
+--// DRAXX RHYTHM v11.0 - Rhythm System (GameId 10583899353) | Autoplay presisi + Hack + Home info server
+--// Basis: DRAXX LAPD v10.27. Profil rhythm dibersihkan: hanya HOME, AUTOPLAY, HACK (tanpa ESP/map/radar).
+--// Profil lain tetap ada untuk kompatibilitas: Patrol Sim / Miami Beach, Lifeguard, Universal.
 if getgenv and getgenv().DRAXX_UNLOAD then pcall(getgenv().DRAXX_UNLOAD) end
 
 local X = {STRICT = false, boloNorm = "", t0 = os.clock()} -- semua helper data-map ditaruh di sini (hemat jatah 200 local top-level)
@@ -21,7 +22,7 @@ local Camera = Workspace.CurrentCamera
 
 --// LOADING SCREEN (tampil sebelum script selesai dimuat)
 X.loadUI = function() end
-X.loadDone = function() end
+X.loadDone = function() pcall(function() if X.guiRoot then X.guiRoot.Enabled = true end end) end
 pcall(function()
     local g = Instance.new("ScreenGui")
     g.Name = "DRAXXLoad" g.ResetOnSpawn = false g.IgnoreGuiInset = true g.DisplayOrder = 1000
@@ -52,7 +53,7 @@ pcall(function()
         end)
     end
     X.loadStart = os.clock()
-    task.delay(30, function() pcall(function() if X.guiRoot then X.guiRoot.Enabled = true end g:Destroy() end) end) -- jaga-jaga kalau build error, UI tetap muncul
+    task.delay(12, function() pcall(function() if X.guiRoot then X.guiRoot.Enabled = true end g:Destroy() end) end) -- jaga-jaga kalau build error, UI tetap muncul
     X.loadDone = function()
         local left = 1.4 - (os.clock() - X.loadStart)
         if left > 0 then task.wait(left) end
@@ -169,7 +170,7 @@ end
 local function charCfg(col)
     return {Enabled = true, Box3D = true, Box2D = false, Fill = false, Name = true, Health = true,
         HealthText = false, Distance = true, Tool = false, Tracer = false, Skeleton = false,
-        HeadDot = false, Chams = false, HideDead = true, ShowArmed = true, ArmedAlert = true, Color = col,
+        HeadDot = false, Chams = false, HideDead = true, ShowArmed = true, ArmedAlert = true, XhOnly = true, XhR = 140, XhMax = 5, Color = col,
         ArmedColor = Color3.fromRGB(255, 40, 40),
         Corner = true, Card = true, Look = false, Arrow = true, Pulse = true, ArmedChams = true, VisCheck = false,
         Speed = true, Outline = true, Style = "Modern", CardStyle = "Modern"}
@@ -199,7 +200,7 @@ S.NPC.DimCaptured = true
 S.Car.HideParked = false
 local G = {CardAlpha = 0.92, CardColor = Color3.fromRGB(10, 17, 30), Enabled = true, TeamCheck = false, TeamColor = false, Rainbow = false, MaxDistance = 2000,
     TextSize = 13, Thickness = 1, TracerOrigin = "Bottom", ThreatHUD = true, ArrowRange = 300, Tf_SWAT_POLICE = true, Tf_SWAT_SHERIFF = true, Tf_K9_POLICE = true, Tf_K9_SHERIFF = true, Tf_K9_HWY = true, Tf_HWY = true, Tf_SHERIFF = true, Tf_POLICE = true, Tf_OTHER = true, TeamBadge = true, NpcKeywords = "townsperson,npc,civilian,pedestrian,citizen"}
-local M = {Theme = "DRAXX", PerfHud = false, Banner = true, ProfilePick = "Auto", APFloat = true, TextOutline = false, Island = false, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, HelpAlert = true, FloatBtn = false, AutoScan = true, ScanEvery = 15, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
+local M = {Theme = "DRAXX", PerfHud = false, Banner = true, ProfilePick = "Auto", APFloat = true, TextOutline = false, Island = true, IslandAuto = false, IslandPop = true, Telemetry = true, CallAlert = true, HelpAlert = true, FloatBtn = true, AutoScan = true, ScanEvery = 15, Crosshair = false, Watermark = true, FOV = false, FOVValue = 90, Fullbright = false, NoFog = false,
     TimeOn = false, TimeValue = 12, Radar = true, RadarSize = 130, RadarRange = 250,
     RadarPosX = 9, RadarPosY = 26, RadarAlpha = 0.5, RadarDot = 5, RadarRotate = true, RadarDrag = false, RadarBolo = true, RadarK9 = true, RadarPartner = true,
     Speed = false, SpeedValue = 32, SpeedMode = "CFrame", Fly = false, FlySpeed = 60, Noclip = false, InfJump = false,
@@ -217,6 +218,7 @@ X.CARD_STYLES = {
     "Biasa", "Modern", "Holo", "Neon",
     "Minimal", "Glass", "Tactical", "Cyber", "Compact",
     "Medical", "Nameplate", "Premium", "Corner", "Outline",
+    "Command", "Military", "Terminal", "Dashboard", "HUD", "Forensic", "Intelligence",
 }
 X.CARD_STYLE_SET = {}
 for _, n in ipairs(X.CARD_STYLES) do X.CARD_STYLE_SET[n] = true end
@@ -239,6 +241,13 @@ X.STYLES = {
     Premium = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = true, Arrow = true, Look = true, Fill = false, BoxCombo = false, CardStyle = "Premium"},
     Corner = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = false, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Corner"},
     Outline = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = false, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Outline"},
+    Command = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Command"},
+    Military = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Military"},
+    Terminal = {Neon = false, Plain = false, Holo = false, Corner = false, Box2D = true, Box3D = false, Outline = true, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Terminal"},
+    Dashboard = {Neon = false, Plain = false, Holo = false, Corner = false, Box2D = true, Box3D = false, Outline = true, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Dashboard"},
+    HUD = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = false, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "HUD"},
+    Forensic = {Neon = false, Plain = false, Holo = false, Corner = false, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Forensic"},
+    Intelligence = {Neon = false, Plain = false, Holo = false, Corner = true, Box2D = false, Box3D = false, Outline = true, Card = true, Pulse = false, Arrow = true, Look = false, Fill = false, BoxCombo = false, CardStyle = "Intelligence"},
 }
 function X.applyStyle(cfg)
     if cfg.Style == "Box" or not X.STYLES[cfg.Style or ""] then cfg.Style = "Modern" end
@@ -315,8 +324,8 @@ end
 
 function X.mountThumbSlideshow(parent, baseTrans, zIdx)
     local gimg = "rbxthumb://type=GameIcon&id=" .. tostring(game.GameId) .. "&w=512&h=512"
-    local bgA = make("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Panel, BackgroundTransparency = 1, BorderSizePixel = 0, Image = gimg, ImageTransparency = baseTrans, ScaleType = Enum.ScaleType.Crop, ZIndex = zIdx or 1}, parent)
-    local bgB = make("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Panel, BackgroundTransparency = 1, BorderSizePixel = 0, Image = "", ImageTransparency = 1, ScaleType = Enum.ScaleType.Crop, ZIndex = zIdx or 1}, parent)
+    local bgA = X.make("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Panel, BackgroundTransparency = 1, BorderSizePixel = 0, Image = gimg, ImageTransparency = baseTrans, ScaleType = Enum.ScaleType.Crop, ZIndex = zIdx or 1}, parent)
+    local bgB = X.make("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Panel, BackgroundTransparency = 1, BorderSizePixel = 0, Image = "", ImageTransparency = 1, ScaleType = Enum.ScaleType.Crop, ZIndex = zIdx or 1}, parent)
     local active = 1
     local list = {gimg}
     local idx = 1
@@ -412,6 +421,7 @@ local function make(class, props, parent)
     i.Parent = parent
     return i
 end
+X.make = make
 local function draw(t, p)
     local o = Drawing.new(t)
     for k, v in pairs(p) do o[k] = v end
@@ -447,6 +457,37 @@ local okp = pcall(function() gui.Parent = (gethui and gethui()) or game:GetServi
 if not okp or not gui.Parent then gui.Parent = LP:WaitForChild("PlayerGui") end
 X.guiRoot = gui
 gui.Enabled = false -- disembunyikan sampai loading selesai
+--// PENGAMAN: UI utama WAJIB tampil walau loading screen / init gagal; tombol darurat terpisah (PlayerGui) selalu bisa membuka menu
+task.delay(8, function() pcall(function() if gui and gui.Parent then gui.Enabled = true end end) end)
+task.spawn(function()
+    local sg = Instance.new("ScreenGui")
+    sg.Name = "DRAXXSafe" sg.ResetOnSpawn = false sg.IgnoreGuiInset = true sg.DisplayOrder = 1001 sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    pcall(function() sg.Parent = LP:WaitForChild("PlayerGui", 5) end)
+    if not sg.Parent then pcall(function() sg.Parent = (gethui and gethui()) or game:GetService("CoreGui") end) end
+    X.safeGui = sg
+    local b = Instance.new("TextButton")
+    b.Name = "SafeBtn" b.Size = UDim2.fromOffset(58, 28) b.Position = UDim2.new(0, 6, 0, 52) b.BackgroundColor3 = Color3.fromRGB(8, 10, 14)
+    b.BorderSizePixel = 0 b.Text = "DRAXX" b.Font = Enum.Font.GothamBold b.TextSize = 11 b.TextColor3 = Color3.fromRGB(226, 233, 243) b.AutoButtonColor = false b.ZIndex = 5
+    b.Parent = sg
+    local st = Instance.new("UIStroke") st.Color = Color3.fromRGB(40, 205, 230) st.Thickness = 1.5 st.Parent = b
+    local clicks = 0
+    b.MouseButton1Click:Connect(function()
+        clicks = clicks + 1
+        pcall(function() gui.Enabled = true end)
+        -- klik ke-2 dst: pindahkan UI utama ke PlayerGui (kalau container executor tidak ter-render di perangkat ini)
+        if clicks >= 2 then pcall(function() gui.Parent = LP:WaitForChild("PlayerGui", 3) end) end
+        local ld = (gethui and gethui() or game:GetService("CoreGui")):FindFirstChild("DRAXXLoad")
+        if ld then pcall(function() ld:Destroy() end) end
+        if X.toggleMenu then pcall(X.toggleMenu) end
+    end)
+    while sg.Parent do
+        task.wait(2)
+        local fbOn = X.floatShown and X.floatShown()
+        local islOn = X.islandShown and X.islandShown()
+        local ok = gui.Parent and gui.Enabled and (fbOn or islOn)
+        b.Visible = not ok -- sembunyi otomatis kalau floating utama sudah tampil
+    end
+end)
 local ChamFolder = make("Folder", {Name = "Chams"}, gui)
 
 --// NOTIFICATIONS (stack, fade)
@@ -455,6 +496,7 @@ local toastHost = make("Frame", {Size = UDim2.fromOffset(250, 300), AnchorPoint 
 make("UIListLayout", {Padding = UDim.new(0, 5), HorizontalAlignment = Enum.HorizontalAlignment.Right,
     SortOrder = Enum.SortOrder.LayoutOrder}, toastHost)
 local toastN = 0
+X.loadUI(0.22, "Membangun UI utama") task.wait()
 local function notify(text)
     X.lastNote = tostring(text)
     toastN = toastN + 1
@@ -507,10 +549,11 @@ function X.tabIcon(box, name)
         return o
     end
     if name == "HOME" then sh(9, 4, 6, 6, 0.2) sh(17, 4, 6, 6, 0.2) sh(9, 12, 6, 6, 0.2) sh(17, 12, 6, 6, 0.2)
+    elseif name == "AUTOPLAY" then sh(8, 5, 2, 14, 0.3) sh(11, 6, 3, 12, 0.1) sh(14, 8, 3, 8, 0.1) sh(17, 10, 3, 4, 0.1)
     elseif name == "Patrol" then sh(9, 3, 14, 14, 1, 2) sh(14.5, 8.5, 3, 3, 1)
     elseif name == "Lifeguard" then sh(9, 3, 14, 14, 1, 3)
     elseif name == "ESP" then sh(9, 5, 14, 11, 0.3, 2) sh(14.5, 8.5, 3, 4, 1)
-    elseif name == "Hack" then sh(9, 4, 14, 2, 0.5) sh(9, 9, 9, 2, 0.5) sh(9, 14, 12, 2, 0.5)
+    elseif name == "Hack" or name == "HACK" then sh(9, 4, 14, 2, 0.5) sh(9, 9, 9, 2, 0.5) sh(9, 14, 12, 2, 0.5)
     elseif name == "Akun" then sh(12.5, 3, 7, 7, 1) sh(9, 12, 14, 5, 0.5)
     elseif name == "MAP INTELLIGENCE" then sh(9, 4, 14, 13, 0.2, 1.5) sh(14, 7, 4, 4, 1) sh(11, 13, 10, 2, 0.5)
     elseif name == "Setelan" then sh(9, 6, 14, 2, 0.5) sh(9, 13, 14, 2, 0.5) sh(11, 4, 5, 6, 1) sh(17, 11, 5, 6, 1)
@@ -538,7 +581,7 @@ local function layout(animate)
     if Win.reflowAll then Win.reflowAll() end
 end
 
-do
+local okWin, errWin = xpcall(function()
     local SW, HH, FH = X.SW, X.HH, X.FH
     local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
     W, H = calcSize()
@@ -560,7 +603,7 @@ do
         BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
     make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center}, tabList)
     make("UIPadding", {PaddingTop = UDim.new(0, 4)}, tabList)
-    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v10.12", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
+    local sver = make("TextLabel", {Size = UDim2.new(1, 0, 0, 12), Position = UDim2.new(0, 0, 1, -26), BackgroundTransparency = 1, Text = "v11.0", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Dim}, sidebar)
     local sdot = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 1, -11), BackgroundColor3 = C.Accent, BorderSizePixel = 0}, sidebar)
     reg(function(c) sdot.BackgroundColor3 = c end)
 
@@ -1026,6 +1069,7 @@ do
         end)
     end
     function X.islandSet(on) isl.Visible = on and true or false end
+    function X.islandShown() return isl.Visible end
     function X.islandReset()
         local vp = Camera.ViewportSize
         posC, posE = UDim2.fromOffset(CW / 2 + 12, 150), nil
@@ -1222,7 +1266,20 @@ do
             end)
         end)
         function X.floatSet(on) fb.Visible = on and true or false end
+        function X.floatShown() return fb.Visible end
+        --// pastikan tombol pembuka selalu ada & di dalam layar (posisi tersimpan bisa di luar layar / semua floating mati)
+        function X.launcherGuard()
+            local vp = Camera.ViewportSize
+            local ap = fb.AbsolutePosition
+            if ap.X < -2 or ap.Y < -2 or ap.X > vp.X - 10 or ap.Y > vp.Y - 10 then fb.Position = UDim2.new(0, 8, 0.5, -23) end
+            local menuOpen = X.isOpen and X.isOpen()
+            local islOn = X.islandShown and X.islandShown()
+            if not menuOpen and not fb.Visible and not islOn then
+                M.FloatBtn = true fb.Visible = true
+            end
+        end
     end
+    X.loadUI(0.24, "Menyiapkan layout & tab") task.wait()
     layout(false)
     task.defer(function() setOpen(true) end)
 
@@ -1284,7 +1341,7 @@ do
                 AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, holder)
             make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, cols[i])
         end
-        local t = {btn = btn, box = box, page = page, bar = bar, label = label, code = code, on = false, group = group, defCollapsed = defCollapsed, secN = 0}
+        local t = {btn = btn, box = box, page = page, bar = bar, label = label, code = code, on = false, group = group, defCollapsed = defCollapsed, secN = 0, holder = holder}
         Win.tabs[name] = t
         btn.MouseEnter:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 0.94}, 0.1) end end)
         btn.MouseLeave:Connect(function() if not t.on then tw(btn, {BackgroundTransparency = 1}, 0.1) end end)
@@ -1397,7 +1454,11 @@ do
                     cb.st.Color = on and C.Accent or C.Border
                 end
             end
-            b.MouseButton1Click:Connect(function() t.activeCat = name paintC() flow(true) page.CanvasPosition = Vector2.zero end)
+            t.setCat = function(nm)
+                t.activeCat = nm paintC() flow(true) page.CanvasPosition = Vector2.zero
+                if t.onCat then pcall(t.onCat, nm) end
+            end
+            b.MouseButton1Click:Connect(function() t.setCat(name) end)
             reg(function() paintC() end)
             paintC()
         end
@@ -1640,6 +1701,11 @@ do
         t.T = T
         return T
     end
+end, function(e) return tostring(e) end)
+if not okWin then
+    X.loadUI(0.22, "ERR UI: " .. tostring(errWin):sub(1, 80))
+    pcall(function() X.logErr("window", errWin) end)
+    warn("[DRAXX UI ERR]", errWin)
 end
 
 --// ================= ESP CORE =================
@@ -2107,6 +2173,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
     local cardA = G.CardAlpha or 0.92
     local cardT = 1 - math.clamp(cardA, 0.05, 1) -- slider Opacity: 1 = pekat
     x.CardBg.Color = cardC x.NameBg.Color = cardC x.InfoBg.Color = cardC x.ToolBg.Color = cardC
+    x.CardBorder.Filled = false -- Military memakai bar terisi; reset tiap frame
     x.NameBg.Transparency = math.min(0.95, cardT + 0.06)
     x.InfoBg.Transparency = x.NameBg.Transparency x.ToolBg.Transparency = x.NameBg.Transparency
 
@@ -2449,6 +2516,133 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
                 end
                 if hpOn then x.hpUnder = {x = left + 11, y = top + cardH - 4, w = cw - 22} end
 
+            elseif cardStyle == "Command" then
+                -- COMMAND: pita header penuh warna kelas + badan gelap di bawahnya (hierarki: nama dominan)
+                local cw = math.max(maxW + 26, 140)
+                local hh = rows[1][3] + 6
+                local cardH = total + hpSpace + 8
+                local left = math.clamp(x1, 4, math.max(4, vp.X - cw - 4))
+                local top = math.max(2, y1 - 6 - cardH)
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = cardT x.CardBg.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(cw, hh) x.CardBar.Color = bcol x.CardBar.Transparency = 0.55 x.CardBar.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.5 x.CardBorder.Visible = true
+                X.cardRows(x, rows, nrows, left, top + 3, 8, true)
+                if hpOn then x.hpUnder = {x = left + 8, y = top + cardH - 4, w = cw - 16} end
+
+            elseif cardStyle == "Military" then
+                -- MILITARY: dipasang di samping, bar tebal atas-bawah + tab nomor seri
+                local cw = math.max(maxW + 30, 130)
+                local cardH = total + hpSpace + 10
+                local px = x2 + 12
+                if px + cw > vp.X - 4 then px = x1 - 12 - cw end
+                local left = math.clamp(px, 4, math.max(4, vp.X - cw - 4))
+                local top = math.clamp(y1, 2, math.max(2, vp.Y - cardH - 2))
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.05, cardT - 0.05) x.CardBg.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(cw, 3) x.CardBar.Color = bcol x.CardBar.Transparency = 0 x.CardBar.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top + cardH - 3) x.CardBorder.Size = Vector2.new(cw, 3) x.CardBorder.Color = bcol x.CardBorder.Transparency = 0.3 x.CardBorder.Thickness = 1 x.CardBorder.Filled = true x.CardBorder.Visible = true
+                X.cardBrackets(x, left, top, cw, cardH, 6, C.Dim, 1, 0.3)
+                X.cardRows(x, rows, nrows, left, top + 6, 10, true)
+                if hpOn then x.hpUnder = {x = left + 10, y = top + cardH - 8, w = cw - 20} end
+
+            elseif cardStyle == "Terminal" then
+                -- TERMINAL: kotak hitam tipis, garis hijau, baris seperti konsol
+                local cw = math.max(maxW + 20, 120)
+                local cardH = total + hpSpace + 6
+                local left = math.clamp(x2 + 8, 4, math.max(4, vp.X - cw - 4))
+                if left + cw > vp.X - 4 then left = math.max(4, x1 - 8 - cw) end
+                local top = math.clamp(y1, 2, math.max(2, vp.Y - cardH - 2))
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = 0.05 x.CardBg.Color = Color3.fromRGB(4, 8, 5) x.CardBg.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = Color3.fromRGB(70, 220, 110) x.CardBorder.Transparency = 0.45 x.CardBorder.Visible = true
+                if x.Div then
+                    x.Div.From = Vector2.new(left + 4, top + 3 + rows[1][3] + 2) x.Div.To = Vector2.new(left + cw - 4, top + 3 + rows[1][3] + 2)
+                    x.Div.Color = Color3.fromRGB(70, 220, 110) x.Div.Transparency = 0.6 x.Div.Thickness = 1 x.Div.Visible = nrows > 1
+                end
+                X.cardRows(x, rows, nrows, left, top + 3, 8, true)
+                if hpOn then x.hpUnder = {x = left + 8, y = top + cardH - 4, w = cw - 16} end
+
+            elseif cardStyle == "Dashboard" then
+                -- DASHBOARD: panel lebar dengan tick segmen di sisi kanan, ditaruh di bawah target
+                local cw = math.max(maxW + 40, 150)
+                local cardH = total + hpSpace + 8
+                local left = math.clamp(cx - cw / 2, 4, math.max(4, vp.X - cw - 4))
+                local top = math.clamp(y2 + 4, 2, math.max(2, vp.Y - cardH - 2))
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = cardT x.CardBg.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = C.Border x.CardBorder.Transparency = 0.5 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left, top + cardH - 2) x.CardBar.Size = Vector2.new(cw, 2) x.CardBar.Color = bcol x.CardBar.Transparency = 0.1 x.CardBar.Visible = true
+                for i = 1, 3 do
+                    local l = x.CTick[i]
+                    local tx = left + cw - 8 - (i - 1) * 5
+                    l.From = Vector2.new(tx, top + 6) l.To = Vector2.new(tx, top + 6 + 4 * i)
+                    l.Color = bcol l.Transparency = 0.2 l.Thickness = 2 l.Visible = true
+                end
+                X.cardRows(x, rows, nrows, left, top + 4, 9, true)
+                if hpOn then x.hpUnder = {x = left + 9, y = top + cardH - 6, w = cw - 18} end
+
+            elseif cardStyle == "HUD" then
+                -- TACTICAL HUD: tanpa isi, hanya bracket di sekeliling target + garis bawah + teks melayang
+                local bw, bh = x2 - x1, y2 - y1
+                X.cardBrackets(x, x1 - 4, y1 - 4, bw + 8, bh + 8, math.clamp(bw * 0.25, 6, 16), bcol, 2, 0.05)
+                local cw = math.max(maxW + 10, 90)
+                local left = math.clamp(x2 + 10, 4, math.max(4, vp.X - cw - 4))
+                if left + cw > vp.X - 4 then left = math.max(4, x1 - 10 - cw) end
+                local cardH = total + hpSpace
+                local top = math.clamp(y1, 2, math.max(2, vp.Y - cardH - 2))
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBar.Position = Vector2.new(left - 4, top) x.CardBar.Size = Vector2.new(1, cardH) x.CardBar.Color = bcol x.CardBar.Transparency = 0.2 x.CardBar.Visible = true
+                X.cardRows(x, rows, nrows, left, top, 4, true)
+                if hpOn then x.hpUnder = {x = left, y = top + cardH - 4, w = cw - 8} end
+
+            elseif cardStyle == "Forensic" then
+                -- FORENSIC: label bukti bernomor di bawah target, pemisah antar baris
+                local cw = math.max(maxW + 26, 130)
+                local cardH = total + hpSpace + 10 + nrows
+                local left = math.clamp(cx - cw / 2, 4, math.max(4, vp.X - cw - 4))
+                local top = math.clamp(y2 + 5, 2, math.max(2, vp.Y - cardH - 2))
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top) x.CardBg.Size = Vector2.new(cw, cardH) x.CardBg.Transparency = math.max(0.05, cardT - 0.02) x.CardBg.Color = Color3.fromRGB(235, 225, 190) x.CardBg.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top) x.CardBorder.Size = Vector2.new(cw, cardH) x.CardBorder.Color = Color3.fromRGB(180, 60, 50) x.CardBorder.Transparency = 0.3 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(cw, 3) x.CardBar.Color = Color3.fromRGB(180, 60, 50) x.CardBar.Transparency = 0 x.CardBar.Visible = true
+                local yy = top + 6
+                for i = 1, nrows do
+                    local t = x.Lines[i]
+                    t.Position = Vector2.new(left + 10, yy) t.Visible = true
+                    t.Color = Color3.fromRGB(30, 28, 24)
+                    yy = yy + rows[i][3] + 2
+                end
+                if hpOn then x.hpUnder = {x = left + 10, y = top + cardH - 4, w = cw - 20} end
+
+            elseif cardStyle == "Intelligence" then
+                -- INTELLIGENCE: dosir di sisi kiri target, tab judul + tick dasar
+                local cw = math.max(maxW + 28, 136)
+                local cardH = total + hpSpace + 12
+                local left = x1 - 10 - cw
+                if left < 4 then left = x2 + 10 end
+                left = math.clamp(left, 4, math.max(4, vp.X - cw - 4))
+                local top = math.clamp(y1 - 10, 2, math.max(2, vp.Y - cardH - 2))
+                left, top = X.placeCard(d, left, top, cw, cardH)
+                x._placed = true
+                x.CardBg.Position = Vector2.new(left, top + 8) x.CardBg.Size = Vector2.new(cw, cardH - 8) x.CardBg.Transparency = cardT x.CardBg.Visible = true
+                x.CardBorder.Position = Vector2.new(left, top + 8) x.CardBorder.Size = Vector2.new(cw, cardH - 8) x.CardBorder.Color = C.Accent x.CardBorder.Transparency = 0.5 x.CardBorder.Visible = true
+                x.CardBar.Position = Vector2.new(left, top) x.CardBar.Size = Vector2.new(math.min(48, cw * 0.4), 8) x.CardBar.Color = C.Accent x.CardBar.Transparency = 0.15 x.CardBar.Visible = true
+                for i = 1, 3 do
+                    local l = x.CTick[i]
+                    local tx = left + 6 + (i - 1) * 8
+                    l.From = Vector2.new(tx, top + cardH - 5) l.To = Vector2.new(tx + 5, top + cardH - 5)
+                    l.Color = C.Accent l.Transparency = 0.4 l.Thickness = 1 l.Visible = true
+                end
+                X.cardRows(x, rows, nrows, left, top + 11, 9, true)
+                if hpOn then x.hpUnder = {x = left + 9, y = top + cardH - 8, w = cw - 18} end
+
             elseif cardStyle == "Corner" then
                 local cw = math.max(maxW + 22, 96)
                 local cardH = total + hpSpace + 8
@@ -2575,11 +2769,7 @@ local function render(d, cfg, model, cf, size, hum, col, dist, nameText, isChar,
             if x.hpUnder then d.HpText.Position = Vector2.new(tpos.X - hw, tpos.Y - 4) else d.HpText.Position = Vector2.new(tpos.X - 5 - hw, tpos.Y - 4) end
         end
     end
-    if useCard and ex.rankInfo and x.CardBg.Visible and X.updateRankBadgeUI then
-        pcall(X.updateRankBadgeUI, d, x.CardBg.Position, x.CardBg.Size, ex.rankInfo, vp)
-    elseif d.rankUi then
-        d.rankUi.Visible = false
-    end
+    if d.rankUi then d.rankUi.Visible = false end -- badge/gambar pangkat di ESP Player dihapus (pangkat tetap tampil sebagai teks di kartu)
     d.Tracer.Visible = cfg.Tracer
     if cfg.Tracer then
         local o = G.TracerOrigin == "Top" and Vector2.new(vp.X / 2, 0) or G.TracerOrigin == "Center" and Vector2.new(vp.X / 2, vp.Y / 2) or Vector2.new(vp.X / 2, vp.Y)
@@ -2696,7 +2886,56 @@ function X.inAnimalArea(o)
     end
     return false
 end
+--// ===== KLASIFIKASI HEWAN (data asli DB: ReplicatedStorage.Animals/Wildlife/RiverLife) =====
+--// Penanda yang dipakai (semua ada di dump game):
+--//   atribut RigType="Bird" / Category="Birds" (model ReplicatedStorage.Wildlife.Birds.Bird_*)
+--//   atribut Species + Variant + BoneCount + MeshAssetId (model Workspace.RiverLife.* : Frog2, Alligator2, Dragonfly2)
+--//   folder induk WildlifeGulls / RiverLife / Wildlife / Animals, nama model hewan (Great_Egret, Seagull, Alligator, ...)
+--// Tidak pernah memakai nama saja untuk model yang punya rig manusia (Body+Head+Legs).
+X.ANIMAL_NAME_PAT = {"^bird_", "seagull", "pelican", "egret", "heron", "alligator", "frog", "toad", "turtle", "cooter",
+    "softshell", "slider", "dragonfly", "doberman", "labrador", "rottweiler", "shepherd", "^k9_", "wolf"}
+X.ANIMAL_FOLDER = {WildlifeGulls = true, RiverLife = true, Wildlife = true, Animals = true}
+X.animalCache = setmetatable({}, {__mode = "k"})
+function X.animalInfo(m)
+    if m == nil then return nil end
+    local c = X.animalCache[m]
+    if c ~= nil then return c or nil end
+    local info = false
+    pcall(function()
+        local rig, cat = m:GetAttribute("RigType"), m:GetAttribute("Category")
+        local sp, var = m:GetAttribute("Species"), m:GetAttribute("Variant")
+        local human = m:FindFirstChild("Legs") ~= nil and m:FindFirstChild("Head") ~= nil -- rig Townsperson
+        local kind, src
+        if (type(rig) == "string" and rig ~= "" and rig ~= "Humanoid") then kind, src = rig, "RigType"
+        elseif cat == "Birds" then kind, src = "Bird", "Category"
+        elseif type(sp) == "string" and sp ~= "" and not human and (m:GetAttribute("BoneCount") or m:GetAttribute("MeshAssetId")) then
+            kind, src = (sp:gsub("%d+$", "")), "Species"
+        end
+        local nl = m.Name:lower()
+        if not kind and not human then
+            for _, pat in ipairs(X.ANIMAL_NAME_PAT) do
+                if nl:find(pat) then kind, src = "Animal", "Name" break end
+            end
+        end
+        if not kind and not human then
+            local p = m.Parent
+            while p and p ~= Workspace do
+                if X.ANIMAL_FOLDER[p.Name] then kind, src = "Animal", "Folder:" .. p.Name break end
+                p = p.Parent
+            end
+        end
+        if kind then
+            local label = (type(var) == "string" and var ~= "" and var) or (type(sp) == "string" and sp ~= "" and sp:gsub("%d+$", "")) or m.Name
+            label = tostring(label):gsub("^Bird_", ""):gsub("_", " "):gsub("(%l)(%u)", "%1 %2")
+            if X.inK9 and X.inK9(m) then kind = "K9" end
+            info = {kind = kind, species = label, src = src}
+        end
+    end)
+    X.animalCache[m] = info
+    return info or nil
+end
 function X.npcGroup(m)
+    if X.animalInfo(m) then return "Animal" end
     if X.NPC_GROUP[m.Name] then return X.NPC_GROUP[m.Name] end
     local p = m.Parent
     while p and p ~= Workspace do
@@ -2750,7 +2989,32 @@ X.ACT = {
     {"^run", "RUNNING", "[>]"}, {"^jog", "RUNNING", "[>]"}, {"^sprint", "RUNNING", "[>]"},
     {"^walk", "WALKING", "[~]"},
 }
+--// Tambahan dari ReplicatedStorage.Civilians.SceneAnims (169 nama animasi asli). Dicek DULU sebelum pola umum.
+do
+    local add = {
+        {"^dance", "DANCING", "[D]"}, {"^film", "FILMING", "[R]"}, {"^photo", "TAKING PHOTOS", "[R]"}, {"^takephoto", "TAKING PHOTOS", "[R]"},
+        {"^newscam", "FILMING", "[R]"}, {"^news", "REPORTING", "[N]"}, {"^domino", "PLAYING DOMINOES", "[G]"}, {"^volley", "PLAYING VOLLEYBALL", "[G]"},
+        {"^fish", "FISHING", "[F]"}, {"^yoga", "EXERCISING", "[E]"}, {"^tour", "SIGHTSEEING", "[S]"}, {"^petition", "PETITIONING", "[P]"},
+        {"^read", "READING", "[B]"}, {"^scroll", "ON PHONE", "[T]"}, {"^leanphone", "ON PHONE", "[T]"}, {"^walkphone", "ON PHONE", "[T]"},
+        {"^walkcall", "ON PHONE", "[T]"}, {"^walktext", "ON PHONE", "[T]"}, {"^cafephone", "ON PHONE", "[T]"}, {"^lunchphone", "ON PHONE", "[T]"},
+        {"^canchug", "DRINKING", "[u]"}, {"^cansip", "DRINKING", "[u]"}, {"^walksip", "DRINKING", "[u]"}, {"^cafesip", "DRINKING", "[u]"},
+        {"^lunchsip", "DRINKING", "[u]"}, {"^chalksip", "DRINKING", "[u]"}, {"^leancoffee", "DRINKING", "[u]"},
+        {"^icecream", "EATING", "[e]"}, {"^cafeeat", "EATING", "[e]"}, {"^lunchfeed", "EATING", "[e]"}, {"^lunch", "EATING", "[e]"}, {"^eat", "EATING", "[e]"},
+        {"^cafechat", "CHATTING", "[c]"}, {"^leanin", "CHATTING", "[c]"}, {"^leanshoulder", "CHATTING", "[c]"},
+        {"^ridebike", "RIDING", "[r]"}, {"^ridescooter", "RIDING", "[r]"}, {"^skate", "RIDING", "[r]"}, {"^rollerblade", "RIDING", "[r]"},
+        {"^clap", "CHEERING", "[!]"}, {"^pose", "POSING", "[p]"}, {"^waterjump", "BEACH ACTIVITY", "[b]"}, {"^surfcarry", "BEACH ACTIVITY", "[b]"},
+        {"^mx_", "FIGHTING", "[X]"}, {"^shoo", "ARGUING", "[a]"}, {"^fistshake", "ARGUING", "[a]"}, {"^statue", "STREET PERFORMER", "[♪]"},
+        {"^signspin", "WORKING", "[W]"}, {"^ladder", "WORKING", "[W]"}, {"^rake", "WORKING", "[W]"}, {"^throw", "THROWING", "[t]"},
+        {"^can", "HANDLING TRASH", "[w]"}, {"^kickbin", "HANDLING TRASH", "[w]"},
+    }
+    for i, a in ipairs(add) do table.insert(X.ACT, 2 + i, a) end -- setelah ^cuff / ^uncuff
+end
 X.ACT_ICONS = {
+    ["DANCING"] = "[D]", ["FILMING"] = "[R]", ["TAKING PHOTOS"] = "[R]", ["REPORTING"] = "[N]", ["PLAYING DOMINOES"] = "[G]",
+    ["PLAYING VOLLEYBALL"] = "[G]", ["FISHING"] = "[F]", ["EXERCISING"] = "[E]", ["SIGHTSEEING"] = "[S]", ["PETITIONING"] = "[P]",
+    ["READING"] = "[B]", ["ON PHONE"] = "[T]", ["DRINKING"] = "[u]", ["EATING"] = "[e]", ["CHATTING"] = "[c]", ["RIDING"] = "[r]",
+    ["CHEERING"] = "[!]", ["POSING"] = "[p]", ["BEACH ACTIVITY"] = "[b]", ["FIGHTING"] = "[X]", ["ARGUING"] = "[a]",
+    ["STREET PERFORMER"] = "[♪]", ["THROWING"] = "[t]", ["HANDLING TRASH"] = "[w]",
     ["BUSKING"] = "[♪]", ["BEGGING"] = "[$]", ["SLEEPING"] = "[zZ]", ["WALKING"] = "[~]",
     ["RUNNING"] = "[>]", ["SITTING"] = "[=]", ["WORKING"] = "[W]", ["INJURED"] = "[+]",
     ["DETAINED"] = "[!]", ["CUFFED"] = "[#]", ["TRANSPORT PENDING"] = "[T]", ["IN CUSTODY"] = "[C]",
@@ -2828,6 +3092,28 @@ function X.lookupCareerRank(numRank, agency)
     return nil, nil
 end
 
+--// Gambar pangkat: hanya dari sumber yang tervalidasi di database.
+--//  * Rank_Sleeve di karakter memakai aset yang SAMA (127791734059526) untuk NPC, supir, staff sipil -> itu tekstur lengan generik,
+--//    BUKAN pangkat -> dibuang.
+--//  * Pangkat asli pemain lokal = PlayerGui.Minimap.Holder.CareerBadge.Insignia (ikon yang dipakai game sendiri).
+--//  * Selain itu: tidak ada gambar (hanya teks pangkat).
+X.GENERIC_SLEEVE = {["127791734059526"] = true, ["0"] = true}
+function X.validRankImg(img)
+    if type(img) ~= "string" or img == "" then return false end
+    local id = img:match("(%d+)")
+    if not id or X.GENERIC_SLEEVE[id] then return false end
+    return true
+end
+function X.localInsignia()
+    local ok, img = pcall(function()
+        local pg = LP:FindFirstChild("PlayerGui")
+        local mm = pg and pg:FindFirstChild("Minimap")
+        local lbl = mm and mm:FindFirstChild("Insignia", true)
+        return lbl and lbl:IsA("ImageLabel") and lbl.Image or nil
+    end)
+    if ok and X.validRankImg(img) then return img end
+    return nil
+end
 function X.resolvePlayerIntel(plr)
     local now = tick()
     local c = X.intelCache[plr]
@@ -2923,7 +3209,7 @@ function X.resolvePlayerIntel(plr)
         sym = sym,
         tierCol = tierCol,
         rankTitle = rankTitle,
-        rankImage = rankImg,
+        rankImage = (isPolice and ((plr == LP and X.localInsignia()) or (X.validRankImg(rankImg) and rankImg or nil))) or nil,
         patchImage = patchImg,
         dept = dept,
         division = division,
@@ -3121,6 +3407,9 @@ function X.npcDutyInfo(m)
         by = cfg and cfg:GetAttribute("By") or nil,
         escort = cfg and cfg:GetAttribute("Escort") or nil,
         car = cfg and cfg:GetAttribute("Car") or nil,
+        at = cfg and cfg:GetAttribute("At") or nil,
+        kind = cfg and cfg:GetAttribute("Kind") or nil,
+        say = cfg and cfg:GetAttribute("Say") or nil,
         footChase = chaseCfg ~= nil,
     }
 end
@@ -3131,7 +3420,83 @@ function X.fmtAgo(sec)
     return string.format("%dm %ds ago", math.floor(sec / 60), sec % 60)
 end
 
+--// aktivitas hewan: dari animasi yang sedang diputar (nama track) lalu kecepatan nyata
+X.ANIMAL_ACT = {
+    {"sleep", "SLEEPING"}, {"liedown", "LYING DOWN"}, {"liebelly", "LYING DOWN"}, {"sit", "SITTING"}, {"sniff", "SNIFFING"},
+    {"bark", "BARKING"}, {"bite", "ATTACKING"}, {"attack", "ATTACKING"}, {"dig", "DIGGING"}, {"swim", "SWIMMING"},
+    {"sprint", "RUNNING"}, {"run", "RUNNING"}, {"trot", "WALKING"}, {"walk", "WALKING"}, {"fly", "FLYING"},
+    {"glide", "FLYING"}, {"hop", "HOPPING"}, {"jump", "HOPPING"}, {"eat", "EATING"}, {"scratch", "GROOMING"},
+}
+function X.classifyAnimal(m, e, hum, pos, now, ai)
+    local act
+    local raw = tostring(e.actRaw or "")
+    local rl = raw:lower()
+    if rl ~= "" then
+        for _, a in ipairs(X.ANIMAL_ACT) do
+            if rl:find(a[1], 1, true) then act = a[2] break end
+        end
+    end
+    local spd = e.spd or 0
+    if not act then
+        if spd > 7 then act = (ai.kind == "Bird") and "FLYING" or "RUNNING"
+        elseif spd > 1.2 then act = (ai.kind == "Bird") and "WALKING / HOPPING" or "WALKING"
+        else act = "STANDING / IDLE" end
+    end
+    if e.lastAct ~= act then e.lastAct = act e.actUpdatedAt = now end
+    e.actUpdatedAt = e.actUpdatedAt or now
+    local street = e.street
+    if not street or (now - (e.streetT or 0)) > 1.5 then
+        e.streetT = now
+        street = (X.nearLandmark and X.nearLandmark(pos, 260)) or "CITY STREET"
+        e.street = street
+    end
+    return {
+        entClass = ai.kind == "K9" and "ANIMAL // K9 UNIT" or "ANIMAL // " .. string.upper(ai.kind),
+        badge = "[ANI]", act = act, icon = "[a]", status = string.upper(ai.species) .. " // " .. act,
+        unit = nil, detention = nil, street = street,
+        behavior = raw ~= "" and raw or "NONE", updated = X.fmtAgo(now - e.actUpdatedAt),
+        isOfficer = false, isSuspect = false, isCuffed = false, isDetained = false, isFleeing = false,
+        isInjured = false, isTransportPending = false, isInCustody = false,
+        isAnimal = true, species = ai.species, animalKind = ai.kind, source = ai.src,
+    }
+end
+
+--// ada van transport (Service=transport / Prisoner Transport) dalam 120 stud? cache 2 dtk
+function X.transportNear(pos, rad)
+    local now = tick()
+    if now - (X.tvT or 0) > 2 then
+        X.tvT = now
+        local list = {}
+        for cm, ce in pairs(Ents) do
+            if ce.kind == "Car" and cm.Parent then
+                local nl = cm.Name:lower()
+                local dn = tostring(cm:GetAttribute("DisplayName") or cm:GetAttribute("CivModel") or ""):lower()
+                if cm:GetAttribute("Service") == "transport" or nl:find("transport van", 1, true) or dn:find("prisoner transport", 1, true) then
+                    local rr = ce.ref or cm.PrimaryPart
+                    if rr then list[#list + 1] = {p = rr.Position, u = tostring(cm:GetAttribute("Unit") or cm.Name) .. (cm:GetAttribute("Agency") and (" (" .. tostring(cm:GetAttribute("Agency")) .. ")") or "")} end
+                end
+            end
+        end
+        X.tvList = list
+    end
+    for _, t in ipairs(X.tvList or {}) do
+        local dd = (t.p - pos).Magnitude
+        if dd < (rad or 25) then return true, dd, t.u end
+    end
+    return false
+end
+function X.transportNearest(pos)
+    X.transportNear(pos, 0)
+    local bd, bu
+    for _, t in ipairs(X.tvList or {}) do
+        local dd = (t.p - pos).Magnitude
+        if not bd or dd < bd then bd, bu = dd, t.u end
+    end
+    return bd, bu
+end
 function X.classifyNPC(m, e, hum, pos, now)
+    local aiInfo = X.animalInfo(m)
+    if aiInfo then return X.classifyAnimal(m, e, hum, pos, now, aiInfo) end
     local duty = X.npcDutyInfo(m)
     e.dutyInfo = duty
     local tags = e.tags or {}
@@ -3162,7 +3527,19 @@ function X.classifyNPC(m, e, hum, pos, now)
     local isCuffed = (dState == "cuffed") or m:GetAttribute("Handcuffed") == true or m:GetAttribute("Arrested") == true or anim.Cuffed ~= nil or tags.Arrest == true
     local isDetained = (dState == "handsup") or m:GetAttribute("Surrendered") == true or anim.Surrender ~= nil or tags.Surrender == true or tags.Detain == true or dPose == "KneelHandsHead" or dPose == "ProneSurrender" or dPose == "surrender"
     local isInCustody = (duty and tonumber(duty.escort) and tonumber(duty.escort) > 0) or (dState == "booked") or ((isCuffed or isDetained) and duty and duty.by ~= nil and tostring(duty.by) ~= "" and tostring(duty.by) ~= "0")
-    local isTransportPending = (isCuffed or dState == "booked") and (not e.inCar) and (not duty or not duty.car or tostring(duty.car) == "")
+    -- STATE MACHINE: CUFFED (diborgol saja) dipisah dari TRANSPORT PENDING (menunggu angkut = ada sinyal transport: atribut/state "transport"/"booked" atau van transport di dekatnya)
+    local tAttr = false
+    for ak, av in pairs(m:GetAttributes()) do
+        if type(ak) == "string" and av and ak:lower():find("transport", 1, true) then tAttr = true break end
+    end
+    local tState = dState == "booked" or dState:find("transport", 1, true) ~= nil
+    local tSrc = (tAttr or tState) and "state/atribut game" or nil
+    local vanNear = false
+    if not tSrc and (not e.inCar) and (isCuffed or isInCustody) then
+        vanNear = X.transportNear(pos, 25)
+        if vanNear then tSrc = "inferensi: van transport <25 stud" end
+    end
+    local isTransportPending = (not e.inCar) and (isCuffed or isInCustody or tState) and tSrc ~= nil
     local isFleeing = (dState == "fleeing" or dState == "flee" or dState == "resisting")
         or (m:GetAttribute("FootChase") == true)
         or (duty and duty.footChase == true)
@@ -3176,12 +3553,12 @@ function X.classifyNPC(m, e, hum, pos, now)
         or (hum and hum.MaxHealth > 0 and hum.Health > 0 and hum.Health < hum.MaxHealth * 0.65)
 
     local act = nil
-    if isInCustody then
-        act = "IN CUSTODY"
-    elseif isCuffed and isTransportPending then
-        act = "CUFFED"
+    if isTransportPending then
+        act = "AWAITING TRANSPORT"
     elseif isCuffed then
         act = "CUFFED"
+    elseif isInCustody then
+        act = "IN CUSTODY"
     elseif isDetained then
         act = "DETAINED"
     elseif isFleeing then
@@ -3250,8 +3627,8 @@ function X.classifyNPC(m, e, hum, pos, now)
             statusTxt = isTransportPending and "TRANSPORT PENDING" or "IN CUSTODY"
             detentionTxt = "ESCORT / HANDLED" .. (duty and duty.car and (" (" .. tostring(duty.car) .. ")") or "")
         elseif isCuffed then
-            entClass = "SUSPECT // CUFFED"
-            badge = "[CUFFED]"
+            entClass = isTransportPending and "SUSPECT // TRANSPORT PENDING" or "SUSPECT // CUFFED"
+            badge = isTransportPending and "[TRANSPORT]" or "[CUFFED]"
             statusTxt = isTransportPending and "TRANSPORT PENDING" or "CUFFED"
             detentionTxt = isTransportPending and "AWAITING TRANSPORT" or "RESTRAINED"
         elseif isDetained then
@@ -3268,6 +3645,11 @@ function X.classifyNPC(m, e, hum, pos, now)
             badge = "[SUSPECT]"
             statusTxt = (e.shootUntil and now < e.shootUntil) and "CODE 3 // SHOTS FIRED" or (e.armed and "ARMED THREAT" or "HOSTILE")
         end
+    elseif not hum and not X.isTownsperson(m) then
+        -- bukan rig orang dan bukan hewan yang dikenal: jangan dipaksa jadi CIVILIAN
+        entClass = "UNKNOWN"
+        badge = "[?]"
+        statusTxt = "UNCLASSIFIED OBJECT"
     else
         entClass = "CIVILIAN"
         badge = "[CIV]"
@@ -3294,7 +3676,7 @@ function X.classifyNPC(m, e, hum, pos, now)
         updated = X.fmtAgo(now - e.actUpdatedAt),
         isOfficer = isOfficer,
         isSuspect = isSuspect,
-        isCuffed = isCuffed,
+        isCuffed = isCuffed, transportSrc = tSrc,
         isDetained = isDetained,
         isFleeing = isFleeing,
         isInjured = isInjured,
@@ -3353,11 +3735,43 @@ function X.plateOf(m)
     end
 end
 function X.carSub(m)
+    local nl0 = m.Name:lower()
+    if nl0:find("heli", 1, true) or nl0:find("air unit", 1, true) then return "Helicopter" end
+    local sv = m:GetAttribute("Service")
+    if type(sv) == "string" and sv ~= "" then
+        local map = {ems = "EMS", fire = "Fire Rescue", tow = "Tow", tow_old = "Tow", transport = "Transport Van", call = "Service"}
+        return map[sv:lower()] or (sv:sub(1, 1):upper() .. sv:sub(2))
+    end
     if m.Name:find("FHP", 1, true) then return "Highway Patrol" end
     if X.POLICE_CARS[m.Name] or m:FindFirstChild("DashCamUnit") then return "Police" end
     local p = m.Parent
     if p and p.Name == "CivilianCars" then return "Civilian" end
     return "Car"
+end
+--// kendaraan baru/non-roda (heli, perahu, servis) tanpa daftar nama: Model dengan kursi + bukti kendaraan (VehicleSeat, atribut kendaraan, atau nama aircraft), bukan karakter
+X.VEH_ATTRS = {"VehicleId", "DriverId", "Owner", "OwnerId", "Livery", "VC_Livery", "CivModel", "VehicleType", "VehicleClass", "Service"}
+X.VEH_NAME = {"heli", "helicopter", "air unit", "aircraft", "boat", "jetski", "jet ski", "plane"}
+function X.flexVehicle(v)
+    local m = v.Parent
+    for _ = 1, 4 do
+        if not m or m == Workspace then return nil end
+        if m:IsA("Model") then
+            if m:FindFirstChildOfClass("Humanoid") or Players:GetPlayerFromCharacter(m) then return nil end
+            local ok = v:IsA("VehicleSeat")
+            if not ok then
+                for _, a in ipairs(X.VEH_ATTRS) do if m:GetAttribute(a) ~= nil then ok = true break end end
+            end
+            if not ok then
+                local nl = m.Name:lower()
+                for _, w in ipairs(X.VEH_NAME) do if nl:find(w, 1, true) then ok = true break end end
+            end
+            if ok then
+                local good, sz = pcall(m.GetExtentsSize, m)
+                if good and sz.Magnitude > 4 and sz.Magnitude < 160 then return m end
+            end
+        end
+        m = m.Parent
+    end
 end
 --// mobil persis: Model yg punya DriveSeat + Wheels (naik max 4 level dari Seat)
 function X.exactCar(v)
@@ -3957,6 +4371,13 @@ local function consider(v)
                 return
             end
         end
+        if S.Car.Enabled and (v:IsA("VehicleSeat") or v:IsA("Seat")) then
+            local m2 = X.flexVehicle(v)
+            if m2 and not Ents[m2] then
+                Ents[m2] = {kind = "Car", ref = v, sub = X.carSub(m2), d = newObj()}
+                return
+            end
+        end
         -- jalur lama (tebakan wheel/seat) cuma buat game lain; di Patrol Sim kursi kantor/bangku bisa salah kedetek jadi mobil
         if S.Car.Enabled and not X.STRICT then
             local cand = v:IsA("VehicleSeat") or v:IsA("Seat") or (nm:lower():find("wheel") ~= nil)
@@ -4290,6 +4711,7 @@ local function frame(dt)
     end
 
     local myCh, myCarM = LP.Character, X.myCar()
+    if S.NPC.XhOnly ~= false then pcall(X.xhUpdate, now) end
     for m, e in pairs(Ents) do
         local okE, errE = xpcall(function()
         if not m:IsDescendantOf(Workspace) then removeEnt(m) return end
@@ -4333,8 +4755,16 @@ local function frame(dt)
                 end
                 pname = pname or (e.pname or nil)
             end
-            local nm = X.npcId(m, e, pname)
             local mdc = X.classifyNPC(m, e, hum, root.Position, now)
+            do -- ESP NPC biasa hanya muncul kalau diarahkan crosshair; armed / menembak / transporter / petugas selalu tampil
+                -- NPC yang sudah diamankan (CUFFED / PENDING / custody) TIDAK ikut ESP crosshair (tetap ada di Map); status live dari klasifikasi terbaru
+                local secured = (mdc.isCuffed or mdc.isInCustody or mdc.isTransportPending) and not mdc.isOfficer
+                if secured then hide(d) return end
+                local always = e.armed or (e.shootUntil and now < e.shootUntil) or mdc.isOfficer
+                if cfg.XhOnly ~= false and not always and not (X.xhSet and X.xhSet[m]) then hide(d) return end
+            end
+            local nm = X.npcId(m, e, pname)
+            if mdc.isAnimal then nm = mdc.species end
             local col = rainbow or cfg.Color
             local t = e.tags or {}
             local parts, lines = {}, {}
@@ -4608,7 +5038,54 @@ local function tpPos(pos)
     r.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
     return true
 end
+--// Posisi player: LIVE dari karakter (HRP > PrimaryPart > Head > bagian apa pun), cache "LAST KNOWN" tiap 0.75 dtk.
+--// Tidak pernah memakai koordinat lama sebagai posisi live: sumber ditandai LIVE / LAST KNOWN POSITION + umur data.
+X.PosCache = setmetatable({}, {__mode = "k"})
+function X.playerPos(p)
+    local ch = p.Character
+    if ch then
+        local part = ch:FindFirstChild("HumanoidRootPart") or ch.PrimaryPart or ch:FindFirstChild("Head")
+            or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso") or ch:FindFirstChildWhichIsA("BasePart")
+        if part then
+            X.PosCache[p] = {pos = part.Position, t = tick()}
+            return part.Position, "LIVE", 0, nil, part
+        end
+    end
+    local c = X.PosCache[p]
+    local why = (ch == nil) and "karakter belum spawn / sedang respawn" or "karakter belum ter-stream (di luar jangkauan streaming)"
+    if c then return c.pos, "LAST KNOWN POSITION", tick() - c.t, why end
+    return nil, nil, nil, why
+end
+task.spawn(function()
+    while running do
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP then pcall(X.playerPos, p) end
+        end
+        task.wait(0.75)
+    end
+end)
 local function tpPlayer(p)
+    local pos, src, age, why, part = X.playerPos(p)
+    if not pos then notify("TP gagal ke " .. p.DisplayName .. ": " .. tostring(why)) return end
+    if src == "LIVE" then
+        local back = Vector3.zero
+        pcall(function() back = part.CFrame.LookVector * 3 end)
+        if tpPos(pos - back) then notify("TP ke " .. p.DisplayName) else notify("TP gagal: karakter kamu belum siap") end
+        return
+    end
+    -- posisi terakhir: minta streaming dulu, lalu perbarui ke posisi live begitu karakter target muncul
+    notify("Posisi LAST KNOWN (" .. math.floor(age) .. " dtk lalu) - memuat area " .. p.DisplayName .. "...")
+    X.tpTo(pos, false)
+    task.spawn(function()
+        for _ = 1, 25 do
+            task.wait(0.4)
+            local p2, s2 = X.playerPos(p)
+            if s2 == "LIVE" then X.tpTo(p2, false) notify("Posisi live " .. p.DisplayName .. " ditemukan, TP diperbarui") return end
+        end
+    end)
+end
+X.tpPlayerFn = tpPlayer
+local function tpPlayerOld(p)
     local h = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
     if h and tpPos(h.Position - h.CFrame.LookVector * 3) then notify("TP ke " .. p.DisplayName) else notify("Target tidak ditemukan") end
 end
@@ -4747,7 +5224,12 @@ end)
 conn(RunService.Stepped, function(_, dt)
     if M.Speed and M.SpeedMode == "WalkSpeed" then X.speedTick(dt, false) end
     if M.Noclip and LP.Character then
-        for _, p in ipairs(LP.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
+        local ch, now = LP.Character, os.clock()
+        if X.ncChar ~= ch or now - (X.ncT or 0) > 1.5 then -- daftar part di-cache (GetDescendants tiap frame itu boros)
+            X.ncChar, X.ncT, X.ncParts = ch, now, {}
+            for _, p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then X.ncParts[#X.ncParts + 1] = p end end
+        end
+        for _, p in ipairs(X.ncParts) do if p.CanCollide then p.CanCollide = false end end
     end
 end)
 conn(UIS.JumpRequest, function()
@@ -4811,7 +5293,7 @@ end
 X.AdminMsgs = {}
 function X.cfgData()
     local U = {G = flat(G), M = flat(M), Player = flat(S.Player), NPC = flat(S.NPC), Car = flat(S.Car), H = flat(HLP), K = flat(HK),
-        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "10.10", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), SWAT = flat(X.SWAT or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
+        AIM = flat(X.AIM or {}), AK = flat(X.AK or {}), U = X.getUI and X.getUI() or nil, Ver = "11.0", Msgs = X.AdminMsgs, LG = flat(X.LGS or {}), AP = flat(X.AP or {}), SWAT = flat(X.SWAT or {}), RHS = flat(X.RHS or {}), OBJ = {pick = X.OBJ and X.OBJ.pick or false}}
     return U
 end
 local function saveCfg(silent)
@@ -4872,8 +5354,18 @@ local function loadCfg(silent)
     part(X.AK, data.AK)
     part(X.LGS, data.LG) part(X.AP, data.AP)
     part(X.SWAT, data.SWAT)
+    part(X.RHS, data.RHS)
+    if X.RHS and type(data.RHS) == "table" and data.RHS.V ~= 2 then --// config rhythm lama (v10.27): MIX + Miss 3% + jitter bukan default baru
+        X.RHS.Acc, X.RHS.Miss, X.RHS.Jit = "FULL PERFECT", 0, 0
+        X.RHS.Lead, X.RHS.MaxLate, X.RHS.V = 2, 96, 2
+    end
+    if X.RHYTHM_LOCK then --// profil Rhythm: setelan lama ESP/map tidak boleh menyalakan lagi
+        G.Enabled = false S.Player.Enabled = false S.NPC.Enabled = false S.Car.Enabled = false
+        M.Radar = false M.ThreatHUD = false M.AutoScan = false
+    end
     if X.AIM then X.AIM.On = false end -- auto aim jangan nyala sendiri
     if X.AP then X.AP.On = false end
+    if X.RHS then X.RHS.On = false end -- autoplay jangan nyala sendiri
     if X.OBJ and type(data.OBJ) == "table" then X.OBJ.pick = data.OBJ.pick == true end
     if M.TextOutline ~= nil and X.texts then for o in pairs(X.texts) do pcall(function() o.Outline = M.TextOutline == true end) end end
     npcKw = parseKw(G.NpcKeywords) rebuildTagKw() evKw = parseKw(HLP.EvKw)
@@ -4892,7 +5384,7 @@ local function loadCfg(silent)
     X.cfgLoaded = true
     do -- config dari versi sebelum 9.7: floating (Smart / tombol / AP) dikembalikan OFF sekali; setelah itu pilihan user tersimpan normal
         local sv = tonumber(tostring(data.Ver or "0"):match("^%d+%.%d+")) or 0
-        if sv < 9.7 then M.Island, M.APFloat, M.FloatBtn = false, false, false end
+        if sv < 10.17 then M.Island, M.FloatBtn = true, true end -- floating dipulihkan ON sekali; setelah itu pilihan user tersimpan
         if sv < 10.4 and X.AK then X.AK.TaserClick = false end
     end
     X.cfgStatus = "dimuat dari " .. tostring(X.cfgFrom)
@@ -4933,7 +5425,7 @@ end
 local function buildCharTab(T, cfg, title, npc)
     T:Section(title)
     T:Toggle("Enable", cfg, "Enabled")
-    T:Segment("Gaya ESP", cfg, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(cfg) end)
+    T:Segment("Gaya ESP", cfg, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline", "Command", "Military", "Terminal", "Dashboard", "HUD", "Forensic", "Intelligence"}, function() X.applyStyle(cfg) end)
     T:Note("Satu pilihan gaya per ESP (kotak + kartu). Posisi kartu diatur Layout Engine global: anti-tumpuk, dalam layar, ada garis penghubung ke target.", 40)
     X.cardUI(T, cfg)
     T:Section("Kotak ESP (kustom, bebas kombinasi)")
@@ -4944,6 +5436,9 @@ local function buildCharTab(T, cfg, title, npc)
         T:Toggle("Hide Dead NPC", cfg, "HideDead")
         T:Toggle("Sembunyikan NPC diborgol/lumpuh", cfg, "HideCaptured")
         T:Toggle("Redupkan ESP NPC diborgol/lumpuh", cfg, "DimCaptured")
+        T:Toggle("ESP NPC hanya saat di crosshair (armed & transporter tetap tampil)", cfg, "XhOnly")
+        T:Slider("Radius crosshair NPC (px)", cfg, "XhR", 40, 400, 10)
+        T:Slider("Maks NPC terdeteksi bersamaan", cfg, "XhMax", 1, 10, 1)
         T:Toggle("Tandai NPC bersenjata", cfg, "ShowArmed")
         T:Toggle("Chams otomatis (bersenjata)", cfg, "ArmedChams")
         T:Toggle("Notif NPC bersenjata", cfg, "ArmedAlert")
@@ -5223,11 +5718,95 @@ function X.groundAt(x, z)
     return g and (g + Vector3.new(0, 1, 0)) or Vector3.new(x, 3, z)
 end
 --// TP aman: minta streaming area tujuan, pakai tanah asli (atau posisi data kalau exact), tahan di tempat sampai tanah ke-load
-function X.tpTo(pos, exact)
+--// posisi mendarat AMAN di sekitar target: cincin 9-32 stud, sisi arah datang dulu; tanah rata, bukan air / atap / mobil / orang, kepala lega, tidak di dalam objek, utamakan garis pandang ke target
+function X.safeLanding(target, fromPos, big)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {LP.Character, Workspace.CurrentCamera}
+    local op = OverlapParams.new()
+    op.FilterType = Enum.RaycastFilterType.Exclude
+    op.FilterDescendantsInstances = {LP.Character, Workspace.CurrentCamera}
+    local others = {}
+    for _, pl in ipairs(Players:GetPlayers()) do
+        if pl ~= LP then
+            local h = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+            if h then others[#others + 1] = {h.Position, 4.5} end
+        end
+    end
+    for m, e in pairs(Ents) do
+        if m.Parent then
+            if e.kind == "NPC" then
+                local h = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                if h then others[#others + 1] = {h.Position, 4.5} end
+            elseif e.ref and e.ref.Parent then
+                others[#others + 1] = {e.ref.Position, 8}
+            end
+        end
+    end
+    local tg = X.rayGround(target.X, target.Z)
+    local refY = tg and tg.Y or target.Y
+    local base = fromPos and math.atan2(fromPos.Z - target.Z, fromPos.X - target.X) or 0
+    local radii = big and {15, 20, 26, 32} or {9, 12, 16, 21, 27}
+    local fallback
+    for _, rad in ipairs(radii) do
+        for i = 0, 11 do
+            local off = ((i % 2 == 0) and 1 or -1) * math.ceil(i / 2) * (math.pi / 6)
+            local a = base + off
+            local x, z = target.X + math.cos(a) * rad, target.Z + math.sin(a) * rad
+            local res = Workspace:Raycast(Vector3.new(x, refY + 14, z), Vector3.new(0, -60, 0), params)
+            if res and res.Instance and res.Material ~= Enum.Material.Water and res.Normal.Y > 0.72 and math.abs(res.Position.Y - refY) <= 6 then
+                local g = res.Position
+                local okc = true
+                local mdl = res.Instance:FindFirstAncestorOfClass("Model")
+                if mdl and (Ents[mdl] or mdl:FindFirstChildOfClass("Humanoid")) then okc = false end
+                if okc then
+                    for _, o in ipairs(others) do
+                        if (Vector3.new(o[1].X, g.Y, o[1].Z) - g).Magnitude < o[2] then okc = false break end
+                    end
+                end
+                if okc and Workspace:Raycast(g + Vector3.new(0, 1.5, 0), Vector3.new(0, 7, 0), params) then okc = false end
+                if okc then
+                    local parts = Workspace:GetPartBoundsInRadius(g + Vector3.new(0, 3.2, 0), big and 3.5 or 1.8, op)
+                    for _, p in ipairs(parts) do
+                        if p.CanCollide and p.Transparency < 1 then okc = false break end
+                    end
+                end
+                if okc then
+                    local c0 = g + Vector3.new(0, 3, 0)
+                    local blk = Workspace:Raycast(c0, (target + Vector3.new(0, 3, 0)) - c0, params)
+                    if not blk or (blk.Position - target).Magnitude < 4 then return g end
+                    fallback = fallback or g
+                end
+            end
+        end
+    end
+    return fallback
+end
+function X.tpTo(pos, exact, safe)
     local r = myRoot()
     if not r then notify("Karakter belum siap") return false end
     if typeof(pos) ~= "Vector3" then notify("Posisi tidak valid") return false end
     if Workspace.StreamingEnabled then task.spawn(function() pcall(function() LP:RequestStreamAroundAsync(pos, 3) end) end) end
+    local look
+    if safe and M.TpSafe ~= false then
+        if Workspace.StreamingEnabled then pcall(function() LP:RequestStreamAroundAsync(pos, 2.5) end) end
+        local lp
+        local okS = pcall(function() lp = X.safeLanding(pos, r.Position, X.myCar() ~= nil) end)
+        if okS and lp then
+            look, pos, exact = pos, lp, true
+        else
+            local flat = Vector3.new(r.Position.X - pos.X, 0, r.Position.Z - pos.Z)
+            if flat.Magnitude > 1 then pos = pos + flat.Unit * 9 end
+            notify("Posisi aman tidak ditemukan, mendarat di dekat target")
+        end
+    end
+    local function cfAt(p)
+        if look then
+            local tgt = Vector3.new(look.X, p.Y, look.Z)
+            if (tgt - p).Magnitude > 0.5 then return CFrame.lookAt(p, tgt) end
+        end
+        return CFrame.new(p)
+    end
     local seated = X.myCar() ~= nil
     local function best()
         local g = X.rayGround(pos.X, pos.Z)
@@ -5238,7 +5817,7 @@ function X.tpTo(pos, exact)
     local up = t0 + Vector3.new(0, ok0 and 3 or 6, 0)
     local done = false
     local okc = pcall(function()
-        if seated then tpPos(t0) else r.AssemblyLinearVelocity = Vector3.zero r.CFrame = CFrame.new(up) end
+        if seated then tpPos(t0) else r.AssemblyLinearVelocity = Vector3.zero r.CFrame = cfAt(up) end
     end)
     if not okc then notify("TP gagal (karakter)") return false end
     if not seated then
@@ -5253,13 +5832,13 @@ function X.tpTo(pos, exact)
                 if not hrp then return end
                 local g = X.rayGround(pos.X, pos.Z)
                 if g then gt = g break end
-                pcall(function() hrp.CFrame = CFrame.new(up) end)
+                pcall(function() hrp.CFrame = cfAt(up) end)
                 task.wait(0.1)
             end
             hrp = myRoot()
             if not hrp then return end
             pcall(function()
-                hrp.CFrame = CFrame.new((gt or pos) + Vector3.new(0, 3, 0))
+                hrp.CFrame = cfAt((gt or pos) + Vector3.new(0, 3, 0))
                 hrp.AssemblyLinearVelocity = Vector3.zero
                 hrp.Anchored = false
             end)
@@ -5470,7 +6049,7 @@ function X.tpNearestIncident()
     local e = X.nearestInc()
     if not e then notify("Belum ada insiden terdeteksi (otomatis, menunggu panggilan masuk)") return end
     local p, ex = X.incPos(e)
-    if p and X.tpTo(p, ex) then notify("TP kejadian: " .. X.cut(e.label, 28)) else notify("Posisi insiden belum dimuat") end
+    if p and X.tpTo(p, ex, true) then notify("TP kejadian: " .. X.cut(e.label, 28)) else notify("Posisi insiden belum dimuat") end
 end
 
 --// kumpulkan semua sumber -> X.Inc.list
@@ -5827,7 +6406,7 @@ function X.buildIncidents(T)
         T:Small(r, "TP", -36, function()
             task.spawn(function()
                 local pos, ex = getPos()
-                if pos and X.tpTo(pos, ex) then notify("TP: " .. X.cut(label, 28)) else notify("Lokasi belum ditemukan atau belum dimuat") end
+                if pos and X.tpTo(pos, ex, true) then notify("TP: " .. X.cut(label, 28)) else notify("Lokasi belum ditemukan atau belum dimuat") end
             end)
         end)
         if e then live[#live + 1] = {lb = lb, e = e, base = label} end
@@ -6134,6 +6713,57 @@ function X.wallStep(dt)
 end
 
 ---------------------------------------------------------------- AUTO TASER
+--// target crosshair NPC (stabil): ray tepat di crosshair -> kalau kena NPC dipakai; kalau tidak, NPC terdekat ke tengah layar dalam radius (histeresis + jeda 0.3 dtk anti kedip)
+function X.xhUpdate(now)
+    local vp = Camera.ViewportSize
+    local cx, cy = vp.X / 2, vp.Y / 2
+    local R = S.NPC.XhR or 140
+    local maxN = S.NPC.XhMax or 5
+    local seen = X.xhSeen or {}
+    X.xhSeen = seen
+    local cand = {}
+    -- 1) ray tepat di crosshair
+    local res = X.crossHit(math.min(G.MaxDistance or 300, 400))
+    if res and res.Instance then
+        local mdl = res.Instance:FindFirstAncestorOfClass("Model")
+        local guard = 0
+        while mdl and guard < 6 and not (Ents[mdl] and Ents[mdl].kind == "NPC") do
+            mdl = mdl.Parent and mdl.Parent:FindFirstAncestorOfClass("Model") or nil
+            guard = guard + 1
+        end
+        if mdl and Ents[mdl] and Ents[mdl].kind == "NPC" and X.npcAllowXh(mdl) then cand[#cand + 1] = {mdl, -1} end
+    end
+    -- 2) AREA: semua NPC dalam radius piksel dari crosshair (anggota lama punya toleransi lebih besar = anti kedip / anti tertukar)
+    for m, e in pairs(Ents) do
+        if e.kind == "NPC" and m.Parent and X.npcAllowXh(m) then
+            local r = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+            if r then
+                local p, on = Camera:WorldToViewportPoint(r.Position)
+                if on and p.Z > 0 then
+                    local px = math.sqrt((p.X - cx) ^ 2 + (p.Y - cy) ^ 2)
+                    if px <= (seen[m] and R * 1.35 or R) then cand[#cand + 1] = {m, px + p.Z * 0.1} end
+                end
+            end
+        end
+    end
+    table.sort(cand, function(a, b) return a[2] < b[2] end)
+    local set, n = {}, 0
+    for _, c in ipairs(cand) do
+        if not set[c[1]] then
+            set[c[1]] = true
+            n = n + 1
+            seen[c[1]] = now
+            if n >= maxN then break end
+        end
+    end
+    for m, t in pairs(seen) do -- jeda 0.3 dtk sebelum target dilepas; bersihkan model yang sudah hilang
+        if not set[m] then
+            if (not m.Parent) or now - t > 0.3 then seen[m] = nil else set[m] = true end
+        end
+    end
+    X.xhSet = set
+    X.xhT = cand[1] and cand[1][1] or nil
+end
 --// Tembak (tool:Activate) otomatis begitu crosshair tepat di NPC. Cuma kalau pegang taser (bisa dimatikan), NPC yang belum diborgol.
 function X.crossHit(range)
     local vp = Camera.ViewportSize
@@ -7488,7 +8118,7 @@ function X.buildMiamiIntel(T)
             local lb = T:Lbl(r, "Call #" .. eid .. "   (" .. math.floor(epos.X) .. ", " .. math.floor(epos.Z) .. ")",
                 UDim2.new(1, -44, 1, 0), UDim2.fromOffset(6, 0))
             lb.TextSize = 10
-            T:Small(r, "TP", -36, function() task.spawn(function() if X.tpTo(epos) then notify("TP: Call #" .. eid) end end) end)
+            T:Small(r, "TP", -36, function() task.spawn(function() if X.tpTo(epos, nil, true) then notify("TP: Call #" .. eid) end end) end)
         end
     end
     T:Section("Scene Hidup (Duty.State)")
@@ -7498,7 +8128,7 @@ function X.buildMiamiIntel(T)
             local arr = X.miamiScenes()
             local e = arr[1]
             local p = e and X.miamiScenePos(e.ref)
-            if p and X.tpTo(p) then notify("TP: scene " .. tostring(e.state)) else notify("Tidak ada scene aktif") end
+            if p and X.tpTo(p, nil, true) then notify("TP: scene " .. tostring(e.state)) else notify("Tidak ada scene aktif") end
         end)
     end)
     local sceneList = T:List()
@@ -7529,7 +8159,7 @@ function X.buildMiamiIntel(T)
             T:Small(r, "TP", -36, function()
                 task.spawn(function()
                     local p = X.miamiScenePos(ref)
-                    if p and X.tpTo(p) then notify("TP: scene " .. tostring(ref.Name)) else notify("Scene sudah selesai") end
+                    if p and X.tpTo(p, nil, true) then notify("TP: scene " .. tostring(ref.Name)) else notify("Scene sudah selesai") end
                 end)
             end)
         end
@@ -7571,13 +8201,13 @@ function X.buildMiamiIntel(T)
             T:Small(r, "TP", -36, function()
                 task.spawn(function()
                     local p = X.miamiPursuitPos(ref, false) or e.pos
-                    if p and X.tpTo(p) then notify("TP: Pursuit #" .. eid .. " (posisi terbaru)") end
+                    if p and X.tpTo(p, nil, true) then notify("TP: Pursuit #" .. eid .. " (posisi terbaru)") end
                 end)
             end)
             T:Small(r, "AWAL", -70, function()
                 task.spawn(function()
                     local p = X.miamiPursuitPos(ref, true) or e.pos
-                    if p and X.tpTo(p) then notify("TP: Pursuit #" .. eid .. " (awal lari)") end
+                    if p and X.tpTo(p, nil, true) then notify("TP: Pursuit #" .. eid .. " (awal lari)") end
                 end)
             end)
         end
@@ -7670,7 +8300,7 @@ PROFILES.patrol = {name = "Patrol Sim", match = {"patrol", "miami"}, ids = {9989
     tc:Cat("Car")
     tc:Section("Car ESP")
     tc:Toggle("Enabled", S.Car, "Enabled")
-    tc:Segment("Gaya ESP", S.Car, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline"}, function() X.applyStyle(S.Car) end)
+    tc:Segment("Gaya ESP", S.Car, "Style", {"Biasa", "Modern", "Holo", "Neon", "Minimal", "Glass", "Tactical", "Cyber", "Compact", "Medical", "Nameplate", "Premium", "Corner", "Outline", "Command", "Military", "Terminal", "Dashboard", "HUD", "Forensic", "Intelligence"}, function() X.applyStyle(S.Car) end)
     X.cardUI(tc, S.Car)
     tc:Section("Kotak ESP (kustom)")
     tc:Toggle("Box 2D (kotak penuh)", S.Car, "Box2D") tc:Toggle("Box 3D", S.Car, "Box3D") tc:Toggle("Corner box", S.Car, "Corner")
@@ -7735,6 +8365,615 @@ end}
 PROFILES.miami = PROFILES.patrol
 
 --// ---- PROFIL: Universal ----
+--// ================= RHYTHM SYSTEM v11 (GameId 10583899353) =================
+--// Nama node di bawah ini diambil langsung dari dump database game:
+--//   PlayerGui.NoteLaneUI.Track.Lane1Rail..Lane5Rail -> note jatuh (Frame "Gem" 39x39 + "HoldBar")
+--//   PlayerGui.NoteLaneUI.Track.ReceptorFade1..5.HitContainer.Gem (89x89) -> receptor 5 lane
+--//   PlayerGui.NoteLaneUI.Track.HitContainer (LaneNameLabel LEFT/MID/RIGHT/1) -> receptor 2/3/4 lane
+--//   InstrumentNameLabel, BreakCountdownLabel, BigJudgmentLabel
+--//   ReplicatedStorage.Modules.ChartData (81 modul lagu), ChartLoader, ChartNoteCleaner, NoteLaneUI,
+--//   RhythmEngineConfig, InstrumentConfig, ChartAvailability, ChartWeights
+--//   RemoteEvent NoteJudgment / ReportRhythmJudgment (TIDAK dipakai; autoplay hanya mengirim input)
+--// Keybind nyata: atribut Player "RhythmKeybinds" = {"Five":["X","C","V","B","N"],"Two":["X","C"],...}
+--// Catatan: dump adalah snapshot bertemporal; posisi receptor bisa 0 saat di luar lagu. Karena itu
+--// garis judge diambil dari Lane<N>Rail (Position + Size Y) dan baru dipakai dari receptor kalau valid.
+X.RHS = {V = 2, On = false, Acc = "FULL PERFECT", Miss = 0, WP = 80, WG = 12, WD = 5, Bias = 0, Jit = 0,
+    Lead = 2, MaxLate = 96, Input = "AUTO", OnlyPlaying = true, Hold = true}
+X.RH = {track = nil, gui = nil, lanes = {}, rec = {}, cands = setmetatable({}, {__mode = "k"}),
+    st = setmetatable({}, {__mode = "k"}), holds = {}, held = {}, target = {}, keyNames = {}, keyCodes = {},
+    press = 0, miss = 0, fired = 0, info = "idle", tracked = 0, laneCount = 0, speed = 0, modeName = "-"}
+do
+    local R = X.RH
+    R.DEF5 = {"X", "C", "V", "B", "N"}
+    R.DEF2 = {"X", "C"}
+
+    --// note asli = Frame "Gem" yang parent-nya Lane<N>Rail. Gem di dalam HitContainer/Receptor = target, bukan note.
+    function R.laneOf(d)
+        local p = d and d.Parent
+        local n = p and p.Name and p.Name:match("^Lane(%d+)Rail$")
+        return n and tonumber(n) or nil
+    end
+    function R.consider(d)
+        if not d:IsA("GuiObject") or d.Name ~= "Gem" then return end
+        local lane = R.laneOf(d)
+        if lane then R.cands[d] = lane end
+    end
+
+    function R.keyCode(s)
+        if type(s) ~= "string" or s == "" then return nil end
+        local ok, kc = pcall(function() return Enum.KeyCode[s] end)
+        if ok and kc then return kc end
+        ok, kc = pcall(function() return Enum.KeyCode[s:upper()] end)
+        if ok and kc then return kc end
+        local map = {["leftcontrol"] = "LeftControl", ["leftctrl"] = "LeftControl", ["rightcontrol"] = "RightControl",
+            ["space"] = "Space", ["leftshift"] = "LeftShift", ["rightshift"] = "RightShift", ["leftalt"] = "LeftAlt",
+            ["up"] = "Up", ["down"] = "Down", ["left"] = "Left", ["right"] = "Right", ["arrowup"] = "Up",
+            ["arrowdown"] = "Down", ["arrowleft"] = "Left", ["arrowright"] = "Right", [";"] = "Semicolon", [","] = "Comma",
+            ["."] = "Period", ["/"] = "Slash", ["["] = "LeftBracket", ["]"] = "RightBracket", ["'"] = "Quote", ["-"] = "Minus"}
+        local nm = map[s:lower()]
+        if not nm and #s == 1 then
+            local digits = {["1"] = "One", ["2"] = "Two", ["3"] = "Three", ["4"] = "Four", ["5"] = "Five",
+                ["6"] = "Six", ["7"] = "Seven", ["8"] = "Eight", ["9"] = "Nine", ["0"] = "Zero",
+                ["="] = "Equals", ["`"] = "Backquote", ["\\"] = "BackSlash", [" "] = "Space"}
+            nm = digits[s]
+        end
+        if nm then
+            ok, kc = pcall(function() return Enum.KeyCode[nm] end)
+            if ok then return kc end
+        end
+        return nil
+    end
+
+    function R.loadKeys()
+        local t
+        local raw = LP:GetAttribute("RhythmKeybinds")
+        if type(raw) == "string" then
+            local ok, dec = pcall(function() return X.HttpService:JSONDecode(raw) end)
+            if ok and type(dec) == "table" then t = dec end
+        end
+        local five = (t and type(t.Five) == "table") and t.Five or R.DEF5
+        local two = (t and type(t.Two) == "table") and t.Two or R.DEF2
+        local n = math.clamp(R.laneCount or 5, 1, 5)
+        local names, codes = {}, {}
+        for i = 1, n do
+            --// sumber utama: teks tombol yang dipasang game di receptor (KeyLabel), sudah ikut bind drum/pad
+            local hc = R.rec[i]
+            local kl = hc and hc:FindFirstChild("KeyLabel")
+            local shown
+            if kl and kl:IsA("TextLabel") then
+                local txt = kl.Text
+                if type(txt) == "string" and #txt >= 1 and #txt <= 12 and txt:find("%S") then shown = txt end
+            end
+            local s = shown or (n == 2 and two[i]) or five[i] or two[i] or R.DEF5[i]
+            names[i] = tostring(s or "?")
+            codes[i] = R.keyCode(names[i])
+        end
+        R.keyNames, R.keyCodes = names, codes
+    end
+
+    function R.inputMode()
+        local m = X.RHS.Input
+        if m == "KEY" or m == "BUTTON" then return m end
+        local sim = LP:GetAttribute("SharedInputMode")
+        if sim == "Keyboard" then return "KEY" end
+        if sim == "Controller" then return "BUTTON" end
+        if UIS.TouchEnabled and not UIS.KeyboardEnabled then return "BUTTON" end
+        if X.VIM then return "KEY" end
+        return "BUTTON"
+    end
+
+    --// tembak signal GUI: firesignal dulu (semua koneksi), kalau tidak ada pakai getconnections
+    function R.fire(sig, ...)
+        local args, n = {...}, select("#", ...)
+        if firesignal and pcall(firesignal, sig, table.unpack(args, 1, n)) then return true end
+        if getconnections then
+            local ok, conns = pcall(getconnections, sig)
+            if ok and conns then
+                local any = false
+                for _, c in ipairs(conns) do
+                    if pcall(function() c:Fire(table.unpack(args, 1, n)) end) then any = true end
+                end
+                if any then return true end
+            end
+        end
+        return false
+    end
+    function R.fake(hc, state)
+        local p = hc.AbsolutePosition + hc.AbsoluteSize / 2
+        return {UserInputType = Enum.UserInputType.Touch, UserInputState = state, KeyCode = Enum.KeyCode.Unknown,
+            Position = Vector3.new(p.X, p.Y, 0), Delta = Vector3.new(0, 0, 0)}
+    end
+    function R.keyEvent(i, down)
+        local kc, nm = R.keyCodes[i], R.keyNames[i]
+        if kc and X.VIM then
+            if pcall(function() X.VIM:SendKeyEvent(down, kc, false, game) end) then R.fired = R.fired + 1 return true end
+        end
+        --// cadangan: fungsi keyboard bawaan executor (getgenv/_G)
+        local g = _G
+        if getgenv then
+            local oke, e = pcall(getgenv)
+            if oke and type(e) == "table" then g = e end
+        end
+        local fn
+        if down then fn = g.keypress else fn = g.keyrelease end
+        if type(fn) == "function" and nm then
+            if pcall(fn, string.lower(nm)) then R.fired = R.fired + 1 return true end
+        end
+        return false
+    end
+    --// mode sentuh/controller: pakai signal HitContainer (MouseButton1Down/Up, fallback InputBegan/Ended)
+    function R.buttonEvent(i, down)
+        local hc = R.rec[i]
+        if not hc or not hc.Parent then return false end
+        local p = hc.AbsolutePosition + hc.AbsoluteSize / 2
+        local ok
+        if down then
+            ok = R.fire(hc.MouseButton1Down, p.X, p.Y)
+            if not ok then ok = R.fire(hc.InputBegan, R.fake(hc, Enum.UserInputState.Begin), false) end
+        else
+            ok = R.fire(hc.MouseButton1Up, p.X, p.Y)
+            if not ok then ok = R.fire(hc.InputEnded, R.fake(hc, Enum.UserInputState.End), false) end
+        end
+        if ok then R.fired = R.fired + 1 end
+        return ok
+    end
+    function R.down(i)
+        if R.held[i] then return false end
+        R.held[i] = true
+        local ok
+        if R.inputMode() == "KEY" then
+            ok = R.keyEvent(i, true)
+            if not ok then ok = R.buttonEvent(i, true) end
+        else
+            ok = R.buttonEvent(i, true)
+        end
+        if not ok then R.held[i] = nil end --// input gagal terkirim: jangan dianggap masih ditahan
+        return ok
+    end
+    function R.up(i)
+        if not R.held[i] then return end
+        R.held[i] = nil
+        if R.inputMode() == "KEY" then
+            if not R.keyEvent(i, false) then R.buttonEvent(i, false) end
+        else
+            R.buttonEvent(i, false)
+        end
+    end
+
+    --// FULL * = semua note ke grade itu tanpa miss. MIX = pakai slider persen + Miss.
+    function R.pick()
+        local S = X.RHS
+        local a = S.Acc
+        local grade
+        if a == "FULL PERFECT" then return (math.random() + math.random() - 1) * (S.Jit or 0), false, "P" end
+        if a == "FULL GREAT" then grade = "G"
+        elseif a == "FULL GOOD" then grade = "D"
+        elseif a == "FULL OK" then grade = "O"
+        else
+            local r = math.random() * 100
+            if r < (S.WP or 0) then grade = "P"
+            elseif r < (S.WP or 0) + (S.WG or 0) then grade = "G"
+            elseif r < (S.WP or 0) + (S.WG or 0) + (S.WD or 0) then grade = "D"
+            else grade = "O" end
+            if math.random() * 100 < (S.Miss or 0) then return 0, true, "M" end
+        end
+        local ms = grade == "G" and 34 or (grade == "D" and 76 or 112)
+        if math.random() < 0.5 then ms = -ms end
+        return ms + (math.random() + math.random() - 1) * (S.Jit or 0), false, grade
+    end
+
+    function R.resolve()
+        local pg = LP:FindFirstChild("PlayerGui")
+        local gui = pg and pg:FindFirstChild("NoteLaneUI")
+        R.gui = gui
+        local tr = gui and gui:FindFirstChild("Track")
+        if tr ~= R.track then
+            for i = 1, 8 do if R.held[i] then R.up(i) end end
+            R.track = tr
+            R.cands, R.st, R.held, R.holds = setmetatable({}, {__mode = "k"}), setmetatable({}, {__mode = "k"}), {}, {}
+            if R.dconn then pcall(function() R.dconn:Disconnect() end) R.dconn = nil end
+        end
+        --// sambung ulang kalau koneksi lama sudah diputus (ganti profil / muat ulang menu)
+        if tr and (not R.dconn or not R.dconn.Connected) then
+            for _, d in ipairs(tr:GetDescendants()) do R.consider(d) end
+            R.dconn = tr.DescendantAdded:Connect(R.consider)
+            table.insert(modConns, R.dconn)
+        end
+        local list = {}
+        if tr then
+            for _, c in ipairs(tr:GetChildren()) do
+                local n = c.Name:match("^Lane(%d+)Rail$")
+                if n and c:IsA("GuiObject") then list[#list + 1] = {idx = tonumber(n), rail = c} end
+            end
+        end
+        table.sort(list, function(a, b) return a.idx < b.idx end)
+        R.lanes = list
+        R.laneCount = #list
+        R.rec = {}
+        if tr then
+            local direct = {}
+            for _, c in ipairs(tr:GetChildren()) do
+                if c.Name == "HitContainer" and c:IsA("GuiObject") then direct[#direct + 1] = c end
+            end
+            for i, l in ipairs(list) do
+                local hc, bestArea = nil, 100 --// area < 100 px^2 = receptor belum terpasang / tidak dipakai
+                for _, c in ipairs(tr:GetChildren()) do
+                    if c.Name == "ReceptorFade" .. i then
+                        local h = c:FindFirstChild("HitContainer")
+                        if h then
+                            local area = h.AbsoluteSize.X * h.AbsoluteSize.Y
+                            if area > bestArea then bestArea, hc = area, h end
+                        end
+                    end
+                end
+                if not hc then
+                    local lx = l.rail.AbsolutePosition.X + l.rail.AbsoluteSize.X / 2
+                    local bd = 1e9
+                    for _, c in ipairs(direct) do
+                        local cx = c.AbsolutePosition.X + c.AbsoluteSize.X / 2
+                        local dd = math.abs(cx - lx)
+                        if dd < bd then bd, hc = dd, c end
+                    end
+                end
+                R.rec[i] = hc
+            end
+        end
+        R.loadKeys()
+    end
+
+    function R.playing()
+        local gui, tr = R.gui, R.track
+        if not (gui and tr) then return false end
+        if gui:IsA("ScreenGui") and not gui.Enabled then return false end
+        return tr.Visible and #R.lanes > 0
+    end
+
+    --// HoldBar dari dump: bar ada di atas Gem (ekor hold), jadi lepas saat ATAS bar melewati garis.
+    function R.holdBar(d, gy)
+        local par = d.Parent
+        if not par then return nil end
+        for _, hb in ipairs(par:GetChildren()) do
+            local isBar = hb.Name == "HoldBar" and hb:IsA("GuiObject")
+            if isBar and hb.Visible then
+                local hp, hs = hb.AbsolutePosition, hb.AbsoluteSize
+                local gp, gs = d.AbsolutePosition, d.AbsoluteSize
+                local hx = hp.X + hs.X / 2
+                local dx = math.abs(hx - (gp.X + gs.X / 2))
+                --// jarak vertikal antara kotak bar dan kotak Gem (0 = bersentuhan/tumpang tindih)
+                local gap = math.max(0, hp.Y - (gp.Y + gs.Y), gp.Y - (hp.Y + hs.Y))
+                if dx < 14 and hs.Y > 4 and gap < 12 then
+                    return hb
+                end
+            end
+        end
+        return nil
+    end
+
+    function R.isHolding(lane)
+        local now = os.clock()
+        for i = 1, #R.holds do
+            local h = R.holds[i]
+            if h.lane == lane and h.bar and h.t > now then return true end
+        end
+        return false
+    end
+
+    function R.step(dt)
+        local S = X.RHS
+        local now = os.clock()
+        if now - (R.lastScan or 0) > 0.15 then R.lastScan = now pcall(R.resolve) end
+        for k = #R.holds, 1, -1 do
+            local h = R.holds[k]
+            local done = now >= h.t
+            if not done and h.bar then
+                if not h.bar.Parent or not h.bar.Visible then done = true
+                elseif h.bar.AbsolutePosition.Y >= (h.target or R.target[h.lane] or 0) - 4 then done = true end
+            end
+            if done then R.up(h.lane) table.remove(R.holds, k) end
+        end
+        if not S.On then R.info = "OFF" return end
+        if S.OnlyPlaying and not R.playing() then R.info = "menunggu lagu" return end
+        local tr = R.track
+        if not tr or #R.lanes == 0 then R.info = "lane tidak ditemukan" return end
+
+        local targets = {}
+        for i, l in ipairs(R.lanes) do
+            local rp, rs = l.rail.AbsolutePosition, l.rail.AbsoluteSize
+            local base = rp.Y + rs.Y
+            local hc = R.rec[i]
+            if hc and hc.Parent then
+                local cy
+                local ring = hc:FindFirstChild("Gem")
+                if ring and ring:IsA("GuiObject") then
+                    local rg = ring.AbsoluteSize
+                    if rg.Y >= 20 and rg.Y <= 220 then cy = ring.AbsolutePosition.Y + rg.Y / 2 end
+                end
+                if not cy then
+                    local hz = hc.AbsoluteSize
+                    if hz.Y >= 20 and hz.Y <= 220 then cy = hc.AbsolutePosition.Y + hz.Y / 2 end
+                end
+                if cy and cy >= rp.Y + rs.Y * 0.5 and cy <= rp.Y + rs.Y * 2.2 then base = cy end
+            end
+            targets[i] = base
+        end
+        R.target = targets
+        local bias = S.Bias or 0
+        local lead = math.max(0, S.Lead or 0)
+        local maxLate = math.max(30, S.MaxLate or 96)
+        local n, samples, sumv = 0, 0, 0
+        for d, lane in pairs(R.cands) do
+            if not d.Parent or not d:IsDescendantOf(tr) then
+                R.cands[d] = nil
+                R.st[d] = nil
+            elseif lane and targets[lane] then
+                local ps, sz = d.AbsolutePosition, d.AbsoluteSize
+                if d.Visible and sz.X >= 6 and sz.Y >= 6 and sz.X < 140 then
+                    n = n + 1
+                    local gy = ps.Y + sz.Y / 2
+                    local st = R.st[d]
+                    if not st then
+                        local off, miss, grade = R.pick()
+                        --// armed=true sejak pertama terlihat: note yang muncul sudah dekat/melewati garis tetap dipencet
+                        st = {firstY = gy, lastY = gy, t = now, armed = true, done = false, offMs = off, miss = miss, grade = grade}
+                        R.st[d] = st
+                    else
+                        local el = now - (st.t or now)
+                        if el > 0.0004 and el < 0.25 then
+                            local v = (gy - st.lastY) / el
+                            --// abaikan lompatan posisi (note di-recycle / UI geser) supaya kecepatan tidak meledak
+                            if math.abs(v) > 40 and math.abs(v) < 4000 then
+                                st.vy = st.vy and (st.vy * 0.7 + v * 0.3) or v
+                                sumv = sumv + math.abs(st.vy) samples = samples + 1
+                            end
+                        end
+                        if st.done and gy < st.lastY - 30 then
+                            local off, miss, grade = R.pick()
+                            st.done, st.armed, st.firstY = false, true, gy
+                            st.offMs, st.miss, st.grade = off, miss, grade
+                            st.vy = nil
+                        end
+                        st.lastY, st.t = gy, now
+                    end
+                    local v = math.abs(st.vy or 0)
+                    if v > 40 then R.speed = R.speed > 0 and (R.speed * 0.92 + v * 0.08) or v end
+                    local px = (st.offMs or 0) * (v > 40 and v or 650) / 1000
+                    local line = targets[lane] + bias + px
+                    --// lookahead 12ms: biar tekanan jatuh sedekat mungkin ke garis, bukan setelah lewat 1 frame
+                    local look = math.max(4, v * 0.012)
+                    if not st.done then
+                        if st.firstY and st.firstY > line + maxLate then
+                            st.done = true --// note yang sudah jauh lewat garis dianggap selesai (jangan spam)
+                        elseif gy >= line - lead - look then
+                            st.done = true
+                            if st.miss then
+                                R.miss = R.miss + 1
+                            else
+                                --// note beruntun di lane sama: kalau yang ditahan cuma tap, lepas dulu biar bisa dipencet lagi
+                                if R.held[lane] and not R.isHolding(lane) then R.up(lane) end
+                                if R.down(lane) then
+                                    R.press = R.press + 1
+                                    local bar = S.Hold and R.holdBar(d, gy) or nil
+                                    R.holds[#R.holds + 1] = {lane = lane, bar = bar, t = now + (bar and 6 or 0.035), target = line}
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        if samples > 0 then
+            local avg = sumv / samples
+            if avg > 40 then R.speed = R.speed > 0 and (R.speed * 0.85 + avg * 0.15) or avg end
+        end
+        R.tracked = n
+        R.modeName = R.inputMode()
+        R.info = string.format("%d lane | %d note | %s | %s | %.0fpx/s", #R.lanes, n, R.modeName,
+            table.concat(R.keyNames or {}, " "), R.speed or 0)
+    end
+
+    function R.dump()
+        local L = {"DRAXX rhythm dump " .. os.date("%c"), "PlaceId=" .. tostring(game.PlaceId)
+            .. " Touch=" .. tostring(UIS.TouchEnabled) .. " Keyboard=" .. tostring(UIS.KeyboardEnabled)
+            .. " Input=" .. tostring(LP:GetAttribute("SharedInputMode"))}
+        L[#L + 1] = "RhythmKeybinds=" .. tostring(LP:GetAttribute("RhythmKeybinds"))
+        L[#L + 1] = "laneCount=" .. tostring(R.laneCount) .. " keys=" .. table.concat(R.keyNames or {}, ",")
+        for i, l in ipairs(R.lanes) do
+            L[#L + 1] = string.format("lane %d railY=%.1f railH=%.1f target=%.1f recY=%s", i, l.rail.AbsolutePosition.Y,
+                l.rail.AbsoluteSize.Y, R.target[i] or -1, R.rec[i] and tostring(R.rec[i].AbsolutePosition.Y) or "-")
+        end
+        local m = 0
+        for d, lane in pairs(R.cands) do
+            if d.Parent then
+                m = m + 1
+                if m <= 180 then
+                    local st = R.st[d]
+                    L[#L + 1] = string.format("Gem lane=%s y=%.1f x=%.1f spd=%.0f done=%s", tostring(lane),
+                        d.AbsolutePosition.Y + d.AbsoluteSize.Y / 2, d.AbsolutePosition.X,
+                        (st and st.vy) or 0, tostring(st and st.done))
+                end
+            end
+        end
+        L[#L + 1] = "notes=" .. m .. " press=" .. R.press .. " miss=" .. R.miss .. " event=" .. R.fired
+        local ok = pcall(function() writefile("DRAXX_rhythm_dump.txt", table.concat(L, "\n")) end)
+        return ok, m
+    end
+end
+
+PROFILES.rhythm = {name = "Rhythm System", match = {"rhythm system"}, ids = {10583899353}, build = function()
+    X.STRICT = false
+    --// mode rhythm: ESP / radar / map / aim / autopilot tidak dipakai sama sekali
+    G.Enabled = false S.Player.Enabled = false S.NPC.Enabled = false S.Car.Enabled = false
+    M.Radar = false M.ThreatHUD = false M.AutoScan = false
+    if X.AIM then X.AIM.On = false end
+    if X.AP then X.AP.On = false end
+    local token = modToken
+    local R, RS = X.RH, X.RHS
+
+    --// buang semua tab bawaan LAPD/ESP/map. Yang tersisa hanya HOME, AUTOPLAY, HACK.
+    for n, t in pairs(Win.tabs) do
+        pcall(function() if t.btn then t.btn:Destroy() end if t.page then t.page:Destroy() end end)
+        Win.tabs[n] = nil
+    end
+    Win.current = nil
+
+    ---------------------------------------------------------------- HOME
+    local h = Win.AddTab("HOME", "home", 0, "game")
+    h:Cat("Rhythm")
+    h:Section("Server Rhythm System")
+    local hName, hId = h:Info("Game"), h:Info("Place ID")
+    local hInstr, hLane = h:Info("Instrumen"), h:Info("Lane")
+    local hKeys, hRec = h:Info("Keybind"), h:Info("Receptor")
+    local hState, hFp = h:Info("Autoplay"), h:Info("FULL PERFECT")
+    h:Note("Info dibaca dari database game: PlayerGui.NoteLaneUI, ReplicatedStorage.Modules.ChartData, atribut Player.RhythmKeybinds.", 30)
+    h:Section("Fitur game (dari dump)")
+    h:Note("6 instrumen: Guitar Rhythm, Guitar Lead, Bass, Drum, Keyboard, Piano.\n"
+        .. "Mode lane: 2 / 3 / 4 / 5. Lane 5 hanya untuk instrumen 5-lane; Bass & 4-key memakai Lane 1-4.\n"
+        .. "Receptor 5-lane: GREEN, RED, YELLOW, BLUE, ORANGE. Mode 3-key: LEFT, MID, RIGHT.\n"
+        .. "Chart type: Natural & Spread. Tier: EASY, MEDIUM, HARD, INSANE.\n"
+        .. "Note: tap + hold (HoldBar). Ada Star Power, Vibrato, break section, Rock Meter, Streak, Score, Results.", 168)
+    h:Section("Database lagu")
+    local hSongs, hTier = h:Info("ChartData"), h:Info("Tier")
+    hTier.Text = "EASY/MEDIUM/HARD/INSANE"
+    h:Note("ReplicatedStorage.Modules.ChartData berisi modul chart per lagu. ChartAvailability dan ChartWeights juga tersedia di ReplicatedStorage.", 34)
+    h:Cat("Live")
+    h:Section("Status langsung")
+    local hPress, hNote, hSpeed = h:Info("Hit / Miss"), h:Info("Note terbaca"), h:Info("Kecepatan note")
+    h:Button("COPY INFO SERVER", function()
+        copy(table.concat({"DRAXX Rhythm System", "Game: " .. tostring(X.GI and X.GI.Name or game.Name),
+            "PlaceId: " .. tostring(game.PlaceId), "Instrumen: " .. tostring(hInstr.Text), "Lane: " .. tostring(hLane.Text),
+            "Keybind: " .. tostring(hKeys.Text), "Receptor: " .. tostring(hRec.Text), "ChartData: " .. tostring(hSongs.Text),
+            "Autoplay: " .. tostring(hState.Text), "Hit/Miss: " .. tostring(hPress.Text)}, "\n"))
+    end)
+    h:Section("Aksi")
+    h:Button("UNLOAD DRAXX", function() if unload then unload() end end, "primary")
+    h:Note("Autoplay hanya mengirim input tombol (keyboard/touch). Tidak memalsukan remote NoteJudgment / ReportRhythmJudgment.", 34)
+    task.spawn(function()
+        while token == modToken do
+            pcall(function()
+                hName.Text = tostring(X.GI and X.GI.Name or game.Name)
+                hId.Text = tostring(game.PlaceId)
+                local tr = R.track
+                local il = tr and tr:FindFirstChild("InstrumentNameLabel")
+                local attrInstr = LP:GetAttribute("MostlyInstrument")
+                local instr = (il and il.Text ~= "" and il.Text) or attrInstr or "-"
+                hInstr.Text = tostring(instr)
+                hLane.Text = tostring(R.laneCount) .. " lane"
+                hKeys.Text = table.concat(R.keyNames or {}, " ")
+                local recs = {}
+                for i = 1, math.min(R.laneCount, 5) do
+                    local hc = R.rec[i]
+                    local nl = hc and hc:FindFirstChild("LaneNameLabel")
+                    if nl and nl.Text ~= "" then recs[#recs + 1] = nl.Text end
+                end
+                hRec.Text = #recs > 0 and table.concat(recs, " ") or "-"
+                local mods = X.RS:FindFirstChild("Modules")
+                local cd = mods and mods:FindFirstChild("ChartData")
+                hSongs.Text = cd and (#cd:GetChildren() .. " lagu") or "-"
+                hState.Text = RS.On and (R.info or "ON") or "OFF"
+                hPress.Text = tostring(R.press) .. " / " .. tostring(R.miss)
+                hNote.Text = tostring(R.tracked)
+                hSpeed.Text = string.format("%.0f px/s", R.speed or 0)
+                local fpv = LP:GetAttribute("FPHits_" .. tostring(attrInstr or instr))
+                if fpv == nil then
+                    local parts, total = {}, 0
+                    for an, av in pairs(LP:GetAttributes()) do
+                        if an:find("^FPHits_") and type(av) == "number" then
+                            total = total + av
+                            parts[#parts + 1] = an:gsub("^FPHits_", "") .. " " .. av
+                        end
+                    end
+                    fpv = #parts > 0 and table.concat(parts, ", ") or total
+                end
+                hFp.Text = tostring(fpv or 0)
+            end)
+            task.wait(0.5)
+        end
+    end)
+
+    ---------------------------------------------------------------- AUTOPLAY
+    local tp = Win.AddTab("AUTOPLAY", "loc", 1, "game")
+    tp:Cat("Kontrol")
+    tp:Section("Kontrol")
+    tp:Toggle("AUTOPLAY", RS, "On", function(on) notify(on and "Autoplay ON" or "Autoplay OFF") end)
+    tp:Segment("Akurasi", RS, "Acc", {"FULL PERFECT", "FULL GREAT", "FULL GOOD", "FULL OK", "MIX"},
+        function(v) notify("Akurasi: " .. v) end)
+    tp:Section("Mode MIX (campuran)")
+    tp:Slider("Perfect %", RS, "WP", 0, 100, 1)
+    tp:Slider("Great %", RS, "WG", 0, 100, 1)
+    tp:Slider("Good %", RS, "WD", 0, 100, 1)
+    tp:Slider("Miss % (sengaja luput)", RS, "Miss", 0, 20, 1)
+    tp:Note("Sisa persen setelah Perfect+Great+Good = OK. Miss hanya aktif di mode MIX. FULL * = semua note ke grade itu, tanpa miss.", 44)
+    tp:Section("Timing & input")
+    tp:Slider("Geser garis (px, + = telat)", RS, "Bias", -60, 60, 1)
+    tp:Slider("Lead (px, tekan sedikit awal)", RS, "Lead", 0, 20, 1)
+    tp:Slider("Toleransi telat (px)", RS, "MaxLate", 40, 200, 5)
+    tp:Toggle("Hold note", RS, "Hold")
+    tp:Segment("Cara input", RS, "Input", {"AUTO", "KEY", "BUTTON"}, function(v) notify("Input: " .. v) end)
+    tp:Toggle("Hanya saat lagu berjalan", RS, "OnlyPlaying")
+    local stLbl = tp:Info("Status")
+    local prLbl = tp:Info("Hit / Miss / Event")
+    tp:Section("Diagnostik")
+    tp:Button("DUMP STRUKTUR NOTE (saat lagu jalan)", function()
+        task.spawn(function()
+            local ok, n = R.dump()
+            notify(ok and ("Dump: DRAXX_rhythm_dump.txt (" .. tostring(n) .. " note)") or "Gagal menulis dump")
+        end)
+    end)
+    tp:Button("RESET HIT / MISS", function() R.press, R.miss, R.fired = 0, 0, 0 notify("Hitungan direset") end)
+    tp:Note("Note dibaca dari Frame Gem di Lane<N>Rail (bukan Gem receptor). Garis judge = cincin receptor (Gem 89x89) kalau terpasang, kalau belum = bawah rail. Hold dihitung dari HoldBar. Kalau terasa terlalu awal/telat, geser 'Geser garis'.\n"
+        .. "Input KEY butuh VirtualInputManager (SendKeyEvent) atau keypress/keyrelease dari executor; kalau tidak ada, otomatis coba tombol receptor (BUTTON).", 92)
+    table.insert(modConns, RunService.Heartbeat:Connect(function(dt) pcall(R.step, dt) end))
+    task.spawn(function()
+        while token == modToken do
+            pcall(R.resolve)
+            if X.RHYTHM_LOCK then
+                if G.Enabled then G.Enabled = false end
+                if S.Player.Enabled then S.Player.Enabled = false end
+                if S.NPC.Enabled then S.NPC.Enabled = false end
+                if S.Car.Enabled then S.Car.Enabled = false end
+                if M.Radar then M.Radar = false end
+                if M.ThreatHUD then M.ThreatHUD = false end
+            end
+            stLbl.Text = RS.On and R.info or "OFF"
+            prLbl.Text = R.press .. " / " .. R.miss .. " / " .. R.fired
+            task.wait(0.35)
+        end
+    end)
+
+    ---------------------------------------------------------------- HACK
+    local tk = Win.AddTab("HACK", "visual", 2, "game")
+    tk:Cat("Gerak")
+    tk:Section("Kecepatan")
+    tk:Toggle("Speed Hack", M, "Speed")
+    tk:Segment("Metode", M, "SpeedMode", {"CFrame", "Velocity", "WalkSpeed"})
+    tk:Slider("Kecepatan", M, "SpeedValue", 16, 250, 1)
+    tk:Toggle("Jump Power", M, "JumpOn", function(on)
+        if not on then
+            local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            if hum then hum.JumpPower = 50 end
+        end
+    end)
+    tk:Slider("Jump Value", M, "JumpValue", 50, 300, 1)
+    tk:Toggle("Gravitasi kustom", M, "GravityOn", function(on) if not on then Workspace.Gravity = X.origGravity end end)
+    tk:Slider("Gravitasi", M, "GravityValue", 0, 196, 1)
+    tk:Toggle("Infinite Jump", M, "InfJump")
+    tk:Toggle("Noclip", M, "Noclip")
+    tk:Toggle("Click TP (Ctrl + klik)", M, "ClickTP")
+    tk:Cat("Terbang")
+    tk:Section("Fly")
+    tk:Toggle("Enable Fly", M, "Fly", function(on) notify(on and "Fly ON (tombol UP/DN muncul)" or "Fly OFF") end)
+    tk:Slider("Fly Speed", M, "FlySpeed", 20, 250, 1)
+    tk:Note("Joystick = arah terbang. Tombol UP/DN di kanan layar = naik/turun. PC: E/Space naik, Q/Shift turun.", 40)
+    tk:Cat("Tampilan")
+    tk:Section("Tampilan")
+    tk:Toggle("Watermark + FPS", M, "Watermark")
+    tk:Toggle("Crosshair", M, "Crosshair")
+    tk:Toggle("FOV kustom", M, "FOV", function(on) if not on then Camera.FieldOfView = 70 end end)
+    tk:Slider("FOV Value", M, "FOVValue", 40, 120, 1)
+    tk:Toggle("Fullbright", M, "Fullbright", function(on) if not on then X.restoreLighting() end end)
+    tk:Toggle("No Fog", M, "NoFog", function(on) if not on then X.restoreLighting() end end)
+    tk:Toggle("Anti AFK", M, "AntiAFK")
+end}
 PROFILES.universal = {name = "Universal", match = {}, ids = {}, build = function()
     X.STRICT = false
     if not X.cfgLoaded then G.Enabled = true S.Player.Enabled = true S.NPC.Enabled = false S.Car.Enabled = false end
@@ -9132,11 +10371,13 @@ end)
 
 --// ---- deteksi game ----
 local function detectProfile(forceAuto)
-    if not forceAuto and M.ProfilePick == "Patrol Sim" then return PROFILES.patrol elseif not forceAuto and M.ProfilePick == "Miami Beach" then return PROFILES.miami elseif not forceAuto and M.ProfilePick == "Lifeguard" then return PROFILES.lifeguard elseif not forceAuto and M.ProfilePick == "Universal" then return PROFILES.universal end
+    --// PlaceId Rhythm System selalu pakai profil rhythm, walau setelan lama menyimpan profil lain
+    if game.PlaceId == 10583899353 or game.GameId == 10583899353 then return PROFILES.rhythm end
+    if not forceAuto and M.ProfilePick == "Patrol Sim" then return PROFILES.patrol elseif not forceAuto and M.ProfilePick == "Miami Beach" then return PROFILES.miami elseif not forceAuto and M.ProfilePick == "Lifeguard" then return PROFILES.lifeguard elseif not forceAuto and M.ProfilePick == "Rhythm" then return PROFILES.rhythm elseif not forceAuto and M.ProfilePick == "Universal" then return PROFILES.universal end
     local t0 = os.clock()
     while not GI.Ready and os.clock() - t0 < 4 do task.wait(0.1) end
     local name = (GI.Name .. " " .. game.Name):lower()
-    for _, key in ipairs({"patrol", "lifeguard"}) do
+    for _, key in ipairs({"patrol", "lifeguard", "rhythm"}) do
         local p = PROFILES[key]
         if table.find(p.ids, game.PlaceId) or table.find(p.ids, game.GameId) then return p end
         for _, m in ipairs(p.match) do if name:find(m, 1, true) then return p end end
@@ -9149,6 +10390,7 @@ loadProfile = function(p)
     modConns = {}
     modToken = modToken + 1
     Win.RemoveGroup("game")
+    X.RHYTHM_LOCK = (p == PROFILES.rhythm)
     currentProfile = p
     X.profileName = p.name
     subLabel.Text = p.name
@@ -9457,11 +10699,57 @@ function X.ASSET.resolveIcon(obj)
     return found
 end
 
+--// Foto katalog mobil asli game: PlayerGui.MotorPool.Panel.Grid.<Mobil>.Shot.Box.Photo (dump DB, 15 kendaraan).
+X.MPHOTO = {
+    Bearcat2 = "rbxassetid://114947022480576", BombSquad = "rbxassetid://121418257341170", Caprice = "rbxassetid://77131747313168",
+    Charger_PPV = "rbxassetid://136267773653574", Expedition = "rbxassetid://101307016731939", Explorer16 = "rbxassetid://126446186442679",
+    ExplorerSWAT = "rbxassetid://99161870102725", FPIS = "rbxassetid://118937943738347", PoliceEbike = "rbxassetid://116209142405191",
+    PoliceHarley = "rbxassetid://77322227304302", SuperDuty = "rbxassetid://97229697422704", Tahoe15 = "rbxassetid://136155245988168",
+    TahoeSWAT = "rbxassetid://84839572370622", Tahoe_PPV = "rbxassetid://87473100985203", Transit = "rbxassetid://93691366737980",
+}
+X.MPHOTO_ALIAS = {
+    explorerpiu2016 = "Explorer16", interceptorsedan = "FPIS", caprice = "Caprice", capriceppv = "Caprice", tahoeppv2015 = "Tahoe15",
+    chargerppv = "Charger_PPV", transitvan = "Transit", swatexplorer = "ExplorerSWAT", swattahoe = "TahoeSWAT", tahoeppv = "Tahoe_PPV",
+    bombsquadtruck = "BombSquad", bomb = "BombSquad", bearcat = "Bearcat2", policemotorcycle = "PoliceHarley", policeebike = "PoliceEbike",
+}
+function X.carCatalogPhoto(name)
+    if type(name) ~= "string" or name == "" then return nil end
+    local key = X.MPHOTO[name] and name
+    if not key then
+        local n = name:lower():gsub("[^%w]", "")
+        key = X.MPHOTO_ALIAS[n]
+        if not key then
+            for k in pairs(X.MPHOTO) do if k:lower():gsub("[^%w]", "") == n then key = k break end end
+        end
+    end
+    if not key then return nil end
+    -- baca langsung dari katalog yang sedang dimuat game kalau ada (selalu cocok dengan versi game terbaru)
+    local live
+    pcall(function()
+        local pg = LP:FindFirstChild("PlayerGui")
+        local g = pg and pg:FindFirstChild("MotorPool")
+        g = g and g:FindFirstChild("Panel")
+        g = g and g:FindFirstChild("Grid")
+        local it = g and g:FindFirstChild(key)
+        local ph = it and it:FindFirstChild("Photo", true)
+        if ph and ph:IsA("ImageLabel") and ph.Image ~= "" then live = ph.Image end
+    end)
+    return live or X.MPHOTO[key]
+end
 function X.previewBox(parent, kind, key, w, h, x, y, fallback)
     local holder = make("Frame", {Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x or 0, y or 0),
         BackgroundColor3 = C.Item, BorderSizePixel = 0, ClipsDescendants = true}, parent)
     make("UICorner", {CornerRadius = UDim.new(0, 5)}, holder)
     make("UIAspectRatioConstraint", {AspectRatio = (h > 0) and (w / h) or 1}, holder)
+    if kind == "car" then
+        local pid = X.carCatalogPhoto(tostring(key or "")) or X.carCatalogPhoto(tostring(fallback or ""))
+        if pid then
+            holder.BackgroundColor3 = Color3.fromRGB(13, 16, 21)
+            make("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = pid, ScaleType = Enum.ScaleType.Fit,
+                ResampleMode = Enum.ResamplerMode.Default}, holder)
+            return holder
+        end
+    end
     local mdl = X.previewModel(kind, tostring(key or ""))
     local ph = make("TextLabel", {Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2), BackgroundTransparency = 1,
         Text = "...", Font = Enum.Font.GothamBold, TextSize = math.clamp(math.floor(h * 0.35), 7, 12),
@@ -9521,15 +10809,14 @@ end
 --// Daftar pemain: avatar in-game, unit + nomor unit + gambar mobil, pet + gambar, inventory + ikon.
 function X.posInfo(p)
     local ch = p.Character
-    local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-    if not hrp then return "POSISI belum terlihat (belum spawn / jauh)", nil end
-    local ps = hrp.Position
+    local ps, src, age, why = X.playerPos(p)
+    if not ps then return "POSISI TIDAK TERSEDIA: " .. tostring(why), nil end
     local me = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
     local d = me and math.floor((me.Position - ps).Magnitude) or nil
     local st = p:GetAttribute("MapStreet")
-    local hum = ch:FindFirstChildOfClass("Humanoid")
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
     local hp = hum and (math.floor(hum.Health) .. "/" .. math.floor(hum.MaxHealth) .. " HP") or nil
-    return "POS " .. math.floor(ps.X) .. ", " .. math.floor(ps.Y) .. ", " .. math.floor(ps.Z)
+    return (src == "LIVE" and "POS " or ("LAST KNOWN (" .. math.floor(age) .. "s) ")) .. math.floor(ps.X) .. ", " .. math.floor(ps.Y) .. ", " .. math.floor(ps.Z)
         .. (st and ("  |  " .. tostring(st)) or "") .. (d and ("  |  " .. d .. " m") or "") .. (hp and ("  |  " .. hp) or ""), ps
 end
 function X.buildPlayerList(T, ingame)
@@ -10043,7 +11330,7 @@ X.MAP = {
     showBuildings = true,
     showWater = true,
     showLandmarks = true,
-    filter = "ALL", -- ALL | SCENE | CALL | BACKUP | PURS | EVENT | LANDMARK
+    filter = "ALL", -- ALL | PLAYERS | POLICE | CIVIL | ACTIVE | RESOLVED | ME | BACKUP | PURS | EVENT | LANDMARK
     selectedUid = nil,
     selectedCall = nil,
     waypoint = nil, -- {pos = Vector3, label = string, uid = string}
@@ -10098,6 +11385,9 @@ function X.mapCleanup()
 end
 
 --// Read native Roblox Minimap image + calibrated bounds if available in PlayerGui.Minimap / MapPlusLive
+function X.isParolGame()
+    return game.GameId == 10768372261 or game.PlaceId == 99890824883215 or game.PlaceId == 10768372261
+end
 function X.mapDetectNative()
     local res = nil
     pcall(function()
@@ -10162,7 +11452,7 @@ function X.mapDetectNative()
                 end
             end
         end
-        if foundLive or mpl or game.PlaceId == 10768372261 then
+        if foundLive or mpl or X.isParolGame() then
             for k, t in pairs(X.MAP.PAROL_TILES) do
                 if not tilesMap[k] then tilesMap[k] = t end
             end
@@ -10236,6 +11526,45 @@ X.MAP.PAROL_TILES = {
     ["8_8"] = {x = 2048, z = 2048, s = 1024, img = "rbxassetid://132822769047518"},
     ["9_7"] = {x = 3072, z = 1024, s = 1024, img = "rbxassetid://129483003048543"},
 }
+
+--// ===== MAP BOOT: tile siap sebelum tab dibuka + preload gambar + retry otomatis (tidak bergantung GUI Minimap yang belum ada saat login) =====
+X.MAP.tileLoad = X.MAP.tileLoad or {done = 0, total = 0, fin = false, tried = 0}
+function X.mapPreloadTiles()
+    local MP = X.MAP
+    local tl = MP.tileLoad
+    if tl.busy or not MP.tiles or #MP.tiles == 0 then return end
+    local sig = #MP.tiles
+    if tl.sig == sig and tl.fin then return end
+    tl.busy, tl.sig, tl.done, tl.total, tl.fin = true, sig, 0, sig, false
+    task.spawn(function()
+        local CP = game:GetService("ContentProvider")
+        for _, t in ipairs(MP.tiles) do
+            if not running then break end
+            local okp = pcall(function() CP:PreloadAsync({t.img}) end) -- satu per satu: satu tile gagal tidak menahan yang lain
+            tl.done = tl.done + 1
+            if MP.ui and MP.ui.redrawGeo and tl.done % 6 == 0 then pcall(MP.ui.redrawGeo) end
+        end
+        tl.busy, tl.fin = nil, true
+        if MP.ui and MP.ui.redrawGeo then pcall(MP.ui.redrawGeo) end
+    end)
+end
+function X.mapBoot()
+    local MP = X.MAP
+    task.spawn(function()
+        for i = 1, 40 do -- sampai ~80 dtk: tunggu Minimap/PlayerGui siap, tile statis langsung dipakai
+            if not running then return end
+            MP.tileLoad.tried = i
+            pcall(X.mapDetectNative)
+            if MP.tiles and #MP.tiles > 0 then
+                pcall(X.mapPreloadTiles)
+                if i >= 3 then break end -- beri kesempatan tile live menggantikan yang statis
+            end
+            task.wait(2)
+        end
+        if MP.ui and MP.ui.redrawGeo then pcall(MP.ui.redrawGeo) end
+    end)
+end
+task.defer(function() task.wait(1.5) X.mapBoot() end)
 
 --// Permanent Map Database (Scan Once -> Save Permanently -> Auto-Load)
 function X.mapDbFile()
@@ -10565,7 +11894,7 @@ function X.mapScanWorld(force)
 end
 
 --// Collect all active Calls from DRAXX systems (ReplicatedStorage.Calls Scene_, MDT, Backup, Pursuit, IncidentState, Lifeguard)
-function X.mapCollectCalls()
+function X.mapCollectCallsRaw()
     local list = {}
     local seen = {}
     local function push(item)
@@ -10638,13 +11967,554 @@ function X.mapCollectCalls()
     return list
 end
 
+--// ===== SMART INCIDENT ENGINE =====
+--// Satu kejadian = satu marker. Hubungan data yang dipakai untuk menggabung (bukan sekadar berdekatan):
+--//   1) ID call yang sama (SCENE Scene_<id> + MDT "#id")  -> satu incident
+--//   2) pemain dengan atribut CallId == id incident        -> unit yang menangani (EN ROUTE / ON SCENE)
+--//   3) BACKUP: pemain NeedBackup yang CallId-nya == id incident
+--//   4) PURSUIT / EVENT: hanya digabung bila ada unit penangani incident itu di dekatnya (<=150 / <=100 stud)
+--//   5) ACTOR: NPC yang berstatus suspect/borgol/ditahan/kabur dalam radius 70 stud dari TKP (status dari data Duty game)
+--// Status RESOLVED/CANCELLED = call hilang dari game; RESOLVED bila pernah ada unit/penangkapan (turunan heuristik).
+X.IncHist = X.IncHist or {}
+X.IncClosed = X.IncClosed or {}
+X.DcCache = X.DcCache or {}
+X.IncActorCache = X.IncActorCache or {}
+X.INC_COL = {
+    ["ACTIVE"] = Color3.fromRGB(255, 70, 70), ["UNIT EN ROUTE"] = Color3.fromRGB(255, 160, 50),
+    ["UNITS ON SCENE"] = Color3.fromRGB(70, 140, 255), ["SUSPECT APPREHENDED"] = Color3.fromRGB(70, 220, 120),
+    ["AWAITING TRANSPORT"] = Color3.fromRGB(60, 210, 200), ["RESOLVED"] = Color3.fromRGB(130, 140, 150),
+    ["CANCELLED"] = Color3.fromRGB(110, 115, 125),
+}
+function X.mapIncColor(st) return X.INC_COL[st] or Color3.fromRGB(255, 70, 70) end
+function X.mapHex(c) return string.format("#%02x%02x%02x", math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255)) end
+
+if not X._dcHooked then
+    X._dcHooked = true
+    conn(Players.PlayerRemoving, function(p)
+        local pos, src = X.playerPos(p)
+        if pos then
+            local police = false
+            pcall(function() police = X.resolvePlayerIntel(p).isPolice end)
+            X.DcCache[p.UserId] = {name = p.Name, display = p.DisplayName, pos = pos, t = tick(), police = police}
+        end
+    end)
+end
+
+function X.mapPlayerVehicle(p)
+    local v
+    pcall(function()
+        local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+        local seat = hum and hum.SeatPart
+        if seat then
+            local m = seat:FindFirstAncestorOfClass("Model")
+            v = (m and m.Name) or seat.Name
+        end
+    end)
+    return v
+end
+
+--// pemain untuk peta: LIVE / LAST KNOWN POSITION / DISCONNECTED, tanpa mengarang koordinat
+function X.mapCollectPlayers()
+    local out, now = {}, tick()
+    local present = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        present[p.UserId] = true
+        if p ~= LP then
+            local pos, src, age = X.playerPos(p)
+            if pos then
+                local okI, intel = pcall(X.resolvePlayerIntel, p)
+                if not okI then intel = nil end
+                local isUnit = intel and intel.isPolice or false
+                local last = src ~= "LIVE"
+                local veh = X.mapPlayerVehicle(p) or (intel and intel.motorCar) or nil
+                local hp, act
+                pcall(function()
+                    local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+                    if hum then
+                        hp = math.floor(hum.Health) .. "/" .. math.floor(hum.MaxHealth)
+                        if hum.Health <= 0 then act = "DOWN / DEAD"
+                        elseif hum.SeatPart then act = "IN VEHICLE"
+                        elseif hum.MoveDirection.Magnitude > 0.1 then act = "MOVING"
+                        else act = "STANDING" end
+                    end
+                end)
+                out[#out + 1] = {
+                    uid = "PLR:" .. tostring(p.UserId), tag = "PLAYER", isPlayer = true, plr = p, userId = p.UserId,
+                    name = p.Name, display = p.DisplayName,
+                    category = last and "LAST" or (isUnit and "UNIT" or "PLAYER"),
+                    title = p.DisplayName .. " (@" .. p.Name .. ")",
+                    location = (intel and intel.street) or X.nearLandmark(pos) or "DATA NOT AVAILABLE",
+                    status = last and "LAST KNOWN POSITION" or "LIVE", pos = pos, exact = false,
+                    srcLive = not last, age = age or 0, intel = intel, isUnit = isUnit, vehicle = veh, hp = hp, act = act,
+                    cid = p:GetAttribute("CallId"),
+                }
+            end
+        end
+    end
+    for uid, d in pairs(X.DcCache) do
+        if present[uid] or now - d.t > 90 then
+            X.DcCache[uid] = nil
+        else
+            out[#out + 1] = {
+                uid = "PLR:" .. tostring(uid), tag = "PLAYER", isPlayer = true, dc = true, userId = uid, name = d.name, display = d.display,
+                category = "DC", title = d.display .. " (@" .. d.name .. ")", location = X.nearLandmark(d.pos) or "DATA NOT AVAILABLE",
+                status = "DISCONNECTED", pos = d.pos, exact = false, srcLive = false, age = now - d.t, isUnit = d.police,
+            }
+        end
+    end
+    return out
+end
+
+--// ===== NPC STATUS MANAGER: state machine + tracking persisten (sumber: Duty.State game, atribut NPC, Ents; tanpa remote/API karangan) =====
+X.NPCS = X.NPCS or {rec = {}, byUid = {}, lost = {}, fin = {}, counts = {}, seq = 0, cur = 0}
+X.NPC_KEYS = {"ACTIVE", "CUFFED", "PENDING", "TRANSPORTING", "TRANSPORTED", "UNKNOWN"}
+X.NPC_LBL = {ACTIVE = "ACTIVE", CUFFED = "CUFFED", PENDING = "TRANSPORT PENDING", TRANSPORTING = "TRANSPORTING", TRANSPORTED = "TRANSPORTED", UNKNOWN = "UNKNOWN"}
+X.NPC_COL = {ACTIVE = Color3.fromRGB(150, 170, 205), CUFFED = Color3.fromRGB(255, 140, 40), PENDING = Color3.fromRGB(255, 215, 60),
+    TRANSPORTING = Color3.fromRGB(60, 200, 255), TRANSPORTED = Color3.fromRGB(80, 210, 120), UNKNOWN = Color3.fromRGB(120, 125, 135)}
+X.NPC_ICON = {ACTIVE = "N", CUFFED = "C", PENDING = "P", TRANSPORTING = ">", TRANSPORTED = "OK", UNKNOWN = "?"}
+
+function X.npcSet(rec, st, src, now)
+    if rec.status ~= st then
+        rec.prev = rec.status
+        rec.status = st
+        rec.since = now
+        rec.hist = rec.hist or {}
+        rec.hist[#rec.hist + 1] = {st, now}
+        if rec.byMe and X.npcNotify ~= false and (st == "PENDING" or st == "TRANSPORTING" or st == "TRANSPORTED") then
+            pcall(notify, "NPC " .. tostring(rec.name) .. ": " .. X.NPC_LBL[st])
+        end
+        if #rec.hist > 8 then table.remove(rec.hist, 1) end
+    end
+    rec.src = src
+end
+
+function X.isTransportVan(cm)
+    if not cm then return false end
+    if cm:GetAttribute("Service") == "transport" then return true end
+    local nl = cm.Name:lower()
+    local dn = tostring(cm:GetAttribute("DisplayName") or cm:GetAttribute("CivModel") or ""):lower()
+    return nl:find("transport van", 1, true) ~= nil or dn:find("prisoner transport", 1, true) ~= nil
+end
+function X.npcUpdateOne(m, e, now)
+    local N = X.NPCS
+    local ok0, pv = pcall(function() return m:GetPivot().Position end)
+    if not ok0 or not pv then return end
+    local rec = N.rec[m]
+    if not rec then
+        -- reconnect: rekaman yang baru hilang (<8 dtk) dengan nama sama & posisi dekat = NPC yang sama (referensi berganti)
+        for i, l in ipairs(N.lost) do
+            if l.rec.nm == m.Name and l.rec.pos and (l.rec.pos - pv).Magnitude < 25 and now - l.t < 8 then
+                rec = l.rec
+                table.remove(N.lost, i)
+                rec.m = m
+                break
+            end
+        end
+        if not rec then
+            N.seq = N.seq + 1
+            rec = {m = m, nm = m.Name, uid = "NPC:" .. N.seq, status = "ACTIVE", since = now, first = now, src = "default"}
+            local okn, nm = pcall(X.npcId, m, e, nil)
+            rec.name = (okn and nm) or m.Name
+            rec.item = {uid = rec.uid, isNpc = true, tag = "NPC", rec = rec}
+        end
+        rec.m = m
+        N.rec[m] = rec
+        N.byUid[rec.uid] = rec
+    end
+    local okc, mdc = pcall(X.classifyNPC, m, e, e.hum, pv, now)
+    if not okc or type(mdc) ~= "table" then
+        X.npcSet(rec, "UNKNOWN", "klasifikasi gagal", now)
+        rec.pos = pv
+        return
+    end
+    if mdc.isOfficer or mdc.isAnimal then -- bukan target NPC sipil
+        N.rec[m] = nil N.byUid[rec.uid] = nil
+        return
+    end
+    rec.pos = pv
+    rec.act, rec.street, rec.suspect = mdc.act, mdc.street, (mdc.isSuspect or mdc.isFleeing or e.armed) and true or false
+    rec.armed, rec.fleeing = e.armed and true or false, mdc.isFleeing
+    local duty = e.dutyInfo
+    rec.seed = X.seedOf and X.seedOf(m) or nil
+    rec.by = duty and duty.by or nil
+    rec.escort = duty and tonumber(duty.escort) or 0
+    local held = mdc.isCuffed or mdc.isInCustody
+    local was = rec.status
+    local wasHeld = (was == "CUFFED" or was == "PENDING" or was == "TRANSPORTING")
+    -- mobil tempat NPC duduk (SeatPart nyata, cadangan: posisi di dalam mobil)
+    local carM
+    if held or wasHeld then
+        pcall(function()
+            local sp = e.hum and e.hum.SeatPart
+            carM = sp and sp:FindFirstAncestorOfClass("Model")
+        end)
+        if not carM then local okc2, cm = pcall(X.carAtPos, pv) carM = okc2 and cm or nil end
+    end
+    rec.carName = carM and carM.Name or nil
+    local inVan = carM and X.isTransportVan(carM) or false
+    -- petugas yang memborgol (By = UserId), jam borgol nyata (At = jam server), jenis (ped/driver), ucapan terakhir
+    if duty then
+        if duty.by ~= rec.byId then
+            rec.byId = duty.by
+            local uidn = tonumber(duty.by)
+            local pl = (uidn and uidn > 0) and Players:GetPlayerByUserId(uidn) or nil
+            rec.byName = pl and (pl.DisplayName ~= "" and pl.DisplayName or pl.Name) or nil
+            rec.byMe = pl == LP
+        end
+        if tostring(duty.state or ""):lower() == "cuffed" and tonumber(duty.at) then rec.cuffAt = tonumber(duty.at) end
+        rec.kind, rec.say = duty.kind, duty.say
+    end
+    local st, src
+    if inVan and (held or wasHeld) then
+        st, src = "TRANSPORTING", "duduk di " .. tostring(carM.Name)
+    elseif mdc.isTransportPending then
+        st, src = "PENDING", mdc.transportSrc or "state game"
+        if mdc.transportSrc == "state/atribut game" then rec.pendGame = true end
+    elseif was == "PENDING" and held and rec.pendGame then
+        st, src = "PENDING", "state/atribut game (dipertahankan)"
+    elseif held then
+        st, src = "CUFFED", mdc.isCuffed and "Duty.State/atribut borgol" or "Duty.Escort/By (ditahan)"
+        rec.pendGame = nil
+    else
+        st, src = "ACTIVE", mdc.isDetained and "menyerah (belum diborgol)" or "tidak ada tanda borgol/transport"
+        rec.pendGame = nil
+    end
+    X.npcSet(rec, st, src, now)
+    -- item Map (tabel dipakai ulang agar pilihan/marker tidak berganti identitas)
+    local it = rec.item
+    it.name, it.title, it.pos, it.npcStatus, it.status = rec.name, rec.name, pv, rec.status, X.NPC_LBL[rec.status]
+    it.since, it.src, it.suspect, it.act, it.street, it.prev = rec.since, rec.src, rec.suspect, rec.act, rec.street, rec.prev
+    it.npcSeed = rec.seed
+    it.byName, it.byMe, it.cuffAt, it.kind, it.say, it.carName = rec.byName, rec.byMe, rec.cuffAt, rec.kind, rec.say, rec.carName
+    if now - (rec.locT or 0) > 3 then
+        rec.locT = now
+        local okl, lm = pcall(X.nearLandmark, pv, 300)
+        rec.loc = okl and lm or nil
+    end
+    it.location = rec.loc or "Area terbuka"
+end
+
+function X.npcTick(now)
+    local N = X.NPCS
+    -- 1) prioritas: yang sudah bukan ACTIVE (perubahan status cepat terlihat)
+    local pri = 0
+    for m, rec in pairs(N.rec) do
+        if rec.status ~= "ACTIVE" and m.Parent and Ents[m] and pri < 25 then
+            pri = pri + 1
+            X.npcUpdateOne(m, Ents[m], now)
+        end
+    end
+    -- 2) round robin semua NPC (budget 30 per tick, anti FPS drop)
+    if not N.list or N.cur >= #N.list then
+        N.list = {}
+        for m, e in pairs(Ents) do if e.kind == "NPC" then N.list[#N.list + 1] = m end end
+        N.cur = 0
+    end
+    local budget = 30
+    while budget > 0 and N.cur < #N.list do
+        N.cur = N.cur + 1
+        budget = budget - 1
+        local m = N.list[N.cur]
+        local e = Ents[m]
+        if e and e.kind == "NPC" and m.Parent then X.npcUpdateOne(m, e, now) end
+    end
+    -- 3) cleanup: model hilang -> reconnect window 8 dtk; PENDING/TRANSPORTING yang hilang = TRANSPORTED (inferensi), lainnya dibuang
+    for m, rec in pairs(N.rec) do
+        if not m.Parent then
+            N.rec[m] = nil
+            if rec.status == "PENDING" or rec.status == "TRANSPORTING" then
+                N.lost[#N.lost + 1] = {rec = rec, t = now}
+            else
+                N.byUid[rec.uid] = nil
+            end
+        end
+    end
+    for i = #N.lost, 1, -1 do
+        local l = N.lost[i]
+        if now - l.t >= 8 then
+            table.remove(N.lost, i)
+            local rec = l.rec
+            if N.rec[rec.m] == rec then -- sudah di-reconnect
+            else
+                X.npcSet(rec, "TRANSPORTED", "inferensi: NPC hilang saat " .. X.NPC_LBL[rec.status] .. " (game tidak menyediakan status selesai)", now)
+                rec.gone = now
+                rec.item.npcStatus, rec.item.status, rec.item.since, rec.item.src = rec.status, X.NPC_LBL.TRANSPORTED, now, rec.src
+                N.fin[rec.uid] = rec
+            end
+        end
+    end
+    local nf = 0
+    for uid, rec in pairs(N.fin) do
+        nf = nf + 1
+        if now - (rec.gone or now) > 600 then N.fin[uid] = nil N.byUid[uid] = nil end
+    end
+    if nf > 40 then -- batasi riwayat TRANSPORTED
+        local oldest, ou
+        for uid, rec in pairs(N.fin) do if not oldest or rec.gone < oldest then oldest, ou = rec.gone, uid end end
+        if ou then N.byUid[ou] = nil N.fin[ou] = nil end
+    end
+end
+
+--// daftar item Map (terurut jarak, maks 150) + hitungan dashboard
+function X.mapCollectNpcs()
+    local N = X.NPCS
+    local r = myRoot()
+    local mp = r and r.Position
+    local out, counts = {}, {TOTAL = 0}
+    for _, k in ipairs(X.NPC_KEYS) do counts[k] = 0 end
+    local function add(rec)
+        local it = rec.item
+        if not it.pos then return end
+        counts.TOTAL = counts.TOTAL + 1
+        counts[rec.status] = (counts[rec.status] or 0) + 1
+        it.dist = mp and (it.pos - mp).Magnitude or math.huge
+        out[#out + 1] = it
+    end
+    for _, rec in pairs(N.rec) do add(rec) end
+    for _, rec in pairs(N.fin) do add(rec) end
+    N.counts = counts
+    table.sort(out, function(a, b) return a.dist < b.dist end)
+    for i = #out, 151, -1 do out[i] = nil end
+    return out
+end
+function X.npcAllowXh(m)
+    local rec = X.NPCS.rec[m]
+    return (not rec) or rec.status == "ACTIVE" or rec.status == "UNKNOWN"
+end
+task.spawn(function()
+    while running do
+        local ok, err = pcall(X.npcTick, tick())
+        if not ok then
+            X.npcErr = (X.npcErr or 0) + 1
+            X.npcLastErr = tostring(err)
+            task.wait(math.min(5, 0.5 * X.npcErr)) -- backoff, tidak crash loop
+        else
+            X.npcErr = 0
+        end
+        task.wait(0.35)
+    end
+end)
+
+--// actor/suspect dari NPC dekat TKP (hanya yang statusnya memang ditandai game: suspect/borgol/ditahan/kabur)
+function X.mapIncActors(inc, now)
+    local cch = X.IncActorCache[inc.uid]
+    if cch and now - cch.t < 1.5 then return cch.list end
+    local list, n = {}, 0
+    if inc.pos then
+        for m, e in pairs(Ents) do
+            if e.kind == "NPC" and m.Parent then
+                local ok, pv = pcall(function() return m:GetPivot().Position end)
+                if ok and pv and (pv - inc.pos).Magnitude <= 70 and not X.animalInfo(m) then
+                    n = n + 1
+                    if n > 80 then break end
+                    local okc, mdc = pcall(X.classifyNPC, m, e, e.hum, pv, now)
+                    if okc and mdc and not mdc.isOfficer and (mdc.isSuspect or mdc.isCuffed or mdc.isDetained or mdc.isFleeing or mdc.isInCustody or mdc.isTransportPending) then
+                        local nm = m.Name
+                        pcall(function() nm = X.npcId(m, e, nil) or nm end)
+                        local st = mdc.isTransportPending and "TRANSPORT PENDING" or (mdc.isCuffed and "CUFFED")
+                            or ((mdc.isInCustody or mdc.isDetained) and "IN CUSTODY") or (mdc.isFleeing and "FLEEING") or "SUSPECT"
+                        list[#list + 1] = {name = nm, pos = pv, state = st, cuffed = mdc.isCuffed, detained = mdc.isDetained or mdc.isInCustody,
+                            fleeing = mdc.isFleeing, transport = mdc.isTransportPending, act = mdc.act, street = mdc.street, dist = (pv - inc.pos).Magnitude}
+                    end
+                end
+            end
+        end
+    end
+    X.IncActorCache[inc.uid] = {t = now, list = list}
+    return list
+end
+
+function X.mapIncPersist(rec)
+    local MP = X.MAP
+    if not MP.db then return end
+    MP.db.incHist = MP.db.incHist or {}
+    table.insert(MP.db.incHist, rec)
+    while #MP.db.incHist > 30 do table.remove(MP.db.incHist, 1) end
+    if tick() - (X._incSaveT or 0) > 10 then
+        X._incSaveT = tick()
+        task.spawn(function() pcall(X.mapDbSave) end)
+    end
+end
+
+function X.mapLoadIncHist()
+    local MP = X.MAP
+    if X._incHistLoaded or not (MP.db and MP.dbLoaded) then return end
+    X._incHistLoaded = true
+    local keep = {}
+    for _, r in ipairs(MP.db.incHist or {}) do
+        if type(r) == "table" and type(r.closedAt) == "number" and os.time() - r.closedAt < 1800 and type(r.x) == "number" and type(r.z) == "number" then
+            keep[#keep + 1] = r
+            X.IncClosed[#X.IncClosed + 1] = {uid = "INC:" .. tostring(r.id) .. "#h", lifecycle = r.lifecycle or "RESOLVED", unix = r.closedAt, persisted = true,
+                snap = {title = r.title, callId = r.id, location = r.location, pos = Vector3.new(r.x, r.y or 3, r.z), units = r.units or 0, apprehended = r.apprehended}}
+        end
+    end
+    MP.db.incHist = keep -- data lama (>30 menit) dibuang, status real-time tidak disimpan sebagai fakta permanen
+end
+
+function X.mapResolvedItems()
+    pcall(X.mapLoadIncHist)
+    local out, nowU = {}, os.time()
+    for _, r in ipairs(X.IncClosed) do
+        local age = r.unix and (nowU - r.unix) or (tick() - (r.closedAt or tick()))
+        if age < 1800 and r.snap and r.snap.pos then
+            out[#out + 1] = {
+                uid = r.uid, tag = "INCIDENT", category = "INCIDENT", isIncident = true, resolved = true, callId = r.snap.callId,
+                title = r.snap.title or "DATA NOT AVAILABLE", location = r.snap.location or "DATA NOT AVAILABLE", pos = r.snap.pos, exact = true,
+                status = r.lifecycle, lifecycle = r.lifecycle, units = {}, actors = {}, closedAge = age, nUnits = r.snap.units or 0,
+                apprehended = r.snap.apprehended, firstSeen = tick(), log = {},
+            }
+        end
+    end
+    return out
+end
+
+function X.mapCollectCalls()
+    local raw = X.mapCollectCallsRaw()
+    local now = tick()
+    -- pemain (posisi + atribut call) dikumpulkan sekali
+    local pinfo, byDisplay = {}, {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        local pos, src, age = X.playerPos(p)
+        local intel
+        pcall(function() intel = X.resolvePlayerIntel(p) end)
+        local cid = p:GetAttribute("CallId")
+        cid = (cid ~= nil and tostring(cid) ~= "" and tostring(cid) ~= "0") and tostring(cid) or nil
+        local pi = {p = p, pos = pos, src = src, age = age or 0, intel = intel, police = intel and intel.isPolice or false, cid = cid,
+            need = p:GetAttribute("NeedBackup") == true, me = (p == LP)}
+        pinfo[#pinfo + 1] = pi
+        byDisplay[p.DisplayName] = pi
+    end
+    -- 1) kelompokkan berdasarkan ID call
+    local groups, order, left = {}, {}, {}
+    for _, c in ipairs(raw) do
+        local id = tostring(c.callId or ""):match("^(%d+)$")
+        if id and (c.tag == "SCENE" or c.tag == "CALL") then
+            local g = groups[id]
+            if not g then g = {id = id, items = {}} groups[id] = g order[#order + 1] = g end
+            g.items[#g.items + 1] = c
+        else
+            left[#left + 1] = c
+        end
+    end
+    local incs = {}
+    local function generic(t) return t == nil or t == "" or t == "DATA NOT AVAILABLE" or t == "Active Scene Call" or t == "Call" end
+    for _, g in ipairs(order) do
+        local prim = g.items[1]
+        local title, loc, rawSt, linked, seenTag = nil, nil, nil, {}, {}
+        for _, it in ipairs(g.items) do
+            if it.tag == "SCENE" and it.pos and (it.exact or not prim.exact) then prim = it end
+            if not generic(it.title) and not title then title = it.title end
+            if (not loc or loc == "DATA NOT AVAILABLE") and it.location and it.location ~= "" then loc = it.location end
+            if it.status and tostring(it.status) ~= "Active" and tostring(it.status) ~= "" then rawSt = tostring(it.status) end
+            if not seenTag[it.tag] then seenTag[it.tag] = true linked[#linked + 1] = it.tag end
+        end
+        incs[#incs + 1] = {
+            uid = "INC:" .. g.id, tag = "INCIDENT", category = "INCIDENT", isIncident = true, callId = g.id,
+            title = title or ("Incident #" .. g.id), location = loc or "DATA NOT AVAILABLE", pos = prim.pos, exact = prim.exact,
+            raw = prim.raw, rawStatus = rawSt, linked = linked, backup = {}, events = {}, units = {}, actors = {},
+        }
+    end
+    -- 2) kejadian lain: digabung hanya bila ada bukti hubungan data
+    local standalone = {}
+    local function incWithHandlerNear(pos, rad)
+        for _, inc in ipairs(incs) do
+            for _, pi in ipairs(pinfo) do
+                if pi.cid == inc.callId and pi.pos and pos and (pi.pos - pos).Magnitude <= rad then return inc end
+            end
+        end
+    end
+    for _, c in ipairs(left) do
+        local merged = false
+        if c.tag == "BACKUP" then
+            local dn = tostring(c.label or ""):gsub("^BACKUP ", "")
+            local pi = byDisplay[dn]
+            local inc = pi and pi.cid and (function() for _, i in ipairs(incs) do if i.callId == pi.cid then return i end end end)()
+            if inc then inc.backup[#inc.backup + 1] = dn inc.linked[#inc.linked + 1] = "BACKUP" merged = true end
+        elseif c.tag == "PURS" then
+            local inc = incWithHandlerNear(c.pos, 150)
+            if inc then inc.pursuitPos = c.pos inc.linked[#inc.linked + 1] = "PURS" merged = true end
+        elseif c.tag == "EVENT" then
+            local inc = incWithHandlerNear(c.pos, 100)
+            if inc and inc.pos and c.pos and (inc.pos - c.pos).Magnitude <= 60 then
+                inc.events[#inc.events + 1] = tostring(c.label) inc.linked[#inc.linked + 1] = "EVENT" merged = true
+            end
+        elseif c.tag == "MARK" then
+            for _, inc in ipairs(incs) do
+                if inc.pos and c.pos and (inc.pos - c.pos).Magnitude <= 40 then merged = true break end
+            end
+        end
+        if not merged then standalone[#standalone + 1] = c end
+    end
+    -- 3) unit, actor, status per incident
+    local alive = {}
+    for _, inc in ipairs(incs) do
+        alive[inc.uid] = true
+        local onScene, enRoute = 0, 0
+        for _, pi in ipairs(pinfo) do
+            local handler = (pi.cid ~= nil and pi.cid == inc.callId)
+            local d = (pi.pos and inc.pos) and (pi.pos - inc.pos).Magnitude or nil
+            local near = d and d <= 45 and pi.police
+            if handler or near then
+                local st
+                if d and d <= 45 then st = "ON SCENE" onScene = onScene + 1
+                elseif handler then st = d and "EN ROUTE" or "ASSIGNED (posisi tidak tersedia)" enRoute = enRoute + 1
+                end
+                inc.units[#inc.units + 1] = {
+                    plr = pi.p, name = pi.p.Name, display = pi.p.DisplayName, userId = pi.p.UserId, me = pi.me, dist = d, state = st, pos = pi.pos,
+                    live = pi.src == "LIVE", age = pi.age, rank = pi.intel and pi.intel.rankTitle, dept = pi.intel and pi.intel.dept,
+                    vehicle = X.mapPlayerVehicle(pi.p) or (pi.intel and pi.intel.motorCar), handler = handler,
+                }
+            end
+        end
+        table.sort(inc.units, function(a, b) return (a.dist or 1e9) < (b.dist or 1e9) end)
+        inc.nOnScene, inc.nEnRoute = onScene, enRoute
+        inc.actors = X.mapIncActors(inc, now)
+        local appre, trans = false, false
+        for _, a in ipairs(inc.actors) do
+            if a.cuffed or a.detained then appre = true end
+            if a.transport then trans = true end
+        end
+        local st = "ACTIVE"
+        if trans then st = "AWAITING TRANSPORT"
+        elseif appre then st = "SUSPECT APPREHENDED"
+        elseif onScene > 0 then st = "UNITS ON SCENE"
+        elseif enRoute > 0 then st = "UNIT EN ROUTE" end
+        inc.status, inc.lifecycle, inc.apprehended = st, st, appre
+        local h = X.IncHist[inc.uid]
+        if not h then h = {first = now, firstUnix = os.time(), log = {}, maxUnits = 0} X.IncHist[inc.uid] = h end
+        if #inc.units > h.maxUnits then h.maxUnits = #inc.units end
+        if appre then h.appre = true end
+        if h.last ~= st then h.last = st h.log[#h.log + 1] = {st, now} if #h.log > 12 then table.remove(h.log, 1) end end
+        inc.firstSeen, inc.log = h.first, h.log
+        h.snap = {title = inc.title, callId = inc.callId, location = inc.location, pos = inc.pos}
+    end
+    -- 4) incident yang hilang dari game -> riwayat (RESOLVED bila pernah ada unit/penangkapan, selain itu CANCELLED)
+    for uid, h in pairs(X.IncHist) do
+        if not alive[uid] and not h.closed then
+            h.closed = true
+            if h.snap and h.snap.pos then
+                local lc = (h.maxUnits > 0 or h.appre) and "RESOLVED" or "CANCELLED"
+                X.IncClosed[#X.IncClosed + 1] = {uid = uid .. "#c", lifecycle = lc, closedAt = now, unix = os.time(),
+                    snap = {title = h.snap.title, callId = h.snap.callId, location = h.snap.location, pos = h.snap.pos, units = h.maxUnits, apprehended = h.appre}}
+                if #X.IncClosed > 30 then table.remove(X.IncClosed, 1) end
+                X.mapIncPersist({id = h.snap.callId, title = h.snap.title, location = h.snap.location, x = h.snap.pos.X, y = h.snap.pos.Y, z = h.snap.pos.Z,
+                    closedAt = os.time(), lifecycle = lc, units = h.maxUnits, apprehended = h.appre})
+            end
+            X.IncHist[uid] = nil
+            X.IncActorCache[uid] = nil
+        end
+    end
+    for _, c in ipairs(standalone) do incs[#incs + 1] = c end
+    return incs
+end
+
 --// Find player's own active call from CallId / OnCall / CallDoorPulse
 function X.mapMyActiveCall(calls)
     local cid = LP:GetAttribute("CallId") or LP:GetAttribute("OnCall")
     if cid ~= nil and tostring(cid) ~= "" and tostring(cid) ~= "0" then
         local sid = tostring(cid)
         for _, c in ipairs(calls) do
-            if tostring(c.callId) == sid or c.uid == ("SCENE:" .. sid) or c.uid == ("LG:" .. sid) then
+            if tostring(c.callId) == sid or c.uid == ("SCENE:" .. sid) or c.uid == ("LG:" .. sid) or c.uid == ("INC:" .. sid) then
                 return c
             end
         end
@@ -10676,7 +12546,10 @@ function X.mapMyActiveCall(calls)
 end
 
 function X.mapCallStyle(cat)
-    if cat == "BACKUP" then return "!", Color3.fromRGB(255, 65, 65)
+    if cat == "UNIT" then return "U", Color3.fromRGB(70, 140, 255)
+    elseif cat == "PLAYER" then return "p", Color3.fromRGB(150, 160, 175)
+    elseif cat == "LAST" then return "?", Color3.fromRGB(240, 170, 50)
+    elseif cat == "BACKUP" then return "!", Color3.fromRGB(255, 65, 65)
     elseif cat == "SCENE" then return "C", Color3.fromRGB(255, 130, 50)
     elseif cat == "CALL" then return "D", Color3.fromRGB(40, 205, 230)
     elseif cat == "PURS" then return "P", Color3.fromRGB(190, 95, 255)
@@ -10691,14 +12564,27 @@ function X.mapTeleport(pos, exact, label, statusLabel)
         notify(msg)
         return false
     end
+    if X.tpBusyT and os.clock() - X.tpBusyT < 3 then
+        local msg = "TP sedang diproses, tunggu sebentar"
+        if statusLabel then statusLabel.Text = msg statusLabel.TextColor3 = Color3.fromRGB(255, 180, 70) end
+        notify(msg)
+        return false
+    end
+    do -- tunggu karakter (respawn / loading) sampai 5 dtk
+        local t0 = os.clock()
+        while not myRoot() and os.clock() - t0 < 5 do task.wait(0.2) end
+    end
+    X.tpBusyT = os.clock()
     if not myRoot() then
+        X.tpBusyT = nil
         local msg = "Gagal TP: karakter belum siap. Waypoint tetap tersedia."
         if statusLabel then statusLabel.Text = msg statusLabel.TextColor3 = Color3.fromRGB(255, 180, 70) end
         notify(msg)
         return false
     end
     local before = myRoot().Position
-    local ok = X.tpTo(pos, exact)
+    local okp, ok = pcall(X.tpTo, pos, exact, true)
+    ok = okp and ok
     if ok then
         local msg = "TP berhasil ke " .. X.cut(label or "lokasi", 28)
         if statusLabel then statusLabel.Text = msg statusLabel.TextColor3 = Color3.fromRGB(80, 240, 140) end
@@ -10706,7 +12592,13 @@ function X.mapTeleport(pos, exact, label, statusLabel)
         -- Verify after short delay in case server rubber-bands player back
         task.delay(0.8, function()
             local r = myRoot()
+            X.tpBusyT = nil
             if r and (r.Position - before).Magnitude < 3 and (before - pos).Magnitude > 25 then
+                if not X.tpRetried then -- coba sekali lagi lewat API yang sama (bukan bypass)
+                    X.tpRetried = true
+                    task.delay(2, function() X.tpRetried = nil end)
+                    pcall(X.tpTo, pos, exact, true)
+                end
                 local warnMsg = "Server menahan teleport. Gunakan Set Waypoint untuk navigasi manual."
                 if statusLabel and statusLabel.Parent then
                     statusLabel.Text = warnMsg
@@ -10717,10 +12609,224 @@ function X.mapTeleport(pos, exact, label, statusLabel)
         end)
         return true
     else
+        X.tpBusyT = nil
         local msg = "TP gagal / ditolak. Gunakan Waypoint untuk navigasi."
         if statusLabel then statusLabel.Text = msg statusLabel.TextColor3 = Color3.fromRGB(255, 95, 95) end
         notify(msg)
         return false
+    end
+end
+
+--// ================= KENDARAAN TEAM: data & gambar =================
+X.teamVeh = X.teamVeh or {}
+do
+    local ok, raw = pcall(function() return isfile and isfile("DRAXX_teamveh.json") and readfile("DRAXX_teamveh.json") end)
+    if ok and raw then
+        local ok2, t = pcall(function() return game:GetService("HttpService"):JSONDecode(raw) end)
+        if ok2 and type(t) == "table" then
+            for tab, arr in pairs(t) do
+                local set = {}
+                for _, k in ipairs(arr) do set[k] = true end
+                X.teamVeh[tab] = set
+            end
+        end
+    end
+end
+function X.saveTeamVeh()
+    if not writefile then return end
+    local out = {}
+    for tab, set in pairs(X.teamVeh) do
+        local arr = {}
+        for k in pairs(set) do arr[#arr + 1] = k end
+        table.sort(arr)
+        out[tab] = arr
+    end
+    writefile("DRAXX_teamveh.json", game:GetService("HttpService"):JSONEncode(out))
+end
+--// ================= AVATAR: cache + request async dengan timeout/retry + placeholder konsisten =================
+X.AV_PH = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+X.avCache = X.avCache or {}
+function X.avImage(uid)
+    uid = tonumber(uid)
+    local c = uid and X.avCache[uid]
+    return (c and c.img) or (uid and ("rbxthumb://type=AvatarHeadShot&id=" .. uid .. "&w=100&h=100")) or X.AV_PH
+end
+function X.setAvatar(img, uid)
+    if not img then return end
+    uid = tonumber(uid)
+    if not uid or uid <= 0 then img.Image = X.AV_PH return end
+    img:SetAttribute("avUid", uid)
+    local c = X.avCache[uid]
+    if c and c.img then img.Image = c.img return end
+    img.Image = (c and c.fail) and X.AV_PH or X.avImage(uid)
+    if c and c.fail and os.clock() - c.fail < 20 then return end -- baru gagal: jangan spam request
+    c = c or {}
+    X.avCache[uid] = c
+    c.waiters = c.waiters or {}
+    c.waiters[#c.waiters + 1] = img
+    if c.busy then return end
+    c.busy = true
+    task.spawn(function()
+        local done, ok, content, ready = false, false, nil, false
+        task.spawn(function()
+            ok, content, ready = pcall(function() return Players:GetUserThumbnailAsync(uid, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100) end)
+            if ok then content, ready = content, ready end
+            done = true
+        end)
+        local t0 = os.clock()
+        while not done and os.clock() - t0 < 8 do task.wait(0.1) end -- timeout 8 dtk
+        c.busy = nil
+        local waiters = c.waiters
+        c.waiters = nil
+        local okc = done and ok and type(content) == "string" and content ~= ""
+        if okc then
+            if ready ~= false then c.img = content else c.tmp = content end
+        else
+            c.fail = os.clock()
+        end
+        for _, im in ipairs(waiters or {}) do
+            if im and im.Parent and im:GetAttribute("avUid") == uid then
+                im.Image = okc and content or X.AV_PH
+            end
+        end
+    end)
+end
+function X.vehPreviews()
+    local vs = game:GetService("ReplicatedStorage"):FindFirstChild("VehicleSpawner")
+    return vs and vs:FindFirstChild("Previews")
+end
+function X.vehList()
+    local out, pv = {}, X.vehPreviews()
+    if not pv then return out end
+    for _, m in ipairs(pv:GetChildren()) do
+        if m:IsA("Model") then
+            out[#out + 1] = {key = m.Name, name = tostring(m:GetAttribute("DisplayName") or m.Name), seats = m:GetAttribute("Seats"), order = m:GetAttribute("Order") or 99, model = m}
+        end
+    end
+    table.sort(out, function(a, b) if a.order ~= b.order then return a.order < b.order end return a.name < b.name end)
+    return out
+end
+function X.vehTeamByName(v)
+    local n = (v.key .. " " .. v.name):lower()
+    if n:find("swat") or n:find("esu") or n:find("bear") or n:find("bomb") then return "SWAT" end
+    if n:find("fhp") then return "FHP" end
+    if n:find("harley") or n:find("bike") or n:find("quad") or n:find("motorcycle") then return "MOTOR" end
+    return "PATROLI"
+end
+function X.vehMatch(name, model)
+    local cands = {}
+    if type(name) == "string" and name ~= "" then cands[#cands + 1] = name:lower() end
+    if model then
+        for _, a in ipairs({"VehicleKey", "VehicleModel", "Model", "CivModel", "DisplayName", "VC_Key"}) do
+            local v = model:GetAttribute(a)
+            if type(v) == "string" and v ~= "" then cands[#cands + 1] = v:lower() end
+        end
+    end
+    if #cands == 0 then return nil end
+    for _, v in ipairs(X.vehList()) do
+        local k, n = v.key:lower(), v.name:lower()
+        for _, c in ipairs(cands) do if c == k or c == n then return v end end -- identitas persis, tidak pakai nama mirip
+    end
+    return nil
+end
+function X.playerVehModel(p)
+    local m
+    pcall(function()
+        local hum = p and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+        local seat = hum and hum.SeatPart
+        m = seat and seat:FindFirstAncestorOfClass("Model")
+    end)
+    return m
+end
+--// baca Motor Pool yang sedang terbuka: kartu di tab team yang aktif = kendaraan team itu (hanya dicatat kalau nama kartu cocok dengan model Previews)
+function X.captureMotorPool()
+    local pg = LP:FindFirstChild("PlayerGui")
+    local mp = pg and pg:FindFirstChild("MotorPool")
+    if not (mp and mp.Enabled) then return end
+    local panel = mp:FindFirstChild("Panel")
+    local right = panel and panel:FindFirstChild("Header") and panel.Header:FindFirstChild("Right")
+    local grid = panel and panel:FindFirstChild("Grid")
+    if not (right and grid) then return end
+    local tab
+    for _, b in ipairs(right:GetChildren()) do
+        if b:IsA("TextButton") and b:GetAttribute("Picked") == true then tab = b.Name end
+    end
+    local pv = X.vehPreviews()
+    if not (tab and pv) then return end
+    local known = {}
+    for _, m in ipairs(pv:GetChildren()) do known[m.Name:lower()] = m.Name end
+    local set = X.teamVeh[tab] or {}
+    local cards, matched = 0, 0
+    for _, ch in ipairs(grid:GetChildren()) do
+        if ch:IsA("GuiObject") then
+            cards = cards + 1
+            for _, cnd in ipairs({ch.Name, ch:GetAttribute("Model"), ch:GetAttribute("Key"), ch:GetAttribute("Vehicle"), ch:GetAttribute("Id"), ch:GetAttribute("Car")}) do
+                local k = type(cnd) == "string" and known[cnd:lower()]
+                if k then
+                    matched = matched + 1
+                    if not set[k] then set[k] = true X.teamVehDirty = true end
+                    break
+                end
+            end
+        end
+    end
+    if matched > 0 then X.teamVeh[tab] = set end
+    X.mpStatus = string.format("Motor Pool terbaca: tab %s | kartu %d | cocok dengan model %d%s", tab, cards, matched, matched == 0 and " (nama kartu tidak cocok: DATA NOT AVAILABLE)" or "")
+end
+--// gambar kendaraan (ViewportFrame dari model Previews asli) ke host; placeholder bila model tidak ada
+function X.vehViewport(parent, v, size, pos)
+    local vf = make("ViewportFrame", {Size = size, Position = pos, BackgroundColor3 = C.BG, BorderSizePixel = 0, Ambient = Color3.fromRGB(200, 200, 210),
+        LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-1, -1, -0.6), ZIndex = (parent.ZIndex or 1) + 1}, parent)
+    local ok = v and v.model and pcall(function()
+        local mc = v.model:Clone()
+        mc.Parent = vf
+        local cf, sz = mc:GetBoundingBox()
+        local cam = Instance.new("Camera")
+        cam.FieldOfView = 38
+        cam.Parent = vf
+        vf.CurrentCamera = cam
+        local dist = math.max(sz.X, sz.Y, sz.Z) * 1.7
+        cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0.9, 0.45, 1.1).Unit * dist, cf.Position)
+    end)
+    if not ok then
+        make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "GAMBAR BELUM TERSEDIA", Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Dim,
+            TextWrapped = true, ZIndex = (parent.ZIndex or 1) + 2}, vf)
+    end
+    return vf
+end
+function X.vehBuildGrid(host, list, note)
+    for _, c in ipairs(host:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+    if #list == 0 then
+        local f = make("Frame", {BackgroundTransparency = 1, BorderSizePixel = 0}, host)
+        make("TextLabel", {Size = UDim2.fromOffset(300, 40), BackgroundTransparency = 1, Text = note or "DATA NOT AVAILABLE", Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Dim,
+            TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left}, f)
+        return
+    end
+    for i, v in ipairs(list) do
+        local f = make("Frame", {BackgroundColor3 = C.Item2, BorderSizePixel = 0, LayoutOrder = i}, host)
+        corner(f, 5)
+        X.vehViewport(f, v, UDim2.new(1, -8, 1, -40), UDim2.fromOffset(4, 4))
+        make("TextLabel", {Size = UDim2.new(1, -8, 0, 14), Position = UDim2.new(0, 4, 1, -34), BackgroundTransparency = 1, Text = v.name, Font = Enum.Font.GothamBold, TextSize = 10,
+            TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5}, f)
+        local tag = v.src and (" | " .. v.src) or ""
+        make("TextLabel", {Size = UDim2.new(1, -8, 0, 12), Position = UDim2.new(0, 4, 1, -18), BackgroundTransparency = 1,
+            Text = string.format("%s | kursi %s%s", v.key, tostring(v.seats or "?"), tag), Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Dim,
+            TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5}, f)
+    end
+end
+--// thumbnail kendaraan di kartu Map (cache per kendaraan)
+function X.vehThumb(host, name, model)
+    local v = (name or model) and X.vehMatch(name, model) or nil
+    local key = v and v.key or (name and ("?" .. tostring(name)) or false)
+    if host._vk == key and (host._vf or key == false) then return end
+    if host._vf then host._vf:Destroy() host._vf = nil end
+    host._vk = key
+    if v then
+        host._vf = X.vehViewport(host, v, UDim2.fromOffset(54, 34), UDim2.new(1, -60, 1, -38))
+        host._vf.ZIndex = 30
+    elseif name then -- ada kendaraan tapi tidak ada model persis di database: placeholder (tidak menebak gambar)
+        host._vf = make("TextLabel", {Size = UDim2.fromOffset(54, 34), Position = UDim2.new(1, -60, 1, -38), BackgroundColor3 = C.BG, Text = "TANPA\nGAMBAR",
+            Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Dim, BorderSizePixel = 0, ZIndex = 30}, host)
     end
 end
 
@@ -10731,49 +12837,19 @@ function X.buildMapTab()
     local T = Win.AddTab("TACTICAL MAP", "map", 3)
 
     ---------------------------------------------------------------- CATEGORY 1: HD MAP
+    ---------------------------------------------------------------- COMMAND MAP: pane peta memenuhi halaman tab (tanpa scroll), semua kontrol mengambang di atas peta
     T:Cat("HD Map")
-    T:Section("HD INTERACTIVE MAP — REAL-TIME CALL & TELEPORT")
-    T:Wide()
+    local tabT = Win.tabs["TACTICAL MAP"]
+    local PAGE = T.page
+    MP.layers = MP.layers or {POLISI = true, WARGA = true, CALL = true, SELESAI = true, ACTOR = true, KENDARAAN = true}
+    if MP.layers.NPC == nil then MP.layers.NPC = true end
+    MP.npcFilter = MP.npcFilter or "ALL"
+    local DOCK = 52
+    local U = {full = false, pops = {}}
 
-    local root = T:Raw(456)
-    root.ClipsDescendants = true
-
-    -- Top toolbar: Filters + Map Actions
-    local topBar = make("Frame", {Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ZIndex = 4}, root)
-    corner(topBar, 5)
-    make("UIStroke", {Color = C.Border, Thickness = 1}, topBar)
-
-    local filterCats = {"ALL", "SCENE", "CALL", "BACKUP", "PURS", "EVENT", "LANDMARK"}
-    local filterBtns = {}
-    local function paintFilters()
-        for cat, info in pairs(filterBtns) do
-            local on = MP.filter == cat
-            info.b.BackgroundColor3 = on and C.Accent or C.Item2
-            info.b.TextColor3 = on and C.BG or C.Dim
-        end
-    end
-    do
-        local fx = 4
-        for _, cat in ipairs(filterCats) do
-            local bw = math.max(36, #cat * 6 + 10)
-            local b = make("TextButton", {Size = UDim2.fromOffset(bw, 20), Position = UDim2.fromOffset(fx, 3), BackgroundColor3 = C.Item2,
-                Text = cat, Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 5}, topBar)
-            corner(b, 4)
-            filterBtns[cat] = {b = b}
-            b.MouseButton1Click:Connect(function()
-                MP.filter = cat
-                paintFilters()
-                if MP.ui and MP.ui.refreshMarkers then MP.ui.refreshMarkers() end
-            end)
-            fx = fx + bw + 3
-        end
-    end
-    paintFilters()
-
-    -- Main Map Viewport
-    local mapFrame = make("Frame", {Size = UDim2.new(1, 0, 0, 286), Position = UDim2.fromOffset(0, 30), BackgroundColor3 = C.BG,
-        BorderSizePixel = 0, ClipsDescendants = true, Active = true, ZIndex = 2}, root)
-    corner(mapFrame, 6)
+    local root = make("Frame", {Name = "MapPane", Position = UDim2.fromOffset(-4, -4), Size = UDim2.new(1, 10, 1, 18), BackgroundColor3 = C.BG,
+        BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2}, PAGE)
+    local mapFrame = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.BG, BorderSizePixel = 0, ClipsDescendants = true, Active = true, ZIndex = 2}, root)
     local mapStroke = make("UIStroke", {Color = C.Border, Thickness = 1}, mapFrame)
     reg(function(c) mapStroke.Color = C.Border:Lerp(c, 0.3) end)
 
@@ -10816,120 +12892,492 @@ function X.buildMapTab()
         BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 13}, meDot)
     corner(meArrow, 2)
 
-    -- HUD Overlay inside Map (top-left info + top-right zoom/center controls)
-    local mapHud = make("TextLabel", {Size = UDim2.fromOffset(230, 20), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.Panel,
-        BackgroundTransparency = 0.18, Text = "Memuat peta...", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Text,
-        TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 15}, mapFrame)
-    corner(mapHud, 4)
-    make("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, mapHud)
-
-    local function mapMiniBtn(txt, xOff, yOff, w, cb)
-        local b = make("TextButton", {Size = UDim2.fromOffset(w or 28, 26), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, xOff, 0, yOff),
-            BackgroundColor3 = C.Panel, BackgroundTransparency = 0.12, Text = txt, Font = Enum.Font.GothamBold, TextSize = 11,
-            TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 15}, mapFrame)
-        corner(b, 5)
-        make("UIStroke", {Color = C.Border, Thickness = 1}, b)
+    ---------------------------------------------------------------- OVERLAY: top bar, filter, layer, menu, rail, dock, inspect
+    local function ovBtn(parent, txt, size, pos, anchor, z, primary)
+        local b = make("TextButton", {Size = size, Position = pos, AnchorPoint = anchor or Vector2.new(0, 0), BackgroundColor3 = primary and C.Accent or C.Item2,
+            Text = txt, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = primary and C.BG or C.Text, AutoButtonColor = false, BorderSizePixel = 0,
+            TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = z or 16}, parent)
+        corner(b, 4)
+        if primary then reg(function(c) b.BackgroundColor3 = c end) end
+        return b
+    end
+    local function rootH() local h = root.AbsoluteSize.Y return h > 60 and h or 304 end
+    local function closePops(except) for _, p in ipairs(U.pops) do if p ~= except then p.Visible = false end end end
+    local function newPop(w, contentH, anchorRight, yOff)
+        local p = make("ScrollingFrame", {Size = UDim2.fromOffset(w, contentH), Position = anchorRight and UDim2.new(1, -6, 0, yOff) or UDim2.fromOffset(6, yOff),
+            AnchorPoint = anchorRight and Vector2.new(1, 0) or Vector2.new(0, 0), BackgroundColor3 = C.Panel, BackgroundTransparency = 0.04, BorderSizePixel = 0,
+            ScrollBarThickness = 3, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.fromOffset(0, contentH), Visible = false, Active = true, ZIndex = 30}, mapFrame)
+        corner(p, 5)
+        make("UIStroke", {Color = C.Accent, Thickness = 1}, p)
+        p:SetAttribute("ch", contentH)
+        table.insert(U.pops, p)
+        return p
+    end
+    local function togglePop(p)
+        local on = not p.Visible
+        closePops()
+        if on then
+            local avail = p.AnchorPoint.Y == 0 and math.max(80, rootH() - (p.Position.Y.Offset) - DOCK - 14) or 10000
+            p.Size = UDim2.fromOffset(p.Size.X.Offset, math.min(p:GetAttribute("ch"), avail))
+        end
+        p.Visible = on
+    end
+    local function popRow(p, i, txt, cb)
+        local b = make("TextButton", {Size = UDim2.new(1, -8, 0, 28), Position = UDim2.fromOffset(4, 4 + (i - 1) * 30), BackgroundColor3 = C.Item2, Text = "  " .. txt,
+            Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 31}, p)
+        corner(b, 4)
         b.MouseButton1Click:Connect(cb)
         return b
     end
 
-    local btnMe
-    local function updateMeBtn()
-        if btnMe then
-            btnMe.BackgroundColor3 = MP.followMe and C.Accent or C.Panel
-            btnMe.TextColor3 = MP.followMe and C.BG or C.Text
+    -- TOP BAR
+    local topBar0 = make("Frame", {Size = UDim2.new(1, -12, 0, 30), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.Panel, BackgroundTransparency = 0.1,
+        BorderSizePixel = 0, Active = true, ZIndex = 15}, mapFrame)
+    corner(topBar0, 5)
+    make("UIStroke", {Color = C.Border, Thickness = 1}, topBar0)
+    local topLine = make("Frame", {Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 16}, topBar0)
+    reg(function(c) topLine.BackgroundColor3 = c end)
+    local bMenu = ovBtn(topBar0, "MENU", UDim2.fromOffset(48, 22), UDim2.fromOffset(4, 3), nil, 16, true)
+    local bFull = ovBtn(topBar0, "FULL", UDim2.fromOffset(46, 22), UDim2.new(1, -4, 0, 3), Vector2.new(1, 0), 16, false)
+    local bFilter = ovBtn(topBar0, "FILTER", UDim2.fromOffset(52, 22), UDim2.new(1, -54, 0, 3), Vector2.new(1, 0), 16, false)
+    local bLayer = ovBtn(topBar0, "LAYER", UDim2.fromOffset(50, 22), UDim2.new(1, -110, 0, 3), Vector2.new(1, 0), 16, false)
+    bFilter.Visible = false bLayer.Visible = false -- fungsi dipindah ke MENU (satu pintu)
+    local searchBox = make("TextBox", {Size = UDim2.new(1, -(56 + 58), 0, 22), Position = UDim2.fromOffset(56, 3), BackgroundColor3 = C.Item2,
+        PlaceholderText = "cari player / call / NPC / status", Text = "", ClearTextOnFocus = false, Font = Enum.Font.Code, TextSize = 10, TextColor3 = C.Text,
+        PlaceholderColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 16}, topBar0)
+    corner(searchBox, 4)
+    make("UIPadding", {PaddingLeft = UDim.new(0, 6)}, searchBox)
+    MP.query = ""
+    searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        MP.query = string.lower(searchBox.Text or "")
+        if MP.ui and MP.ui.refreshMarkers then MP.ui.refreshMarkers() end
+    end)
+
+    -- HUD ringkas
+    do
+        local shade = make("Frame", {Size = UDim2.new(1, 0, 0, 80), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 8, Active = false}, mapFrame)
+        make("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1)}), Rotation = 90}, shade)
+    end
+    local mapHud = make("TextLabel", {Size = UDim2.new(1, -74, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 104), Visible = false, BackgroundColor3 = C.Panel,
+        BackgroundTransparency = 0.25, Text = "Memuat peta...", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Text,
+        TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, ZIndex = 15}, mapFrame)
+    corner(mapHud, 3)
+    make("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, mapHud)
+
+    -- FILTER (baris chip, geser kiri/kanan) - tampil hanya saat tombol FILTER ditekan
+    local topBar = make("ScrollingFrame", {Size = UDim2.new(1, -62, 0, 26), Position = UDim2.fromOffset(6, 72), BackgroundColor3 = C.Panel, BackgroundTransparency = 0.08,
+        BorderSizePixel = 0, ZIndex = 20, ScrollBarThickness = 0, CanvasSize = UDim2.fromOffset(0, 0), ScrollingDirection = Enum.ScrollingDirection.X,
+        ClipsDescendants = true, Visible = false, Active = true}, mapFrame)
+    corner(topBar, 5)
+    make("UIStroke", {Color = C.Border, Thickness = 1}, topBar)
+    local filterCats = {"ALL", "PLAYERS", "POLICE", "CIVIL", "NPC", "ACTIVE", "RESOLVED", "ME", "BACKUP", "PURS", "EVENT", "LANDMARK"}
+    local filterBtns = {}
+    local function paintFilters()
+        for cat, info in pairs(filterBtns) do
+            local on = MP.filter == cat
+            info.b.BackgroundColor3 = on and C.Accent or C.Item2
+            info.b.TextColor3 = on and C.BG or C.Dim
+        end
+        bFilter.TextColor3 = (MP.filter ~= "ALL") and C.Accent or C.Text
+    end
+    do
+        local fx = 4
+        for _, cat in ipairs(filterCats) do
+            local bw = math.max(40, #cat * 7 + 14)
+            local b = make("TextButton", {Size = UDim2.fromOffset(bw, 20), Position = UDim2.fromOffset(fx, 3), BackgroundColor3 = C.Item2,
+                Text = cat, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 21}, topBar)
+            corner(b, 4)
+            filterBtns[cat] = {b = b}
+            b.MouseButton1Click:Connect(function()
+                MP.filter = cat
+                paintFilters()
+                if MP.ui and MP.ui.refreshMarkers then MP.ui.refreshMarkers() end
+            end)
+            fx = fx + bw + 3
+        end
+        topBar.CanvasSize = UDim2.fromOffset(fx + 4, 0)
+    end
+    paintFilters()
+    U.toggleFilter = function() closePops() topBar.Visible = not topBar.Visible end
+    bFilter.MouseButton1Click:Connect(U.toggleFilter)
+
+    -- DASHBOARD NPC (6 kartu kecil = juga filter real-time; tekan lagi = kembali ALL)
+    local statBar = make("Frame", {Size = UDim2.new(1, -62, 0, 28), Position = UDim2.fromOffset(6, 40), BackgroundTransparency = 1, ZIndex = 17}, mapFrame)
+    local statKeys = {"ALL", "ACTIVE", "CUFFED", "PENDING", "TRANSPORTING", "TRANSPORTED"}
+    local statLbl = {ALL = "TOTAL", ACTIVE = "ACTIVE", CUFFED = "CUFFED", PENDING = "PENDING", TRANSPORTING = "TRANSPORTING", TRANSPORTED = "TRANSPORTED"}
+    local statBtns = {}
+    for i, k in ipairs(statKeys) do
+        local b = make("TextButton", {Size = UDim2.new(1 / 6, -3, 1, 0), Position = UDim2.new((i - 1) / 6, 0, 0, 0), BackgroundColor3 = C.Panel, BackgroundTransparency = 0.1,
+            Text = statLbl[k] .. "\n0", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 18, TextScaled = true}, statBar)
+        corner(b, 4)
+        make("UITextSizeConstraint", {MaxTextSize = 10, MinTextSize = 5}, b)
+        statBtns[k] = b
+        b.MouseButton1Click:Connect(function()
+            MP.npcFilter = (MP.npcFilter == k) and "ALL" or k
+            if MP.ui and MP.ui.paintStats then MP.ui.paintStats() end
+            if MP.ui and MP.ui.refreshMarkers then MP.ui.refreshMarkers() end
+        end)
+    end
+    MP.ui = MP.ui or {}
+    MP.ui.paintStats = function()
+        local cn = (X.NPCS and X.NPCS.counts) or {}
+        for _, k in ipairs(statKeys) do
+            local b = statBtns[k]
+            local n = (k == "ALL") and (cn.TOTAL or 0) or (cn[k] or 0)
+            b.Text = statLbl[k] .. "\n" .. n
+            local on = (MP.npcFilter or "ALL") == k and k ~= "ALL"
+            local col = X.NPC_COL[k] or C.Accent
+            b.BackgroundColor3 = on and col or C.Panel
+            b.TextColor3 = on and C.BG or (k == "ALL" and C.Text or col)
         end
     end
 
-    mapMiniBtn("+", -6, 6, 28, function()
-        MP.zoom = math.clamp(MP.zoom * 1.32, MP.minZoom, MP.maxZoom)
+    -- LAYER (toggle player / call / NPC pelaku / kendaraan / landmark)
+    local layerPop = newPop(190, 8 * 30 + 40, true, 40)
+    do
+        local defs = {
+            {"POLISI", "Player polisi", Color3.fromRGB(70, 140, 255)}, {"WARGA", "Player warga", Color3.fromRGB(215, 220, 230)},
+            {"CALL", "Call / incident aktif", Color3.fromRGB(255, 70, 70)}, {"SELESAI", "Riwayat selesai", Color3.fromRGB(90, 95, 105)},
+            {"NPC", "NPC tracker (status)", Color3.fromRGB(255, 140, 40)}, {"ACTOR", "NPC pelaku (incident dipilih)", Color3.fromRGB(255, 120, 40)}, {"KENDARAAN", "Nama kendaraan player", Color3.fromRGB(240, 170, 50)},
+            {"LANDMARK", "Label landmark / jalan", Color3.fromRGB(150, 160, 180)},
+        }
+        local rows = {}
+        local function isOn(k) if k == "LANDMARK" then return MP.showLandmarks end return MP.layers[k] end
+        local function paintL()
+            for k, r in pairs(rows) do
+                local on = isOn(k) and true or false
+                r.b.BackgroundColor3 = on and C.Item or C.Item2
+                r.sw.BackgroundTransparency = on and 0 or 0.7
+                r.st.Text = on and "ON" or "OFF"
+                r.st.TextColor3 = on and C.Accent or C.Dim
+            end
+        end
+        for i, d in ipairs(defs) do
+            local b = popRow(layerPop, i, d[2], function()
+                if d[1] == "LANDMARK" then MP.showLandmarks = not MP.showLandmarks else MP.layers[d[1]] = not MP.layers[d[1]] end
+                paintL()
+                if MP.ui and MP.ui.redrawAll then MP.ui.redrawAll() end
+            end)
+            b.TextSize = 9
+            local sw = make("Frame", {Size = UDim2.fromOffset(6, 18), Position = UDim2.fromOffset(0, 5), BackgroundColor3 = d[3], BorderSizePixel = 0, ZIndex = 32}, b)
+            local st = make("TextLabel", {Size = UDim2.fromOffset(30, 28), Position = UDim2.new(1, -34, 0, 0), BackgroundTransparency = 1, Text = "ON", Font = Enum.Font.GothamBold,
+                TextSize = 9, TextColor3 = C.Accent, ZIndex = 32}, b)
+            rows[d[1]] = {b = b, sw = sw, st = st}
+        end
+        make("TextLabel", {Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 4 + #defs * 30), BackgroundTransparency = 1, TextWrapped = true,
+            Text = "NPC & mobil umum non-player: DATA NOT AVAILABLE (tidak dipetakan game)", Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Dim,
+            TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 31}, layerPop)
+        U.openLayer = function() paintL() togglePop(layerPop) end
+        bLayer.MouseButton1Click:Connect(U.openLayer)
+    end
+
+    -- LEGENDA
+    local legend = make("Frame", {Size = UDim2.fromOffset(190, 12 + 14 * 11), Position = UDim2.fromOffset(6, 62),
+        BackgroundColor3 = C.Panel, BackgroundTransparency = 0.06, BorderSizePixel = 0, Visible = false, Active = true, ZIndex = 22}, mapFrame)
+    corner(legend, 6)
+    make("UIStroke", {Color = C.Border, Thickness = 1}, legend)
+    do
+        local rows = {
+            {"INC ACTIVE (belum ada unit)", X.mapIncColor("ACTIVE")}, {"INC UNIT EN ROUTE", X.mapIncColor("UNIT EN ROUTE")},
+            {"INC UNITS ON SCENE", X.mapIncColor("UNITS ON SCENE")}, {"INC SUSPECT APPREHENDED", X.mapIncColor("SUSPECT APPREHENDED")},
+            {"INC AWAITING TRANSPORT", X.mapIncColor("AWAITING TRANSPORT")}, {"INC RESOLVED / CANCELLED", X.mapIncColor("RESOLVED")},
+            {"PLAYER POLISI (cincin biru)", Color3.fromRGB(70, 140, 255)}, {"PLAYER CIVILIAN (cincin putih)", Color3.fromRGB(215, 220, 230)},
+            {"LAST KNOWN POSITION (LK)", Color3.fromRGB(240, 170, 50)}, {"DISCONNECTED (DC)", Color3.fromRGB(90, 95, 105)},
+            {"BACKUP / lainnya (tidak tergabung)", Color3.fromRGB(255, 65, 65)},
+        }
+        for i, r in ipairs(rows) do
+            local y = 6 + (i - 1) * 14
+            local sw = make("Frame", {Size = UDim2.fromOffset(10, 10), Position = UDim2.fromOffset(8, y + 1), BackgroundColor3 = r[2], BorderSizePixel = 0, ZIndex = 23}, legend)
+            make("UICorner", {CornerRadius = UDim.new(1, 0)}, sw)
+            make("TextLabel", {Size = UDim2.new(1, -26, 0, 12), Position = UDim2.fromOffset(24, y), BackgroundTransparency = 1, Text = r[1],
+                Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 23}, legend)
+        end
+    end
+
+    -- RAIL kanan (jangkauan jempol): zoom, ME, scan, quick nav
+    local btnMe
+    local function updateMeBtn()
+        if btnMe then
+            btnMe.BackgroundColor3 = MP.followMe and C.Accent or C.Item2
+            btnMe.TextColor3 = MP.followMe and C.BG or C.Text
+        end
+    end
+    U.rail = {}
+    local function railBtn(txt, idx, cb)
+        local b = make("TextButton", {Size = UDim2.fromOffset(42, 34), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 62 + (idx - 1) * 37),
+            BackgroundColor3 = C.Panel, BackgroundTransparency = 0.08, Text = txt, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.Text,
+            AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 17}, mapFrame)
+        corner(b, 5)
+        make("UIStroke", {Color = C.Border, Thickness = 1}, b)
+        b.MouseButton1Click:Connect(cb)
+        table.insert(U.rail, b)
+        return b
+    end
+    local function zoomBy(f)
+        MP.zoom = math.clamp(MP.zoom * f, MP.minZoom, MP.maxZoom)
         if MP.ui and MP.ui.redrawAll then MP.ui.redrawAll() end
-    end)
-    mapMiniBtn("-", -38, 6, 28, function()
-        MP.zoom = math.clamp(MP.zoom / 1.32, MP.minZoom, MP.maxZoom)
-        if MP.ui and MP.ui.redrawAll then MP.ui.redrawAll() end
-    end)
-    btnMe = mapMiniBtn("ME", -70, 6, 32, function()
+    end
+    railBtn("+", 1, function() zoomBy(1.32) end)
+    railBtn("-", 2, function() zoomBy(1 / 1.32) end)
+    btnMe = railBtn("ME", 3, function()
         MP.followMe = true
         local r = myRoot()
         if r then MP.camX, MP.camZ = r.Position.X, r.Position.Z end
         updateMeBtn()
         if MP.ui and MP.ui.redrawAll then MP.ui.redrawAll() end
     end)
-    mapMiniBtn("SCAN", -106, 6, 40, function()
+    U.doScan = function()
         X.mapScanWorld(true)
         notify("Memindai ulang geometri peta...")
-    end)
+        task.spawn(X.scanIncidents)
+    end
     updateMeBtn()
 
-    -- Inspect Location Pill (bottom-left of map when tapping empty map area)
-    local inspBar = make("Frame", {Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 6, 1, -32), BackgroundColor3 = C.Panel,
-        BackgroundTransparency = 0.1, BorderSizePixel = 0, Visible = false, ZIndex = 16}, mapFrame)
-    corner(inspBar, 5)
-    make("UIStroke", {Color = C.Accent, Thickness = 1}, inspBar)
-    local inspTxt = make("TextLabel", {Size = UDim2.new(1, -138, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1,
-        Text = "", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 17}, inspBar)
-    local inspWpBtn = make("TextButton", {Size = UDim2.fromOffset(60, 20), Position = UDim2.new(1, -128, 0, 3), BackgroundColor3 = C.Item2,
-        Text = "WAYPOINT", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 17}, inspBar)
-    corner(inspWpBtn, 4)
-    local inspTpBtn = make("TextButton", {Size = UDim2.fromOffset(42, 20), Position = UDim2.new(1, -64, 0, 3), BackgroundColor3 = C.Accent,
-        Text = "TP", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.BG, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 17}, inspBar)
-    corner(inspTpBtn, 4)
-    local inspClose = make("TextButton", {Size = UDim2.fromOffset(18, 20), Position = UDim2.new(1, -20, 0, 3), BackgroundTransparency = 1,
-        Text = "x", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Dim, AutoButtonColor = false, ZIndex = 17}, inspBar)
-
-    -- Quick Teleport & Waypoint Bar below map
-    local quickBar = make("Frame", {Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 320), BackgroundTransparency = 1, ZIndex = 4}, root)
+    -- QUICK NAV popover (TP terdekat / call saya / clear WP)
+    U.quickPop = newPop(196, 3 * 30 + 8, true, 62 + 4 * 37)
+    U.quickPop.Position = UDim2.new(1, -54, 0, 62 + 4 * 37)
+    U.quickPop.AnchorPoint = Vector2.new(1, 1)
+    U.quickPop.Position = UDim2.new(1, -54, 0, 62 + 5 * 37 - 2)
     local function qBtn(txt, colIdx, totalCols, primary, cb)
-        local b = make("TextButton", {
-            Size = UDim2.new(1 / totalCols, -4, 1, 0),
-            Position = UDim2.new((colIdx - 1) / totalCols, 2, 0, 0),
-            BackgroundColor3 = primary and C.Accent or C.Item2,
-            Text = txt, Font = Enum.Font.GothamBold, TextSize = 9,
-            TextColor3 = primary and C.BG or C.Text, AutoButtonColor = false, BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5,
-        }, quickBar)
-        corner(b, 5)
-        make("UIStroke", {Color = primary and C.Accent or C.Border, Thickness = 1}, b)
-        if primary then reg(function(c) b.BackgroundColor3 = c end) end
-        b.MouseButton1Click:Connect(cb)
+        local b = popRow(U.quickPop, colIdx, txt, function() closePops() cb() end)
+        if primary then b.BackgroundColor3 = C.Accent b.TextColor3 = C.BG reg(function(c) b.BackgroundColor3 = c end) end
         return b
     end
 
-    -- Call Detail Panel (modern card below quickBar, always visible with status or selected call details)
-    local detail = make("Frame", {Size = UDim2.new(1, 0, 0, 98), Position = UDim2.fromOffset(0, 356), BackgroundColor3 = C.Panel,
-        BorderSizePixel = 0, ZIndex = 4}, root)
+    -- MENU popover (database, galeri, legenda, reset, label)
+    local menuPop = newPop(214, 10 * 30 + 8, false, 40)
+    popRow(menuPop, 1, "NAVIGASI CEPAT (TP / CALL SAYA)", function() togglePop(U.quickPop) end)
+    popRow(menuPop, 2, "FILTER KATEGORI", function() U.toggleFilter() end)
+    popRow(menuPop, 3, "LAYER MARKER (ON/OFF)", function() U.openLayer() end)
+    popRow(menuPop, 4, "PINDAI ULANG PETA", function() closePops() U.doScan() end)
+    popRow(menuPop, 5, "DATABASE & SCAN PETA", function() closePops() if U.setFull then U.setFull(false) end if not X.isOpen() then X.toggleMenu() end Win.Select("TACTICAL MAP") tabT.setCat("Database") end)
+    popRow(menuPop, 6, "GALERI ASET HD", function() closePops() if U.setFull then U.setFull(false) end if not X.isOpen() then X.toggleMenu() end Win.Select("TACTICAL MAP") tabT.setCat("Asset Gallery") end)
+    popRow(menuPop, 7, "LEGENDA MARKER", function() closePops() legend.Visible = not legend.Visible end)
+    popRow(menuPop, 8, "RESET TAMPILAN (ikuti saya)", function()
+        closePops()
+        MP.zoom = 0.18 MP.followMe = true
+        local r = myRoot()
+        if r then MP.camX, MP.camZ = r.Position.X, r.Position.Z end
+        updateMeBtn()
+        if MP.ui and MP.ui.redrawAll then MP.ui.redrawAll() end
+    end)
+    popRow(menuPop, 10, "TAMPILKAN SEMUA MARKER", function() closePops() MP.hidden = {} if MP.ui and MP.ui.refreshMarkers then MP.ui.refreshMarkers() end notify("Semua marker ditampilkan") end)
+    popRow(menuPop, 9, "SEMBUNYIKAN SEMUA PANEL", function() closePops() legend.Visible = false topBar.Visible = false U.setDetailOpen(false) end)
+    bMenu.MouseButton1Click:Connect(function() togglePop(menuPop) end)
+
+    -- FULL SCREEN: pane dipindah ke frame penuh layar (tidak terjepit jendela menu)
+    function U.setFull(on)
+        on = on and true or false
+        if U.full == on then return end
+        U.full = on
+        closePops()
+        if on then
+            if not U.fullFrame then
+                U.fullFrame = make("Frame", {Name = "DRAXXMapFull", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.BG, BorderSizePixel = 0, ZIndex = 200, Active = true}, gui)
+            end
+            local inset = 0
+            pcall(function() inset = X.GuiService:GetGuiInset().Y end)
+            U.fullFrame.Position = UDim2.fromOffset(0, inset)
+            U.fullFrame.Size = UDim2.new(1, 0, 1, -inset)
+            U.fullFrame.Visible = true
+            root.Parent = U.fullFrame
+            root.Position = UDim2.fromOffset(0, 0)
+            root.Size = UDim2.fromScale(1, 1)
+            root.Visible = true
+            bFull.Text = "EXIT"
+        else
+            root.Parent = PAGE
+            root.Position = UDim2.fromOffset(-4, -4)
+            root.Size = UDim2.new(1, 10, 1, 18)
+            if U.fullFrame then U.fullFrame.Visible = false end
+            root.Visible = (tabT.activeCat == "HD Map")
+            bFull.Text = "FULL"
+        end
+        if MP.ui and MP.ui.redrawAll then task.defer(MP.ui.redrawAll) end
+    end
+    bFull.MouseButton1Click:Connect(function() U.setFull(not U.full) end)
+
+    -- INSPECT pill (ketuk area kosong peta)
+    local inspBar = make("Frame", {Size = UDim2.new(1, -12, 0, 28), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, -(DOCK + 12)), BackgroundColor3 = C.Panel,
+        BackgroundTransparency = 0.06, BorderSizePixel = 0, Visible = false, Active = true, ZIndex = 18}, mapFrame)
+    corner(inspBar, 5)
+    make("UIStroke", {Color = C.Accent, Thickness = 1}, inspBar)
+    local inspTxt = make("TextLabel", {Size = UDim2.new(1, -150, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1,
+        Text = "", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 19}, inspBar)
+    local inspWpBtn = ovBtn(inspBar, "WAYPOINT", UDim2.fromOffset(66, 22), UDim2.new(1, -138, 0, 3), nil, 19, false)
+    local inspTpBtn = ovBtn(inspBar, "TP", UDim2.fromOffset(44, 22), UDim2.new(1, -68, 0, 3), nil, 19, true)
+    local inspClose = make("TextButton", {Size = UDim2.fromOffset(20, 22), Position = UDim2.new(1, -22, 0, 3), BackgroundTransparency = 1,
+        Text = "x", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.Dim, AutoButtonColor = false, ZIndex = 19}, inspBar)
+
+    -- DOCK bawah: kartu info pintar (collapsed 1 baris, expand untuk detail lengkap)
+    local detail = make("Frame", {Size = UDim2.new(1, -12, 0, DOCK), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, -6), BackgroundColor3 = C.Panel,
+        BackgroundTransparency = 0.04, BorderSizePixel = 0, Active = true, ClipsDescendants = true, ZIndex = 25}, mapFrame)
     corner(detail, 6)
     local dStroke = make("UIStroke", {Color = C.Border, Thickness = 1}, detail)
     reg(function(c) if MP.selectedCall then dStroke.Color = c end end)
-    local dAccent = make("Frame", {Size = UDim2.new(0, 3, 1, -10), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 5}, detail)
+    local dAccent = make("Frame", {Size = UDim2.new(0, 3, 0, DOCK - 14), Position = UDim2.fromOffset(5, 7), BackgroundColor3 = C.Accent, BorderSizePixel = 0, ZIndex = 26}, detail)
     corner(dAccent, 2)
     reg(function(c) dAccent.BackgroundColor3 = c end)
+    local dTitle = make("TextLabel", {Size = UDim2.new(1, -204, 0, 20), Position = UDim2.fromOffset(14, 5), BackgroundTransparency = 1,
+        Text = "Pilih incident / player di peta", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Text,
+        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 26}, detail)
+    local dStatus = make("TextLabel", {Size = UDim2.new(1, -204, 0, 16), Position = UDim2.fromOffset(14, 28), BackgroundTransparency = 1,
+        Text = "Siap", Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = C.Accent,
+        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 26}, detail)
+    local dMeta = make("TextLabel", {Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, Visible = false, Text = "", ZIndex = 26}, detail) -- dipertahankan (kompatibilitas)
 
-    local dTitle = make("TextLabel", {Size = UDim2.new(1, -180, 0, 18), Position = UDim2.fromOffset(14, 6), BackgroundTransparency = 1,
-        Text = "Pilih marker Call di peta untuk detail & teleport", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.Text,
-        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5}, detail)
-    local dMeta = make("TextLabel", {Size = UDim2.new(1, -180, 0, 48), Position = UDim2.fromOffset(14, 24), BackgroundTransparency = 1,
-        Text = "Ketuk penanda Call di peta atau gunakan tombol aksi cepat di atas.", TextWrapped = true, Font = Enum.Font.Code, TextSize = 9,
-        TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 5}, detail)
-    local dStatus = make("TextLabel", {Size = UDim2.new(1, -180, 0, 16), Position = UDim2.fromOffset(14, 76), BackgroundTransparency = 1,
-        Text = "Siap", Font = Enum.Font.GothamMedium, TextSize = 9, TextColor3 = C.Accent,
-        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5}, detail)
+    local EXTRA = 134
+    local detailOpen = false
+    local detailsMode = false
+    -- KARTU DASHBOARD (geser kiri/kanan): PLAYER (biru) / INCIDENT (merah) / UNIT (hijau)
+    local cardRow = make("ScrollingFrame", {Size = UDim2.new(1, -16, 0, 92), Position = UDim2.fromOffset(8, 54), BackgroundTransparency = 1, BorderSizePixel = 0,
+        ScrollBarThickness = 0, CanvasSize = UDim2.fromOffset(3 * 214 + 4, 0), ScrollingDirection = Enum.ScrollingDirection.X, Visible = false, ZIndex = 26}, detail)
+    local CARD = {}
+    local function mkCard(i, ic, title, col)
+        local f = make("Frame", {Size = UDim2.fromOffset(208, 90), Position = UDim2.fromOffset((i - 1) * 214, 0), BackgroundColor3 = C.Item2, BorderSizePixel = 0, ZIndex = 27}, cardRow)
+        corner(f, 5)
+        make("Frame", {Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = col, BorderSizePixel = 0, ZIndex = 28}, f)
+        local badge = make("TextLabel", {Size = UDim2.fromOffset(16, 14), Position = UDim2.fromOffset(5, 5), BackgroundColor3 = col, Text = ic, Font = Enum.Font.GothamBold,
+            TextSize = 9, TextColor3 = C.BG, BorderSizePixel = 0, ZIndex = 29}, f)
+        corner(badge, 3)
+        make("TextLabel", {Size = UDim2.new(1, -30, 0, 14), Position = UDim2.fromOffset(25, 5), BackgroundTransparency = 1, Text = title, Font = Enum.Font.GothamBold,
+            TextSize = 9, TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 29}, f)
+        local body = make("TextLabel", {Size = UDim2.new(1, -12, 1, -24), Position = UDim2.fromOffset(6, 22), BackgroundTransparency = 1, RichText = true, TextWrapped = true,
+            Text = "", Font = Enum.Font.Code, TextSize = 8, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+            TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 29}, f)
+        CARD[i] = {f = f, body = body}
+        return f
+    end
+    mkCard(1, "P", "PLAYER / LOKASI", Color3.fromRGB(70, 140, 255))
+    mkCard(2, "C", "CALL / INCIDENT", Color3.fromRGB(255, 70, 70))
+    mkCard(3, "U", "UNIT DI LOKASI", Color3.fromRGB(60, 230, 150))
+    local plAv = make("ImageLabel", {Size = UDim2.fromOffset(30, 30), Position = UDim2.new(1, -36, 0, 22), BackgroundColor3 = C.Item, Image = "", BorderSizePixel = 0,
+        Visible = false, ZIndex = 29}, CARD[1].f)
+    make("UICorner", {CornerRadius = UDim.new(1, 0)}, plAv)
+    CARD[1].body.Size = UDim2.new(1, -46, 1, -24)
+    local dAv = {}
+    for i = 1, 8 do
+        local a = make("ImageLabel", {Size = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(6 + (i - 1) * 24, 66), BackgroundColor3 = C.Item, Image = "", BorderSizePixel = 0,
+            Visible = false, ZIndex = 29}, CARD[3].f)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, a)
+        dAv[i] = a
+    end
+    CARD[3].body.Size = UDim2.new(1, -12, 1, -48)
+    -- baris aksi cepat per incident/player terpilih
+    local actRow = make("Frame", {Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 150), BackgroundTransparency = 1, Visible = false, ZIndex = 26}, detail)
+    local function actBtn(i, txt, primary)
+        local b = ovBtn(actRow, txt, UDim2.new(0.25, -4, 1, 0), UDim2.new((i - 1) * 0.25, (i - 1) * 1, 0, 0), nil, 27, primary)
+        b.TextSize = 9
+        return b
+    end
+    local bTP2 = actBtn(1, "TP TO CALL", true)
+    local bFocus = actBtn(2, "FOCUS MAP", false)
+    local bDet = actBtn(3, "DETAIL", false)
+    local bHide = actBtn(4, "HIDE MARKER", false)
+    local dScroll = make("ScrollingFrame", {Size = UDim2.new(1, -20, 1, -(186 + 6)), Position = UDim2.fromOffset(10, 184), BackgroundTransparency = 1,
+        BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false, ZIndex = 27}, detail)
+    local dBody = make("TextLabel", {Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, RichText = true,
+        TextWrapped = true, Text = "", Font = Enum.Font.Code, TextSize = 9, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 28}, dScroll)
 
-    local tpCallBtn = make("TextButton", {Size = UDim2.fromOffset(156, 40), Position = UDim2.new(1, -164, 0, 8), BackgroundColor3 = C.Accent,
-        Text = "TP TO THIS CALL", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.BG, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 6}, detail)
-    corner(tpCallBtn, 6)
-    reg(function(c) tpCallBtn.BackgroundColor3 = c end)
+    local dToggle = ovBtn(detail, "UP", UDim2.fromOffset(32, 38), UDim2.new(1, -6, 0, 7), Vector2.new(1, 0), 27, false)
+    local setWpBtn = ovBtn(detail, "WP", UDim2.fromOffset(40, 38), UDim2.new(1, -42, 0, 7), Vector2.new(1, 0), 27, false)
+    local tpCallBtn = ovBtn(detail, "TP TO THIS CALL", UDim2.fromOffset(104, 38), UDim2.new(1, -86, 0, 7), Vector2.new(1, 0), 27, true)
+    tpCallBtn.TextSize = 10
+    tpCallBtn.TextWrapped = true
+    local clrWpBtn = ovBtn(actRow, "CLEAR WP", UDim2.fromOffset(1, 1), UDim2.fromOffset(0, 0), nil, 27, false)
+    do
+        bTP2.Visible = false bFocus.Visible = false -- tombol ganda: TP sudah di header, fokus peta otomatis saat marker diketuk
+        setWpBtn.Parent = actRow
+        setWpBtn.Text = "WAYPOINT"
+        setWpBtn.TextSize = 9
+        for i, b in ipairs({setWpBtn, bDet, bHide}) do
+            b.Size = UDim2.new(1 / 3, -4, 1, 0)
+            b.Position = UDim2.new((i - 1) / 3, (i - 1) * 2, 0, 0)
+            b.Visible = true
+        end
+        tpCallBtn.Size = UDim2.fromOffset(132, 38)
+        tpCallBtn.Position = UDim2.new(1, -44, 0, 7)
+    end
+    clrWpBtn.Visible = false -- tombol lama dipertahankan (kompatibilitas); CLEAR WAYPOINT ada di GO
 
-    local setWpBtn = make("TextButton", {Size = UDim2.fromOffset(76, 28), Position = UDim2.new(1, -164, 0, 56), BackgroundColor3 = C.Item2,
-        Text = "SET WP", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Text, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 6}, detail)
-    corner(setWpBtn, 5)
-    make("UIStroke", {Color = C.Border, Thickness = 1}, setWpBtn)
+    local function layoutOverlays()
+        local h = detailOpen and (DOCK + EXTRA + (detailsMode and math.floor(rootH() * 0.3) or 0)) or DOCK
+        inspBar.Position = UDim2.new(0, 6, 1, -(h + 12))
+        for _, b in ipairs(U.rail) do b.Visible = not detailOpen end
+        if detailOpen then closePops() end
+    end
+    local function setDetailOpen(on)
+        detailOpen = on and true or false
+        if not detailOpen then detailsMode = false end
+        local extraD = detailsMode and math.floor(rootH() * 0.3) or 0
+        local h = detailOpen and (DOCK + EXTRA + extraD) or DOCK
+        cardRow.Visible = detailOpen
+        actRow.Visible = detailOpen
+        dScroll.Visible = detailOpen and detailsMode
+        dToggle.Text = detailOpen and "DN" or "UP"
+        bDet.Text = detailsMode and "RINGKAS" or "DETAIL"
+        tw(detail, {Size = UDim2.new(1, -12, 0, h)}, 0.16, Enum.EasingStyle.Quad)
+        layoutOverlays()
+        if MP.ui and MP.ui.updateDetail then MP.ui.updateDetail() end
+    end
+    U.setDetailOpen = setDetailOpen
+    dToggle.MouseButton1Click:Connect(function() setDetailOpen(not detailOpen) end)
+    bDet.MouseButton1Click:Connect(function() detailsMode = not detailsMode setDetailOpen(true) end)
+    bTP2.MouseButton1Click:Connect(function() if MP.ui and MP.ui.doTP then MP.ui.doTP() end end)
+    bFocus.MouseButton1Click:Connect(function()
+        local c = MP.selectedCall
+        if c and c.pos then
+            MP.followMe = false
+            MP.camX, MP.camZ = c.pos.X, c.pos.Z
+            MP.zoom = math.clamp(math.max(MP.zoom, 0.4), MP.minZoom, MP.maxZoom)
+            updateMeBtn()
+            if MP.ui and MP.ui.redrawAll then MP.ui.redrawAll() end
+        else
+            dStatus.Text = "Pilih marker dengan posisi valid dulu"
+        end
+    end)
+    MP.hidden = MP.hidden or {}
+    bHide.MouseButton1Click:Connect(function()
+        local c = MP.selectedCall
+        if not c then dStatus.Text = "Pilih marker dulu" return end
+        MP.hidden[c.uid] = not MP.hidden[c.uid] or nil
+        bHide.Text = MP.hidden[c.uid] and "SHOW MARKER" or "HIDE MARKER"
+        if MP.ui and MP.ui.refreshMarkers then MP.ui.refreshMarkers() end
+    end)
+    dTitle.Parent = detail
+    tabT.holder.Visible = false
 
-    local clrWpBtn = make("TextButton", {Size = UDim2.fromOffset(76, 28), Position = UDim2.new(1, -84, 0, 56), BackgroundColor3 = C.Item2,
-        Text = "CLEAR WP", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 6}, detail)
-    corner(clrWpBtn, 5)
-    make("UIStroke", {Color = C.Border, Thickness = 1}, clrWpBtn)
+    -- kategori: HD Map = mode peta penuh (tanpa scroll); kategori lain = halaman kartu biasa
+    tabT.onCat = function(nm)
+        local isMap = (nm == "HD Map")
+        if not U.full then root.Visible = isMap end
+        if tabT.catBar then tabT.catBar.Visible = not isMap end
+        tabT.holder.Visible = not isMap
+        PAGE.ScrollingEnabled = not isMap
+        PAGE.ScrollBarThickness = isMap and 0 or 3
+        PAGE.AutomaticCanvasSize = isMap and Enum.AutomaticSize.None or Enum.AutomaticSize.Y
+        if isMap then PAGE.CanvasSize = UDim2.new() end
+        PAGE.CanvasPosition = Vector2.zero
+        closePops()
+    end
+
+    -- cubit 2 jari (HP): zoom peta
+    do
+        local base, lastT = nil, 0
+        X.mapAddConn(UIS.TouchPinch, function(_, scale, _, state)
+            if not X.isShown(mapFrame) then return end
+            if state == Enum.UserInputState.Begin then
+                base = MP.zoom
+            elseif state == Enum.UserInputState.Change and base then
+                if tick() - lastT < 0.04 then return end
+                lastT = tick()
+                MP.zoom = math.clamp(base * scale, MP.minZoom, MP.maxZoom)
+                if MP.ui and MP.ui.redrawAll then MP.ui.redrawAll() end
+            end
+        end)
+    end
 
     -- World <-> Screen Coordinate Projection
     local function w2s(wx, wz)
@@ -10945,27 +13393,262 @@ function X.buildMapTab()
         return MP.camX + (sx - mw * 0.5) / MP.zoom, MP.camZ + (sy - mh * 0.5) / MP.zoom
     end
 
+    local function esc(v) return (tostring(v == nil and "-" or v):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+    local function fmtAge(sec)
+        sec = math.max(0, math.floor(sec or 0))
+        if sec < 60 then return sec .. " dtk" end
+        return math.floor(sec / 60) .. " mnt " .. (sec % 60) .. " dtk"
+    end
+    local function avHead(uid) return X.avImage(uid) end
+    --// isi kartu dashboard dari data nyata (tanpa data dummy; yang tidak ada ditulis DATA NOT AVAILABLE)
+    local function fillCards(c)
+        local r = myRoot()
+        local function nearestCall()
+            local best, bd
+            if r then
+                for _, k in ipairs(X.mapCollectCalls() or {}) do
+                    if k.pos then
+                        local d = (k.pos - r.Position).Magnitude
+                        if not bd or d < bd then best, bd = k, d end
+                    end
+                end
+            end
+            return best, bd
+        end
+        -- KARTU 1: PLAYER (yang dipilih, atau kamu sendiri)
+        local pl, pPos, who, teamTxt, stTxt
+        if c and c.isPlayer then
+            pl, pPos = c.plr, c.pos
+            who = tostring(c.display) .. " (@" .. tostring(c.name) .. ")"
+            local it = c.intel
+            teamTxt = it and (tostring(it.dept) .. " / " .. tostring(it.rankTitle or it.division)) or (c.isUnit and "POLICE" or "CIVILIAN")
+            stTxt = tostring(c.act or c.status or "DATA NOT AVAILABLE")
+        else
+            pl, pPos = LP, r and r.Position or nil
+            who = tostring(LP.DisplayName) .. " (kamu)"
+            local okT, tm = pcall(X.teamOf, LP)
+            teamTxt = okT and tm and tostring(tm.name or tm.key) or "DATA NOT AVAILABLE"
+            local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            stTxt = (hum and hum.SeatPart) and "DI KENDARAAN" or (hum and "DI LUAR KENDARAAN" or "DATA NOT AVAILABLE")
+        end
+        local nc, nd = nil, nil
+        if pPos then
+            for _, k in ipairs(X.mapCollectCalls() or {}) do
+                if k.pos then
+                    local d = (k.pos - pPos).Magnitude
+                    if not nd or d < nd then nc, nd = k, d end
+                end
+            end
+        end
+        local loc = pPos and (X.nearLandmark(pPos, 400) or "Area terbuka") or "DATA NOT AVAILABLE"
+        local vehTxt = (c and c.isPlayer) and c.vehicle or X.mapPlayerVehicle(LP)
+        local jarak = (c and c.isPlayer and pPos and r) and (math.floor((pPos - r.Position).Magnitude) .. " m") or "-"
+        CARD[1].body.Text = string.format("<b>%s</b>\nTeam : %s | Jarak: %s\nXYZ  : %s\nArea : %s\nStatus: %s\nMobil: %s\nCall terdekat: %s",
+            esc(who), esc(teamTxt), jarak, pPos and string.format("%.0f, %.0f, %.0f", pPos.X, pPos.Y, pPos.Z) or "DATA NOT AVAILABLE", esc(X.cut(loc, 26)), esc(stTxt),
+            esc(vehTxt or "tidak di kendaraan"), nc and (esc(X.cut(tostring(nc.title), 14)) .. " " .. math.floor(nd) .. " m") or "tidak ada")
+        local uidShow = (c and c.isPlayer and c.userId) or LP.UserId
+        X.setAvatar(plAv, uidShow)
+        plAv.Visible = true
+        do
+            local vp = (c and c.isPlayer) and c.plr or LP
+            pcall(X.vehThumb, CARD[1].f, (c and c.isPlayer) and c.vehicle or X.mapPlayerVehicle(LP), X.playerVehModel(vp))
+        end
+        -- KARTU 2: CALL / INCIDENT
+        local dist = (c and c.pos and r) and (math.floor((c.pos - r.Position).Magnitude) .. " m") or "DATA NOT AVAILABLE"
+        if c and c.isIncident then
+            local acts = {}
+            for i, a in ipairs(c.actors or {}) do if i <= 2 then acts[#acts + 1] = tostring(a.name) .. " (" .. tostring(a.state) .. ")" end end
+            local ringkas = string.format("%s di %s, status %s, %d unit terlihat", tostring(c.title or "-"), tostring(c.location or "lokasi tidak diketahui"), tostring(c.status), #(c.units or {}))
+            CARD[2].body.Text = string.format("<b>#%s %s</b>\nLokasi: %s\nXYZ  : %s\nStatus: %s | Jarak %s\nAktor: %s\n%s",
+                esc(c.callId), esc(X.cut(tostring(c.title), 22)), esc(X.cut(tostring(c.location), 24)),
+                c.pos and string.format("%.0f, %.0f, %.0f", c.pos.X, c.pos.Y, c.pos.Z) or "DATA NOT AVAILABLE", esc(c.status), dist,
+                #acts > 0 and esc(X.cut(table.concat(acts, "; "), 30)) or "tidak ada (DATA NOT AVAILABLE)", esc(X.cut(ringkas, 60)))
+        elseif c and c.isPlayer then
+            local cid = c.cid
+            CARD[2].body.Text = (cid ~= nil and tostring(cid) ~= "" and tostring(cid) ~= "0") and ("Player ini terhubung ke call <b>#" .. esc(cid) .. "</b>") or "Player tidak sedang di call (DATA NOT AVAILABLE)"
+        elseif c and c.isNpc then
+            local rc, rd
+            for _, k in ipairs(X.mapCollectCalls() or {}) do
+                if k.pos and c.pos then
+                    local d = (k.pos - c.pos).Magnitude
+                    if d < 90 and (not rd or d < rd) then rc, rd = k, d end
+                end
+            end
+            CARD[2].body.Text = string.format("<b>%s</b>\nStatus: <b>%s</b> | %s\nJarak: %s | sejak %s\nCall terkait: %s\nOleh: %s | %s",
+                esc(X.cut(tostring(c.name), 24)), esc(c.status), esc(X.cut(tostring(c.location), 14)), dist, fmtAge(tick() - (c.since or tick())),
+                rc and ("#" .. esc(rc.callId) .. " " .. math.floor(rd) .. "m") or "tidak ada dalam 90 m", esc(X.cut(tostring(c.byName or "-"), 12)), esc(X.cut(tostring(c.src), 26)))
+        elseif c then
+            CARD[2].body.Text = string.format("<b>%s</b>\nLokasi: %s\nJarak: %s\nStatus: %s", esc(X.cut(tostring(c.title or "-"), 26)), esc(X.cut(tostring(c.location or "-"), 26)), dist, esc(c.status or "Active"))
+        else
+            CARD[2].body.Text = "Ketuk marker incident di peta untuk melihat nama call, jenis, lokasi, koordinat, aktor, unit, status, dan jarak."
+        end
+        -- KARTU 3: UNIT
+        for i = 1, #dAv do dAv[i].Visible = false end
+        if c and c.isIncident then
+            local lines = {string.format("<b>%d unit</b> (lokasi %d / menuju %d)", #(c.units or {}), c.nOnScene or 0, c.nEnRoute or 0)}
+            for i, u in ipairs(c.units or {}) do
+                if i <= 3 then
+                    local tn = ""
+                    pcall(function() local p = Players:GetPlayerByUserId(u.userId) if p then local t = X.teamOf(p) tn = tostring(t.name or t.key) end end)
+                    lines[#lines + 1] = esc(X.cut(tostring(u.display), 10)) .. (tn ~= "" and (" [" .. esc(X.cut(tn, 8)) .. "]") or "") .. " " .. esc(u.state or "NEARBY") .. (u.dist and (" " .. math.floor(u.dist) .. "m") or "")
+                end
+                if i <= #dAv and u.userId then X.setAvatar(dAv[i], u.userId) dAv[i].Visible = true end
+            end
+            CARD[3].body.Text = table.concat(lines, "\n")
+        elseif c and c.isNpc then
+            local bd, bu
+            if c.pos then bd, bu = X.transportNearest(c.pos) end
+            CARD[3].body.Text = "<b>TRANSPORT</b>\n" .. (bd and (esc(bu) .. "\n" .. math.floor(bd) .. " m dari NPC") or "Tidak ada van transport terlihat (DATA NOT AVAILABLE)")
+        else
+            local n = 0
+            for _, p in ipairs(X.mapCollectPlayers() or {}) do if p.isUnit and not p.dc then n = n + 1 end end
+            CARD[3].body.Text = "Unit polisi online di peta: <b>" .. n .. "</b>\nPilih incident untuk melihat unit di lokasi, team, status, dan hubungannya dengan kejadian."
+        end
+        bHide.Text = (c and MP.hidden[c.uid]) and "SHOW MARKER" or "HIDE MARKER"
+        bTP2.Text = (c and c.isPlayer) and "TP TO PLAYER" or ((c and c.isNpc) and "TP TO NPC" or "TP TO CALL")
+    end
     local function updateDetailPanel()
         local c = MP.selectedCall
+        for i = 1, #dAv do dAv[i].Visible = false end
         if not c then
             dStroke.Color = C.Border
-            dTitle.Text = "Pilih marker Call di peta untuk detail & teleport"
-            dMeta.Text = "Nama Kejadian: DATA NOT AVAILABLE\nNomor Call: -  |  Lokasi: -  |  Status: -"
+            dTitle.Text = "Pilih incident / player di peta untuk detail & teleport"
+            dMeta.Text = "Satu kejadian = satu marker. Ketuk marker untuk melihat actor, unit, status, dan tombol TP."
+            dBody.Text = ""
+            tpCallBtn.Text = "TP TO THIS CALL"
+            fillCards(nil)
             return
         end
         dStroke.Color = C.Accent
         local r = myRoot()
         local distTxt = (r and c.pos) and (math.floor((c.pos - r.Position).Magnitude) .. " m") or "DATA NOT AVAILABLE"
         local coordTxt = c.pos and string.format("%.1f, %.1f, %.1f", c.pos.X, c.pos.Y, c.pos.Z) or "DATA NOT AVAILABLE"
-        dTitle.Text = string.format("#%s  %s", tostring(c.callId or "DATA NOT AVAILABLE"), tostring(c.title or "DATA NOT AVAILABLE"))
-        dMeta.Text = string.format(
-            "Lokasi: %s  |  Jarak: %s\nKoordinat: %s\nStatus: %s",
-            tostring(c.location or "DATA NOT AVAILABLE"),
-            distTxt,
-            coordTxt,
-            tostring(c.status or "Active")
-        )
+        local now = tick()
+        local L = {}
+        if c.isPlayer then
+            tpCallBtn.Text = "TP TO PLAYER"
+            local it = c.intel
+            dTitle.Text = tostring(c.title)
+            local posSrc = c.dc and ("DISCONNECTED (" .. fmtAge(c.age) .. " lalu, posisi terakhir)")
+                or (c.srcLive and "POSISI LIVE" or ("LAST KNOWN POSITION (" .. fmtAge(c.age) .. " lalu, bukan posisi sekarang)"))
+            dMeta.Text = string.format("ID %s | %s | %s\nXYZ %s | Jarak %s\n%s\nLokasi %s | Kendaraan %s",
+                tostring(c.userId), it and (it.dept or "-") or "DATA NOT AVAILABLE", it and tostring(it.duty or "-") or "-",
+                coordTxt, distTxt, posSrc, tostring(c.location or "DATA NOT AVAILABLE"), tostring(c.vehicle or "-"))
+            L[#L + 1] = "<b>PLAYER</b>"
+            L[#L + 1] = "Display/User : " .. esc(c.display) .. " (@" .. esc(c.name) .. ")  ID " .. esc(c.userId)
+            L[#L + 1] = "Tipe         : " .. (c.isUnit and "POLICE UNIT" or "CIVILIAN")
+            if it then
+                L[#L + 1] = "Dept/Divisi  : " .. esc(it.dept) .. " / " .. esc(it.division)
+                L[#L + 1] = "Pangkat/Unit : " .. esc(it.rankTitle) .. " / " .. esc(it.unitId or "-")
+                L[#L + 1] = "Duty status  : " .. esc(it.duty) .. (it.needHelp and "  <b>MINTA BANTUAN</b>" or "")
+            else
+                L[#L + 1] = "Dept/Pangkat : DATA NOT AVAILABLE"
+            end
+            L[#L + 1] = "Aktivitas    : " .. esc(c.act or "DATA NOT AVAILABLE") .. "  | HP " .. esc(c.hp or "-")
+            L[#L + 1] = "Kendaraan    : " .. esc(c.vehicle or "tidak sedang di kendaraan / DATA NOT AVAILABLE")
+            L[#L + 1] = "Lokasi       : " .. esc(c.location)
+            L[#L + 1] = "Koordinat    : " .. coordTxt
+            L[#L + 1] = "Jarak        : " .. distTxt
+            L[#L + 1] = "Posisi       : " .. posSrc
+            L[#L + 1] = "Call aktif   : " .. (c.cid ~= nil and tostring(c.cid) ~= "" and tostring(c.cid) ~= "0" and ("#" .. tostring(c.cid)) or "-")
+            if c.userId then X.setAvatar(dAv[1], c.userId) dAv[1].Visible = detailOpen end
+        elseif c.isNpc then
+            tpCallBtn.Text = (c.npcStatus == "TRANSPORTED") and "TP KE POS TERAKHIR" or "TP TO NPC"
+            local col = X.mapHex(X.NPC_COL[c.npcStatus] or X.NPC_COL.UNKNOWN)
+            dTitle.Text = tostring(c.name) .. "  [" .. tostring(c.status) .. "]"
+            dMeta.Text = string.format("Status: %s | Jarak %s\nXYZ %s\nSejak %s lalu | sumber: %s\nLokasi %s", tostring(c.status), distTxt, coordTxt, fmtAge(now - (c.since or now)), tostring(c.src), tostring(c.location))
+            L[#L + 1] = "<b>NPC DETAIL</b>"
+            L[#L + 1] = "Nama/ID      : " .. esc(c.name) .. (c.npcSeed and (" (seed " .. esc(c.npcSeed) .. ")") or "")
+            L[#L + 1] = "Status       : <font color=\"" .. col .. "\"><b>" .. esc(c.status) .. "</b></font>"
+            L[#L + 1] = "Sumber status: " .. esc(c.src)
+            L[#L + 1] = "Berubah      : " .. fmtAge(now - (c.since or now)) .. " lalu" .. (c.prev and (" (sebelumnya " .. esc(X.NPC_LBL[c.prev] or c.prev) .. ")") or "")
+            L[#L + 1] = "Diborgol oleh: " .. (c.byName and (esc(c.byName) .. (c.byMe and " (KAMU)" or "")) or "DATA NOT AVAILABLE")
+            if c.cuffAt then
+                local okT, srv = pcall(function() return workspace:GetServerTimeNow() end)
+                if okT and srv - c.cuffAt >= 0 and srv - c.cuffAt < 86400 then L[#L + 1] = "Borgol sejak : " .. fmtAge(srv - c.cuffAt) .. " lalu (jam server game)" end
+            end
+            L[#L + 1] = "Jenis        : " .. esc(c.kind or "DATA NOT AVAILABLE") .. (c.kind == "driver" and " (pengemudi / traffic stop)" or "")
+            if c.carName then L[#L + 1] = "Berada di    : " .. esc(c.carName) end
+            if c.say and c.say ~= "" then L[#L + 1] = "Ucapan akhir : \"" .. esc(X.cut(tostring(c.say), 60)) .. "\"" end
+            L[#L + 1] = "Aktivitas    : " .. esc(c.act or "DATA NOT AVAILABLE") .. (c.armed and "  | BERSENJATA" or "")
+            L[#L + 1] = "Jalan/Lokasi : " .. esc(c.street or c.location)
+            L[#L + 1] = "Koordinat    : " .. coordTxt
+            L[#L + 1] = "Jarak        : " .. distTxt
+            local bd, bu = nil, nil
+            if c.pos then bd, bu = X.transportNearest(c.pos) end
+            L[#L + 1] = "Van transport: " .. (bd and (esc(bu) .. " " .. math.floor(bd) .. " m") or "tidak ada yang terlihat (DATA NOT AVAILABLE)")
+            if c.npcStatus == "TRANSPORTED" then L[#L + 1] = "Catatan      : TRANSPORTED = inferensi (NPC hilang saat proses angkut); game tidak membuka status selesai." end
+            if c.npcStatus == "PENDING" and tostring(c.src):find("inferensi", 1, true) then L[#L + 1] = "Catatan      : PENDING dari kedekatan van (<25 stud), bukan flag game." end
+        elseif c.isIncident and c.resolved then
+            tpCallBtn.Text = "TP TO LOKASI"
+            dTitle.Text = string.format("#%s  %s  [%s]", tostring(c.callId or "-"), tostring(c.title), tostring(c.status))
+            dMeta.Text = string.format("Lokasi: %s  |  Jarak: %s\nKoordinat: %s\nStatus: %s  |  ditutup %s lalu\nUnit maks terlihat: %s  |  penangkapan terlihat: %s",
+                tostring(c.location), distTxt, coordTxt, tostring(c.status), fmtAge(c.closedAge), tostring(c.nUnits or 0), c.apprehended and "ya" or "tidak")
+            L[#L + 1] = "<b>RIWAYAT INCIDENT</b>"
+            L[#L + 1] = "Jenis    : " .. esc(c.title)
+            L[#L + 1] = "ID       : #" .. esc(c.callId)
+            L[#L + 1] = "Lokasi   : " .. esc(c.location)
+            L[#L + 1] = "Koordinat: " .. coordTxt
+            L[#L + 1] = "Status   : " .. esc(c.status) .. " (ditutup " .. fmtAge(c.closedAge) .. " lalu)"
+            L[#L + 1] = "Catatan  : status akhir diturunkan dari perilaku (call hilang; ada unit/penangkapan = RESOLVED, tidak ada = CANCELLED). Game tidak membuka alasan penutupan."
+        elseif c.isIncident then
+            tpCallBtn.Text = "TP TO INCIDENT"
+            dTitle.Text = string.format("#%s  %s", tostring(c.callId or "-"), tostring(c.title or "DATA NOT AVAILABLE"))
+            local hist = ""
+            for i = math.max(1, #(c.log or {}) - 2), #(c.log or {}) do hist = hist .. (hist ~= "" and " > " or "") .. c.log[i][1] end
+            dMeta.Text = string.format("Lokasi: %s  |  Jarak: %s\nKoordinat: %s\nStatus: %s  |  actor %d  |  unit %d (lokasi %d / menuju %d)\nRiwayat: %s",
+                tostring(c.location or "DATA NOT AVAILABLE"), distTxt, coordTxt, tostring(c.status), #(c.actors or {}), #(c.units or {}),
+                c.nOnScene or 0, c.nEnRoute or 0, hist ~= "" and hist or "-")
+            local col = X.mapHex(X.mapIncColor(c.status))
+            L[#L + 1] = "<b>INCIDENT OVERVIEW</b>"
+            L[#L + 1] = "Jenis       : " .. esc(c.title)
+            L[#L + 1] = "Incident ID : #" .. esc(c.callId)
+            L[#L + 1] = "Lokasi      : " .. esc(c.location)
+            L[#L + 1] = "Koordinat   : " .. coordTxt .. (c.exact and " (pasti)" or " (perkiraan dari nama tempat)")
+            L[#L + 1] = "Jarak       : " .. distTxt
+            L[#L + 1] = "Terlihat    : " .. fmtAge(now - (c.firstSeen or now)) .. " lalu (sejak script melihat; jam kejadian asli tidak dibuka game)"
+            L[#L + 1] = "Status      : <font color=\"" .. col .. "\"><b>" .. esc(c.status) .. "</b></font>" .. (c.rawStatus and (" | status game: " .. esc(c.rawStatus)) or "")
+            L[#L + 1] = "Sumber data : " .. esc(table.concat(c.linked or {}, " + "))
+            L[#L + 1] = ""
+            L[#L + 1] = "<b>ACTOR / SUSPECT (" .. #(c.actors or {}) .. ")</b>"
+            if #(c.actors or {}) == 0 then
+                L[#L + 1] = "Tidak ada NPC bertanda suspect/borgol/ditahan dalam 70 stud dari TKP (nama actor & pelapor tidak dibuka game)."
+            else
+                for i, a in ipairs(c.actors) do
+                    if i > 6 then break end
+                    L[#L + 1] = "- " .. esc(a.name) .. " | <b>" .. esc(a.state) .. "</b> | " .. esc(a.act or "-") .. " | " .. math.floor(a.dist or 0) .. " m dari TKP"
+                end
+            end
+            local vs, seen = {}, {}
+            for _, u in ipairs(c.units or {}) do if u.vehicle and not seen[u.vehicle] then seen[u.vehicle] = true vs[#vs + 1] = u.vehicle end end
+            L[#L + 1] = "Kendaraan unit: " .. (#vs > 0 and esc(table.concat(vs, ", ")) or "DATA NOT AVAILABLE")
+            L[#L + 1] = ""
+            L[#L + 1] = "<b>POLICE RESPONSE</b>"
+            L[#L + 1] = "Total " .. #(c.units or {}) .. " unit | di lokasi " .. (c.nOnScene or 0) .. " | menuju " .. (c.nEnRoute or 0)
+            for i, u in ipairs(c.units or {}) do
+                if i > 8 then break end
+                L[#L + 1] = "- " .. esc(u.display) .. " (@" .. esc(u.name) .. ")" .. (u.me and " [KAMU]" or "") .. (u.rank and (" [" .. esc(u.rank) .. "]") or "")
+                    .. " " .. esc(u.state or "NEARBY") .. (u.dist and (" " .. math.floor(u.dist) .. " m") or "") .. (u.live and "" or (" | LAST KNOWN " .. fmtAge(u.age)))
+                if i <= 8 then X.setAvatar(dAv[i], u.userId) dAv[i].Visible = detailOpen end
+            end
+            if #(c.backup or {}) > 0 then L[#L + 1] = "Minta backup : " .. esc(table.concat(c.backup, ", ")) end
+            if #(c.events or {}) > 0 then L[#L + 1] = "Event terkait: " .. esc(table.concat(c.events, ", ")) end
+            if c.pursuitPos then L[#L + 1] = "Pursuit aktif di dekat TKP" end
+            L[#L + 1] = ""
+            L[#L + 1] = "<b>RIWAYAT STATUS</b>"
+            for i, h in ipairs(c.log or {}) do L[#L + 1] = "- " .. esc(h[1]) .. " (" .. fmtAge(now - h[2]) .. " lalu)" end
+        else
+            tpCallBtn.Text = "TP TO THIS CALL"
+            dTitle.Text = string.format("#%s  %s", tostring(c.callId or "DATA NOT AVAILABLE"), tostring(c.title or "DATA NOT AVAILABLE"))
+            dMeta.Text = string.format("Lokasi: %s  |  Jarak: %s\nKoordinat: %s\nStatus: %s", tostring(c.location or "DATA NOT AVAILABLE"), distTxt, coordTxt, tostring(c.status or "Active"))
+            L[#L + 1] = "<b>" .. esc(c.tag) .. "</b> (tidak tergabung ke incident: tidak ada bukti hubungan data)"
+            L[#L + 1] = "Judul: " .. esc(c.title) .. " | Lokasi: " .. esc(c.location)
+        end
+        dBody.Text = table.concat(L, "\n")
+        fillCards(c)
     end
+    MP.ui = MP.ui or {}
+    MP.ui.updateDetail = updateDetailPanel
 
     -- Draw vector geometry (roads, buildings, water, landmarks) using pooled frames
     local function ensurePool(pool, parent, z, isLbl)
@@ -11103,21 +13786,35 @@ function X.buildMapTab()
     local currentCalls = {}
     local function getMarkerBtn(idx)
         if MP.markerPool[idx] then return MP.markerPool[idx] end
-        local btn = make("TextButton", {Size = UDim2.fromOffset(30, 30), AnchorPoint = Vector2.new(0.5, 0.5),
+        local btn = make("TextButton", {Size = UDim2.fromOffset(32, 32), AnchorPoint = Vector2.new(0.5, 0.5),
             BackgroundColor3 = C.Panel, Text = "", AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 10}, markerLayer)
         make("UICorner", {CornerRadius = UDim.new(1, 0)}, btn)
         local st = make("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 1.5}, btn)
         local ic = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "C",
             Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), ZIndex = 11}, btn)
-        local tag = make("TextLabel", {Size = UDim2.fromOffset(96, 14), Position = UDim2.fromOffset(-33, 30),
+        local av = make("ImageLabel", {Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2), BackgroundTransparency = 1, Image = "",
+            Visible = false, ZIndex = 12}, btn)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, av)
+        local badge = make("TextLabel", {Size = UDim2.fromOffset(34, 12), Position = UDim2.new(1, -8, 0, -10), BackgroundColor3 = C.BG, BackgroundTransparency = 0.1,
+            Text = "", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = C.Text, BorderSizePixel = 0, Visible = false, ZIndex = 13}, btn)
+        corner(badge, 3)
+        local tag = make("TextLabel", {Size = UDim2.fromOffset(132, 14), Position = UDim2.new(0.5, -66, 1, 2),
             BackgroundColor3 = C.BG, BackgroundTransparency = 0.2, Text = "", Font = Enum.Font.Code, TextSize = 8,
-            TextColor3 = C.Text, BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 11}, btn)
+            TextColor3 = C.Text, BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 13}, btn)
         corner(tag, 3)
-        local slot = {btn = btn, st = st, ic = ic, tag = tag, call = nil}
+        local slot = {btn = btn, st = st, ic = ic, av = av, badge = badge, tag = tag, call = nil}
         btn.MouseButton1Click:Connect(function()
-            if not slot.call then return end
-            MP.selectedUid = slot.call.uid
-            MP.selectedCall = slot.call
+            local c = slot.call
+            if not c then return end
+            MP.selectedUid = c.uid
+            MP.selectedCall = c
+            if c.pos then
+                MP.followMe = false
+                MP.camX, MP.camZ = c.pos.X, c.pos.Z -- fokus ke lokasi yang dipilih
+                updateMeBtn()
+                if MP.ui and MP.ui.redrawGeo then MP.ui.redrawGeo() end
+            end
+            setDetailOpen(detailOpen or rootH() >= 420)
             updateDetailPanel()
             if MP.ui and MP.ui.refreshMarkers then MP.ui.refreshMarkers() end
         end)
@@ -11135,9 +13832,44 @@ function X.buildMapTab()
         lineFrame.Visible = true
     end
 
+    local subPool = {}
+    local function getSub(i)
+        if subPool[i] then return subPool[i] end
+        local f = make("Frame", {Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.Panel, BorderSizePixel = 0,
+            Visible = false, ZIndex = 9}, markerLayer)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, f)
+        local st = make("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 1.5}, f)
+        local lbl = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "A", Font = Enum.Font.GothamBold, TextSize = 10,
+            TextColor3 = Color3.new(1, 1, 1), ZIndex = 10}, f)
+        local av = make("ImageLabel", {Size = UDim2.new(1, -3, 1, -3), Position = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, Image = "", Visible = false, ZIndex = 11}, f)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, av)
+        local ln = make("Frame", {Size = UDim2.fromOffset(0, 1), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+            BackgroundTransparency = 0.5, BorderSizePixel = 0, Visible = false, ZIndex = 6}, lineLayer)
+        subPool[i] = {f = f, st = st, lbl = lbl, av = av, ln = ln}
+        return subPool[i]
+    end
+
+    local spreadDirs = {{16, 0}, {0, 16}, {-16, 0}, {0, -16}, {16, 16}, {-16, 16}}
     local function refreshMarkers()
+        local now = tick()
         local calls = X.mapCollectCalls()
-        currentCalls = calls
+        local resolved = X.mapResolvedItems()
+        local okP, plist = pcall(X.mapCollectPlayers)
+        if not okP or type(plist) ~= "table" then plist = {} end
+        local items = {}
+        for _, c in ipairs(calls) do items[#items + 1] = c end
+        for _, c in ipairs(resolved) do items[#items + 1] = c end
+        for _, c in ipairs(plist) do items[#items + 1] = c end
+        do
+            local okN, nlist = pcall(X.mapCollectNpcs)
+            if okN and type(nlist) == "table" then for _, c in ipairs(nlist) do items[#items + 1] = c end end
+        end
+        currentCalls = items
+        local nInc, nPol, nPlr = 0, 0, 0
+        for _, c in ipairs(calls) do if c.isIncident then nInc = nInc + 1 end end
+        for _, c in ipairs(plist) do
+            if not c.dc then nPlr = nPlr + 1 if c.isUnit then nPol = nPol + 1 end end
+        end
         local mw = mapFrame.AbsoluteSize.X
         local mh = mapFrame.AbsoluteSize.Y
         if mw < 10 or mh < 10 then return end
@@ -11148,8 +13880,6 @@ function X.buildMapTab()
             MP.camX, MP.camZ = myPos.X, myPos.Z
             redrawGeo()
         end
-
-        -- Update player marker & heading
         if myPos then
             local px, py = w2s(myPos.X, myPos.Z)
             meDot.Position = UDim2.fromOffset(px, py)
@@ -11160,40 +13890,161 @@ function X.buildMapTab()
             meDot.Visible = false
         end
 
-        -- Re-validate selected call (keep exact reference; clear if call ended)
+        -- validasi ulang incident/player terpilih (hilang dari data -> pilihan dibersihkan)
         if MP.selectedUid then
             local found
-            for _, c in ipairs(calls) do
-                if c.uid == MP.selectedUid then found = c break end
-            end
+            for _, c in ipairs(items) do if c.uid == MP.selectedUid then found = c break end end
             MP.selectedCall = found
-            if not found then MP.selectedUid = nil end
+            if not found then
+                MP.selectedUid = nil
+                MP.selSig = nil
+                dStatus.Text = "Pilihan sudah tidak aktif (call selesai/dibatalkan atau player keluar)"
+                dStatus.TextColor3 = Color3.fromRGB(255, 180, 70)
+                pcall(updateDetailPanel)
+            else
+                local sig = table.concat({tostring(found.status), tostring(#(found.units or {})), tostring(#(found.actors or {})), tostring(found.state), tostring(found.vehicle),
+                    found.pos and (math.floor(found.pos.X / 4) .. "," .. math.floor(found.pos.Z / 4)) or "-"}, "|")
+                local tn = tick()
+                if sig ~= MP.selSig or tn - (MP.selSigT or 0) > 2.5 then
+                    MP.selSig, MP.selSigT = sig, tn
+                    pcall(updateDetailPanel)
+                end
+            end
         end
 
-        -- Render Call markers
+        local f, q = MP.filter or "ALL", MP.query or ""
+        local function matchQuery(c)
+            if q == "" then return true end
+            local hay = string.lower(tostring(c.title or "") .. " " .. tostring(c.callId or "") .. " " .. tostring(c.location or "") .. " " .. tostring(c.name or "") .. " " .. tostring(c.userId or "")
+                .. " " .. tostring(c.npcStatus or "") .. " " .. tostring(c.isNpc and c.status or "") .. " " .. tostring(c.npcSeed or "") .. " " .. tostring(c.byName or "") .. " " .. tostring(c.kind or ""))
+            for _, u in ipairs(c.units or {}) do hay = hay .. " " .. string.lower(u.name .. " " .. u.display) end
+            return hay:find(q, 1, true) ~= nil
+        end
+        local LY = MP.layers or {}
+        local HID = MP.hidden or {}
+        local function passes(c)
+            if HID[c.uid] then return false end
+            if c.isNpc then
+                if LY.NPC == false then return false end
+                local nf = MP.npcFilter or "ALL"
+                if nf ~= "ALL" and c.npcStatus ~= nf then return false end
+                if q ~= "" then return matchQuery(c) and (f ~= "ME") end
+                if f ~= "ALL" and f ~= "NPC" then return false end
+                if nf == "ALL" and c.npcStatus == "ACTIVE" and not c.suspect and f ~= "NPC" then return false end -- NPC aktif biasa hanya lewat filter ACTIVE / NPC / cari
+                return true
+            end
+            if c.isPlayer then
+                if c.isUnit then if LY.POLISI == false then return false end elseif LY.WARGA == false then return false end
+            elseif c.isIncident and c.resolved then
+                if LY.SELESAI == false then return false end
+            elseif LY.CALL == false then
+                return false
+            end
+            if q ~= "" then return matchQuery(c) and (f ~= "ME") end
+            if f == "ME" then return false end
+            if c.isPlayer then
+                if f == "ALL" or f == "PLAYERS" then return true end
+                if f == "POLICE" then return c.isUnit and true or false end
+                if f == "CIVIL" then return not c.isUnit end
+                return false
+            elseif c.isIncident then
+                if c.resolved then return f == "RESOLVED" end
+                return f == "ALL" or f == "ACTIVE"
+            end
+            return f == "ALL" or c.category == f or c.tag == f
+        end
+
+        local placed = {}
+        local function spread(sx, sy)
+            for t = 0, 6 do
+                local px, py = sx, sy
+                if t > 0 then px, py = sx + spreadDirs[t][1], sy + spreadDirs[t][2] end
+                local clash = false
+                for _, p2 in ipairs(placed) do
+                    if math.abs(p2[1] - px) < 15 and math.abs(p2[2] - py) < 15 then clash = true break end
+                end
+                if not clash then placed[#placed + 1] = {px, py} return px, py end
+            end
+            placed[#placed + 1] = {sx, sy}
+            return sx, sy
+        end
+
         local used = 0
-        for _, c in ipairs(calls) do
-            local matchFilter = (MP.filter == "ALL") or (c.category == MP.filter) or (c.tag == MP.filter)
-            if matchFilter and c.pos then
+        for _, c in ipairs(items) do
+            if c.pos and passes(c) then
                 local sx, sy = w2s(c.pos.X, c.pos.Z)
                 if sx >= -30 and sx <= mw + 30 and sy >= -30 and sy <= mh + 30 then
+                    sx, sy = spread(sx, sy)
                     used = used + 1
                     local slot = getMarkerBtn(used)
                     slot.call = c
-                    local iconTxt, iconCol = X.mapCallStyle(c.category)
                     local isSel = (MP.selectedUid == c.uid)
-                    slot.btn.Position = UDim2.fromOffset(sx, sy)
-                    slot.btn.Size = isSel and UDim2.fromOffset(34, 34) or UDim2.fromOffset(28, 28)
-                    slot.btn.BackgroundColor3 = isSel and C.Accent or iconCol
-                    slot.st.Color = isSel and Color3.new(1, 1, 1) or C.BG
-                    slot.st.Thickness = isSel and 2.5 or 1.5
-                    slot.ic.Text = iconTxt
-                    slot.ic.TextColor3 = isSel and C.BG or Color3.new(1, 1, 1)
+                    local btn, st, ic, av, badge, tag = slot.btn, slot.st, slot.ic, slot.av, slot.badge, slot.tag
+                    av.Visible = false badge.Visible = false st.Transparency = 0
+                    ic.TextColor3 = Color3.new(1, 1, 1)
+                    btn.Position = UDim2.fromOffset(sx, sy)
+                    local sz = isSel and 38 or 32
                     local distStr = myPos and (math.floor((c.pos - myPos).Magnitude) .. "m") or "?"
-                    local idShort = (c.callId and c.callId ~= "DATA NOT AVAILABLE") and ("#" .. tostring(c.callId)) or c.tag
-                    slot.tag.Text = idShort .. " · " .. distStr
-                    slot.tag.TextColor3 = isSel and C.Accent or C.Text
-                    slot.btn.Visible = true
+                    if c.isPlayer then
+                        local ring = c.dc and Color3.fromRGB(90, 95, 105)
+                            or (c.srcLive and (c.isUnit and Color3.fromRGB(70, 140, 255) or Color3.fromRGB(215, 220, 230)) or Color3.fromRGB(240, 170, 50))
+                        btn.BackgroundColor3 = ring
+                        st.Color = isSel and Color3.new(1, 1, 1) or C.BG
+                        st.Thickness = isSel and 2.5 or 1.5
+                        btn.Size = UDim2.fromOffset(sz, sz)
+                        ic.Text = string.upper(string.sub(tostring(c.display or c.name or "?"), 1, 1))
+                        ic.TextColor3 = C.BG
+                        if c.userId then
+                            X.setAvatar(av, c.userId)
+                            av.ImageTransparency = (c.dc or not c.srcLive) and 0.5 or 0
+                            av.Visible = true
+                        end
+                        local mark = c.dc and "DC" or (c.srcLive and "" or "LK")
+                        if mark ~= "" then badge.Text = mark badge.Visible = true end
+                        tag.Text = X.cut(tostring(c.display or c.name), 11) .. " " .. distStr
+                        if LY.KENDARAAN ~= false and c.vehicle then
+                            tag.Text = tag.Text .. " " .. X.cut(tostring(c.vehicle), 12)
+                            if not badge.Visible then badge.Text = "CAR" badge.Visible = true end
+                        end
+                    elseif c.isNpc then
+                        local col = X.NPC_COL[c.npcStatus] or X.NPC_COL.UNKNOWN
+                        btn.BackgroundColor3 = col
+                        st.Color = isSel and Color3.new(1, 1, 1) or C.BG
+                        st.Thickness = isSel and 2.5 or 1.5
+                        btn.Size = UDim2.fromOffset(isSel and 28 or 22, isSel and 28 or 22)
+                        ic.Text = X.NPC_ICON[c.npcStatus] or "?"
+                        ic.TextColor3 = C.BG
+                        if c.npcStatus == "PENDING" and math.floor(now * 2) % 2 == 0 then st.Transparency = 0.5 end
+                        if c.byMe then badge.Text = "ME" badge.Visible = true end
+                        tag.Text = X.cut(tostring(c.name), 10) .. " " .. X.cut(tostring(c.npcStatus), 5) .. " " .. distStr
+                    elseif c.isIncident then
+                        local col = X.mapIncColor(c.status)
+                        btn.BackgroundColor3 = isSel and C.Accent or col
+                        st.Color = isSel and Color3.new(1, 1, 1) or C.BG
+                        st.Thickness = isSel and 2.5 or 1.5
+                        btn.Size = UDim2.fromOffset(sz, sz)
+                        if c.resolved then
+                            ic.Text = (c.status == "RESOLVED") and "OK" or "X"
+                            tag.Text = "#" .. tostring(c.callId or "?") .. " " .. tostring(c.status)
+                        else
+                            ic.Text = "!"
+                            badge.Text = string.format("%dA %dU", #(c.actors or {}), #(c.units or {}))
+                            badge.Visible = true
+                            if (c.status == "ACTIVE" or c.status == "UNIT EN ROUTE") and math.floor(now * 2.5) % 2 == 0 then st.Transparency = 0.6 end
+                            tag.Text = "#" .. tostring(c.callId or "?") .. " " .. distStr
+                        end
+                    else
+                        local iconTxt, iconCol = X.mapCallStyle(c.category)
+                        btn.BackgroundColor3 = isSel and C.Accent or iconCol
+                        st.Color = isSel and Color3.new(1, 1, 1) or C.BG
+                        st.Thickness = isSel and 2.5 or 1.5
+                        btn.Size = UDim2.fromOffset(isSel and 34 or 28, isSel and 34 or 28)
+                        ic.Text = iconTxt
+                        local idShort = (c.callId and c.callId ~= "DATA NOT AVAILABLE") and ("#" .. tostring(c.callId)) or c.tag
+                        tag.Text = idShort .. " " .. distStr
+                    end
+                    tag.TextColor3 = isSel and C.Accent or C.Text
+                    btn.Visible = true
                 end
             end
         end
@@ -11202,7 +14053,36 @@ function X.buildMapTab()
             MP.markerPool[i].btn.Visible = false
         end
 
-        -- Direction line to selected call
+        -- posisi actor & unit untuk incident terpilih (garis ke TKP)
+        local si = 0
+        local sel = MP.selectedCall
+        if sel and sel.isIncident and not sel.resolved and sel.pos then
+            local ix, iy = w2s(sel.pos.X, sel.pos.Z)
+            local function sub(pos, kind, obj)
+                if not pos or si >= 14 then return end
+                si = si + 1
+                local sp = getSub(si)
+                local ux, uy = w2s(pos.X, pos.Z)
+                sp.f.Position = UDim2.fromOffset(ux, uy)
+                if kind == "unit" then
+                    sp.f.BackgroundColor3 = obj.live and Color3.fromRGB(70, 140, 255) or Color3.fromRGB(240, 170, 50)
+                    sp.lbl.Text = string.upper(string.sub(obj.display or "U", 1, 1))
+                    X.setAvatar(sp.av, obj.userId)
+                    sp.av.Visible = true
+                else
+                    sp.f.BackgroundColor3 = Color3.fromRGB(255, 120, 40)
+                    sp.lbl.Text = "A"
+                    sp.av.Visible = false
+                end
+                sp.f.Visible = true
+                drawLine(sp.ln, ix, iy, ux, uy)
+            end
+            for _, u in ipairs(sel.units or {}) do sub(u.pos, "unit", u) end
+            if LY.ACTOR ~= false then for _, a in ipairs(sel.actors or {}) do sub(a.pos, "actor", a) end end
+        end
+        for i = si + 1, #subPool do subPool[i].f.Visible = false subPool[i].ln.Visible = false end
+
+        -- garis arah ke item terpilih
         if myPos and MP.selectedCall and MP.selectedCall.pos then
             local x1, y1 = w2s(myPos.X, myPos.Z)
             local x2, y2 = w2s(MP.selectedCall.pos.X, MP.selectedCall.pos.Z)
@@ -11211,7 +14091,6 @@ function X.buildMapTab()
             dirLine.Visible = false
         end
 
-        -- Waypoint pin & line
         if MP.waypoint and MP.waypoint.pos then
             local wx, wy = w2s(MP.waypoint.pos.X, MP.waypoint.pos.Z)
             wpPin.Position = UDim2.fromOffset(wx, wy)
@@ -11229,8 +14108,20 @@ function X.buildMapTab()
             wpLine.Visible = false
         end
 
-        local srcLabel = (MP.tiles and #MP.tiles > 0 and MP.showNativeImg) and ("ROBLOX HD TILES(" .. #MP.tiles .. ")+VEC") or ((MP.nativeMap and MP.showNativeImg) and "ROBLOX MAP+VECTOR" or "HD WORLD VECTOR")
-        mapHud.Text = string.format("%s  |  %d CALLS  |  ZOOM %.2f", srcLabel, #calls, MP.zoom)
+        local live = (math.floor(now * 1.5) % 2 == 0) and "(*)" or "( )"
+        do -- banner status peta: hanya tampil saat memuat / tile tidak ada
+            local tl = MP.tileLoad
+            if (not MP.tiles) or #MP.tiles == 0 then
+                mapHud.Text = "PETA BELUM TERSEDIA (mencoba otomatis " .. tostring(tl and tl.tried or 0) .. "x) - tekan SCAN bila lama"
+                mapHud.Visible = true
+            elseif tl and not tl.fin then
+                mapHud.Text = string.format("MEMUAT PETA %d/%d ...", tl.done or 0, tl.total or 0)
+                mapHud.Visible = true
+            else
+                mapHud.Visible = false
+            end
+        end
+        if MP.ui and MP.ui.paintStats then pcall(MP.ui.paintStats) end
         updateDetailPanel()
     end
 
@@ -11238,7 +14129,8 @@ function X.buildMapTab()
         redrawGeo()
         refreshMarkers()
     end
-    MP.ui = {redrawGeo = redrawGeo, refreshMarkers = refreshMarkers, redrawAll = redrawAll}
+    MP.ui = MP.ui or {}
+    MP.ui.redrawGeo, MP.ui.refreshMarkers, MP.ui.redrawAll = redrawGeo, refreshMarkers, redrawAll
 
     -- Wire quick bar buttons
     qBtn("TP TO NEAREST CALL", 1, 3, true, function()
@@ -11290,7 +14182,8 @@ function X.buildMapTab()
     end)
 
     -- Wire Detail Panel buttons
-    tpCallBtn.MouseButton1Click:Connect(function()
+    MP.ui = MP.ui or {}
+    MP.ui.doTP = function()
         local sel = MP.selectedCall
         if not sel then
             dStatus.Text = "Pilih marker Call terlebih dahulu"
@@ -11298,12 +14191,58 @@ function X.buildMapTab()
             notify("Pilih marker Call di peta")
             return
         end
+        if sel.isPlayer then
+            if sel.dc then
+                dStatus.Text = "Player sudah disconnect, TP dibatalkan"
+                dStatus.TextColor3 = Color3.fromRGB(255, 180, 70)
+            elseif sel.plr and X.tpPlayerFn then
+                dStatus.Text = "TP ke " .. tostring(sel.display) .. (sel.srcLive and "" or " (LAST KNOWN, diperbarui bila muncul)")
+                dStatus.TextColor3 = C.Accent
+                X.tpPlayerFn(sel.plr)
+            end
+            return
+        end
+        if sel.isNpc then
+            task.spawn(function()
+                local rec = X.NPCS.byUid[sel.uid]
+                local pos
+                if rec and rec.m and rec.m.Parent then
+                    local okp, pv = pcall(function() return rec.m:GetPivot().Position end)
+                    if okp then pos = pv end
+                end
+                pos = pos or (rec and rec.pos) or sel.pos
+                if not pos then
+                    dStatus.Text = "Posisi NPC tidak tersedia (DATA NOT AVAILABLE)"
+                    dStatus.TextColor3 = Color3.fromRGB(255, 180, 70)
+                    return
+                end
+                X.mapTeleport(pos, false, tostring(sel.name) .. " [" .. tostring(sel.status) .. "]", dStatus)
+            end)
+            return
+        end
         task.spawn(function()
-            local pos = sel.pos
-            if not pos and sel.raw then pos = X.incPos(sel.raw) end
-            X.mapTeleport(pos, sel.exact, "#" .. tostring(sel.callId or "?") .. " " .. tostring(sel.title or ""), dStatus)
+            -- selalu ambil data call TERBARU (bukan cache pilihan lama): id/uid harus masih ada, koordinat segar
+            local fresh
+            if sel.resolved then fresh = sel end -- riwayat selesai tidak ada di daftar call aktif: pakai data tersimpan
+            for _, k in ipairs((not fresh) and X.mapCollectCalls() or {}) do
+                if k.uid == sel.uid or (sel.callId ~= nil and k.callId == sel.callId) then fresh = k break end
+            end
+            if not fresh then
+                dStatus.Text = "Call sudah selesai / dibatalkan / berpindah: TP dibatalkan"
+                dStatus.TextColor3 = Color3.fromRGB(255, 180, 70)
+                notify("Call sudah tidak aktif")
+                MP.selectedUid, MP.selectedCall = nil, nil
+                pcall(updateDetailPanel)
+                return
+            end
+            sel = fresh
+            MP.selectedUid, MP.selectedCall = fresh.uid, fresh
+            local pos = fresh.pos
+            if not pos and fresh.raw then pos = X.incPos(fresh.raw) end
+            X.mapTeleport(pos, fresh.exact, "#" .. tostring(fresh.callId or "?") .. " " .. tostring(fresh.title or ""), dStatus)
         end)
-    end)
+    end
+    tpCallBtn.MouseButton1Click:Connect(MP.ui.doTP)
     setWpBtn.MouseButton1Click:Connect(function()
         local sel = MP.selectedCall
         if not sel or not sel.pos then
@@ -11384,16 +14323,31 @@ function X.buildMapTab()
 
     -- Initial scan & efficient update loop (only runs when tab is visible)
     X.mapScanWorld(false)
+    pcall(refreshMarkers) -- scan awal langsung (player + call), tanpa menunggu deteksi
     task.spawn(function()
+        local wasShown, lastScan = false, 0
         while running and root.Parent do
-            if X.isShown(mapFrame) then
+            local shown = X.isShown(mapFrame)
+            if shown then
+                if not wasShown or tick() - lastScan > 3 then
+                    lastScan = tick()
+                    task.spawn(X.scanIncidents) -- scan call langsung saat peta dibuka, lalu berkala (ada guard busy)
+                end
+                if (not MP.tiles or #MP.tiles == 0) and tick() - (MP.tileRetryT or 0) > 3 then
+                    MP.tileRetryT = tick()
+                    pcall(X.mapDetectNative)
+                    pcall(X.mapPreloadTiles)
+                    pcall(redrawGeo)
+                end
                 pcall(refreshMarkers)
             end
+            wasShown = shown
             task.wait(0.4)
         end
     end)
 
     ---------------------------------------------------------------- CATEGORY 1B: PERMANENT MAP DATABASE
+    T:Cat("Database")
     T:Section("PERMANENT MAP DATABASE — SCAN ONCE & AUTO-LOAD")
     T:Wide()
     local dbStatusBox = T:Raw(62)
@@ -11481,6 +14435,88 @@ function X.buildMapTab()
     refreshDbUI()
 
     ---------------------------------------------------------------- CATEGORY 2: HD ROBLOX ASSET GALLERY
+    ---------------------------------------------------------------- KENDARAAN TEAM (DB: ReplicatedStorage.VehicleSpawner.Previews + baca langsung dari Motor Pool)
+    T:Cat("Kendaraan Team")
+    T:Section("KENDARAAN PER TEAM")
+    T:Wide()
+    T:Note("Gambar = model asli game (ReplicatedStorage.VehicleSpawner.Previews, 3D). Daftar kendaraan per team dibaca LANGSUNG dari Motor Pool saat kamu membukanya (tiap tab team tersimpan otomatis); sebelum itu hanya pengelompokan dari nama (FHP/SWAT/Motor). Team yang belum pernah dibuka di Motor Pool = belum tersedia (tidak ditebak).", 62)
+    local vStatus = T:Info("Status Motor Pool")
+    local vBar = T:Raw(30)
+    local vGridRow = T:Raw(340)
+    X.vehUI = X.vehUI or {team = "SEMUA"}
+    local vHost = make("ScrollingFrame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, vGridRow)
+    make("UIGridLayout", {CellSize = UDim2.fromOffset(158, 128), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder}, vHost)
+    local vTeams = {
+        {"SEMUA", nil, nil}, {"FHP", "HIGHWAY PATROL", "FHP"}, {"BEACH POLICE", "BEACH POLICE", nil}, {"SHERIFF", "SHERIFF'S OFFICE", nil},
+        {"SWAT", nil, "SWAT"}, {"MOTOR", nil, "MOTOR"},
+    }
+    local vBtns = {}
+    local function vehFilter()
+        local sel = X.vehUI.team
+        local out, note = {}, nil
+        for _, v in ipairs(X.vehList()) do
+            local keep
+            if sel == "SEMUA" then keep = true
+            else
+                for _, t in ipairs(vTeams) do
+                    if t[1] == sel then
+                        local live = t[2] and X.teamVeh[t[2]]
+                        if live then keep = live[v.key] == true v.src = "LIVE"
+                        elseif t[3] then keep = X.vehTeamByName(v) == t[3] v.src = "NAMA"
+                        else note = "Belum tersedia: buka Motor Pool dan pilih tab " .. tostring(t[2]) .. " sekali." end
+                    end
+                end
+            end
+            if keep then out[#out + 1] = v end
+        end
+        return out, note
+    end
+    local function vehRebuild()
+        for k, b in pairs(vBtns) do
+            local on = X.vehUI.team == k
+            b.BackgroundColor3 = on and C.Accent or C.Item2
+            b.TextColor3 = on and C.BG or C.Dim
+        end
+        local list, note = vehFilter()
+        X.vehBuildGrid(vHost, list, note)
+        vStatus.Text = X.mpStatus or "Motor Pool belum dibuka (tidak ada data live)"
+    end
+    do
+        local bx = 0
+        for _, t in ipairs(vTeams) do
+            local w = math.max(54, #t[1] * 8 + 16)
+            local b = make("TextButton", {Size = UDim2.fromOffset(w, 24), Position = UDim2.fromOffset(bx, 3), BackgroundColor3 = C.Item2, Text = t[1], Font = Enum.Font.GothamBold,
+                TextSize = 10, TextColor3 = C.Dim, AutoButtonColor = false, BorderSizePixel = 0}, vBar)
+            corner(b, 4)
+            vBtns[t[1]] = b
+            b.MouseButton1Click:Connect(function() X.vehUI.team = t[1] vehRebuild() end)
+            bx = bx + w + 4
+        end
+    end
+    X.vehRefresh = vehRebuild
+    task.spawn(function()
+        local lastN = -1
+        while running and root.Parent do
+            pcall(X.captureMotorPool)
+            local n = 0
+            for _, set in pairs(X.teamVeh) do for _ in pairs(set) do n = n + 1 end end
+            if n ~= lastN then lastN = n if X.isShown(vGridRow) then pcall(vehRebuild) end end
+            if X.teamVehDirty then X.teamVehDirty = nil pcall(X.saveTeamVeh) end
+            task.wait(1.5)
+        end
+    end)
+    task.spawn(function()
+        local wasShown = false
+        while running and root.Parent do
+            local sh = X.isShown(vGridRow)
+            if sh and not wasShown then pcall(vehRebuild) end
+            if not sh and wasShown then for _, c in ipairs(vHost:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end end -- bebaskan viewport saat kategori ditutup
+            wasShown = sh
+            task.wait(0.5)
+        end
+    end)
+
     T:Cat("Asset Gallery")
     T:Section("HD ROBLOX ASSET GALLERY")
     T:Wide()
@@ -11633,6 +14669,7 @@ function X.buildMapTab()
         end
     end
     rebuildGallery()
+    if tabT and tabT.onCat then tabT.onCat("HD Map") end
 end
 
 function X.mapOnIncidentsChanged()
@@ -11643,6 +14680,7 @@ function X.mapOnIncidentsChanged()
     end
 end
 
+X.loadUI(0.45, "Membangun menu utama") task.wait()
 do local function drxMain()
     local LEFT = Enum.TextXAlignment.Left
     local function userCard(T, size)
@@ -11905,10 +14943,11 @@ do local function drxMain()
     pSet:Note("Scan jalan sendiri di background dan tiap ada objek baru muncul. Tidak perlu tombol rescan lagi.", 40)
     pSet:Section("Profil Game")
     local pf = M
-    pSet:Cycle("Profil", pf, "ProfilePick", {"Auto", "Patrol Sim", "Lifeguard", "Universal"}, function(v)
+    pSet:Cycle("Profil", pf, "ProfilePick", {"Auto", "Patrol Sim", "Lifeguard", "Rhythm", "Universal"}, function(v)
         if v == "Auto" then task.spawn(function() loadProfile(detectProfile(true)) end)
         elseif v == "Patrol Sim" then loadProfile(PROFILES.patrol)
         elseif v == "Lifeguard" then loadProfile(PROFILES.lifeguard)
+        elseif v == "Rhythm" then loadProfile(PROFILES.rhythm)
         else loadProfile(PROFILES.universal) end
     end)
     pSet:Note("Miami Beach = Patrol Sim (game yang sama), jadi tidak ada profil terpisah. Semua panel Miami ada di profil Patrol Sim.", 30)
@@ -12031,13 +15070,21 @@ do local function drxMain()
         end
     end)
     setAccent(C.Accent)
-end drxMain() end
+end
+local okDrx, errDrx = xpcall(drxMain, function(e) return tostring(e) end)
+if not okDrx then
+    X.loadUI(0.48, "ERR TAB: " .. tostring(errDrx):sub(1, 80))
+    warn("[DRAXX TAB ERR]", errDrx)
+end
+end
+X.loadUI(0.50, "Menyiapkan modul aktif") task.wait()
 unload = function()
     if X.loadedOK then pcall(saveCfg, true) end -- simpan terakhir sebelum semua dibersihkan
     running = false
     if X.actionsOff then pcall(X.actionsOff) end
     if X.apStop then pcall(X.apStop) end
     if X.apFloatUI then pcall(function() X.apFloatUI:Destroy() end) X.apFloatUI = nil end
+    if X.safeGui then pcall(function() X.safeGui:Destroy() end) X.safeGui = nil end
     if X.mapCleanup then pcall(X.mapCleanup) end
     if X.aimCircle then pcall(function() X.aimCircle:Remove() end) X.aimCircle = nil end
     X.aimBound = false X.aimTarget = nil X.aimLock = nil
@@ -12111,7 +15158,7 @@ task.spawn(function()
     pcall(X.hookDispatch)
     while running do
         if M.AutoScan ~= false then pcall(X.scanIncidents) end
-        task.wait(6)
+        task.wait(8)
     end
 end)
 task.spawn(function()
@@ -12254,6 +15301,8 @@ task.spawn(function()
     end
 end)
 task.spawn(function()
+  X.stage = "mulai"
+  local okI, eI = xpcall(function()
     X.loadUI(0.55, "Membaca setelan tersimpan")
     task.wait(0.05)
     pcall(function() -- log error sesi sebelumnya (kalau game macet, log tetap ada di file)
@@ -12265,15 +15314,22 @@ task.spawn(function()
             end
         end
     end)
+    X.stage = "loadCfg"
     local okL, loaded = pcall(loadCfg, true)
     loaded = okL and loaded
+    X.stage = "reapplyUI"
     local ok2, e2 = pcall(X.reapplyUI)
+    X.stage = "loadUI"
     X.loadUI(0.75, "Mendeteksi game")
     task.wait(0.05)
-    local p = detectProfile()
+    X.stage = "detectProfile"
+    local okD, p = pcall(detectProfile)
+    if not okD or type(p) ~= "table" then X.logErr("detect", p) p = PROFILES.universal end
     X.loadUI(0.88, "Membangun menu " .. p.name)
     task.wait(0.05)
+    X.stage = "loadProfile"
     local okP, eP = pcall(loadProfile, p)
+    if not okP then X.initErr = "profil: " .. tostring(eP) end
     if not okP then X.logErr("profil", eP) notify("Profil error dicatat (Setelan > SALIN LOG ERROR)") end
     if M.Theme and M.Theme ~= "DRAXX" then pcall(X.applyTheme, M.Theme) end
     if X.pendingUI and X.setUI then pcall(X.setUI, X.pendingUI) end
@@ -12283,18 +15339,38 @@ task.spawn(function()
         for _, t in pairs(Win.tabs) do if t.sync then pcall(t.sync) end end
     end
     pcall(X.reapplyUI)
+    pcall(function() if X.launcherGuard then X.launcherGuard() end end)
     X.loadedOK = true
     X.loadUI(1, "Siap")
     task.wait(0.25)
     X.loadDone()
     if X.prevErr then notify("Ada log error sesi sebelumnya: Setelan > SALIN LOG SESI SEBELUMNYA") end
-    notify("DRAXX LAPD v10.12 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+    X.stage = "selesai"
+    notify("DRAXX RHYTHM v11.0 | " .. p.name .. (loaded and " | setelan dimuat" or (" | " .. tostring(X.cfgStatus or "setelan tidak terbaca"))))
+  end, debug.traceback)
+  if not okI then X.initErr = tostring(eI) X.logErr("init@" .. tostring(X.stage), eI) end
+end)
+--// WATCHDOG: kalau init macet / error, tampilkan tahap + pesan di layar dan paksa bangun menu universal
+task.spawn(function()
+    task.wait(10)
+    if X.loadedOK then return end
+    local msg = "INIT MACET di tahap: " .. tostring(X.stage) .. (X.initErr and ("\n" .. X.initErr:sub(1, 400)) or "")
+    pcall(function() subLabel.Text = "STUCK@" .. tostring(X.stage) end)
+    pcall(function() if writefile then writefile("DRAXX_init_error.txt", msg .. "\n\nVer 11.0 | " .. tostring(game.PlaceId) .. " | " .. os.date("%c")) end end)
+    pcall(function() if X.notify then X.notify("Log init disimpan: workspace/DRAXX_init_error.txt") end end)
+    pcall(function() if setclipboard then setclipboard(msg) end end)
+    if not X.profileName then
+        local ok, e = pcall(loadProfile, PROFILES.universal)
+        if not ok then pcall(function() subLabel.Text = "PROFIL GAGAL: " .. tostring(e):sub(1, 60) end) end
+    end
+    pcall(function() X.logErr("watchdog", msg) end)
 end)
 task.spawn(function()
     -- auto-save terpisah dari build profil (error profil tidak mematikan simpan): tiap 4 dtk, hanya nulis kalau ada yang berubah
     while running do
         task.wait(2)
         if X.loadedOK then
+            pcall(function() if X.launcherGuard then X.launcherGuard() end end)
             local okD, d = pcall(X.cfgData)
             local okE, json = okD and pcall(function() return X.HttpService:JSONEncode(d) end)
             if okE and json ~= X.lastSaved then pcall(saveCfg, true) end
